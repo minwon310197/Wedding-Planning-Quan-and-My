@@ -1,0 +1,248 @@
+/*
+ * CẤU HÌNH THIỆP CƯỚI · QUÂN & MY
+ * ------------------------------------------------------------------
+ * Đây là file duy nhất chủ thiệp cần sửa để thay nội dung trang thiệp.
+ * - Mọi đường dẫn ảnh/nhạc phải là đường dẫn tương đối, bắt đầu bằng "./".
+ * - Ảnh album nằm trong ./assets/photos/thiep-cuoi/ và được khai báo trong collections.
+ * - Phim chính thức nằm trong ./assets/videos/ và được khai báo trong film.
+ * - Nội dung trong <meta property="og:..."> ở đầu thiep-cuoi.html dành cho
+ *   Zalo/Facebook và cần sửa tay nếu đổi tên hoặc ngày cưới.
+ */
+// extra.wide: ảnh ngang. extra.double: ảnh ngang chiếm hai cột trong album trên máy tính.
+const mediaPhoto = (file, caption, extra) => {
+  const path = './assets/photos/thiep-cuoi/bo-anh/' + file
+  return { src: path + '.webp', thumb: path + '-thumb.webp', caption, ...extra }
+}
+
+window.WEDDING_DATA = Object.freeze({
+  // Đặt true để hiện lại nhãn "Thiệp mẫu · Thông tin minh họa" ở đầu trang.
+  showDemoBadge: false,
+
+  couple: {
+    groom: 'Nguyễn Minh Quân',
+    bride: 'Nguyễn Châu Trà My',
+    // Tên gọi ngắn dùng trong lời văn, tiêu đề tab và chữ ký.
+    groomShort: 'Quân',
+    brideShort: 'My',
+    monogram: 'Q & M',
+    // small: bản nhẹ cho điện thoại (không bắt buộc).
+    // zoom: phóng ảnh trong khung (1 = giữ nguyên); zoomOrigin: điểm giữ cố định khi phóng.
+    // Hai chân dung là hai phần liền nhau của cùng một tấm (pre-01), cắt theo đúng khe và độ so le trong css.
+    groomPhoto: { src: './assets/photos/thiep-cuoi/chan-dung-quan.webp', objectPosition: 'center' },
+    bridePhoto: { src: './assets/photos/thiep-cuoi/chan-dung-my.webp', objectPosition: 'center' }
+  },
+
+  greeting: 'Rất mong bạn đến chung vui cùng chúng mình và gia đình hai bên.',
+  thanks: 'Cảm ơn bạn đã dành thời gian cho chúng mình. Hẹn gặp bạn ở tiệc cưới nhé!',
+
+  event: {
+    // Giờ bắt đầu đón khách, có múi giờ Việt Nam (+07:00). Đồng hồ đếm ngược dùng mốc này.
+    dateISO: '2027-07-11T18:00:00+07:00',
+    // Giờ kết thúc dự kiến, trang quản trị lấy làm giá trị mặc định.
+    endISO: '2027-07-11T22:00:00+07:00',
+    displayDate: '11 · 07 · 2027',
+    weekday: 'Chủ nhật',
+    lunarDate: 'Mùng 8 tháng 6 năm Đinh Mùi',
+    timeline: [
+      { time: '18:00', title: 'Đón khách', desc: 'Check-in & chụp ảnh' },
+      { time: '19:00', title: 'Lễ Tân hôn', desc: 'Nghi thức cưới' },
+      { time: '19:30', title: 'Khai tiệc', desc: 'Nâng ly & dùng tiệc' }
+    ]
+  },
+
+  venue: {
+    hall: 'SẢNH TOPAZ',
+    name: 'Trung Tâm Hội Nghị & Tiệc Cưới Tân Sơn Nhất Pavillon',
+    address: 'Số 202 Hoàng Văn Thụ, Phường Đức Nhuận, TP. Hồ Chí Minh',
+    mapsQuery: 'Tan Son Nhat Pavillon 202 Hoang Van Thu',
+    // Nút "Chỉ đường" mở liên kết này trong tab mới.
+    mapsUrl: 'https://www.google.com/maps/dir/?api=1&destination=Tan+Son+Nhat+Pavillon+202+Hoang+Van+Thu',
+    // Bản đồ địa danh do Pavillon cung cấp tại https://tansonnhatpavillon.com/lien-he
+    embedUrl: 'https://www.google.com/maps/embed?pb=!1m14!1m8!1m3!1d15676.538954263278!2d106.670848!3d10.8009909!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x31752928b68fbc3f:0xc58bea5686708420!2zVHJ1bmcgdMOibSBo4buZaSBuZ2jhu4sgLSB0aeG7h2MgY8aw4bubaSBQYXZpbGxvbiBUw6JuIFPGoW4gTmjhuqV0!5e0!3m2!1svi!2s!4v1726199636004!5m2!1svi!2s',
+    image: { src: './assets/photos/thiep-cuoi/sanh-topaz-pavillon.webp', small: './assets/photos/thiep-cuoi/sanh-topaz-pavillon-800.webp', objectPosition: 'center' }
+  },
+
+  dressCode: {
+    note: 'Bạn cứ chọn một tông màu trên đây, miễn là thấy thoải mái nhé.',
+    colors: [
+      { hex: '#242329', name: 'Đen' },
+      { hex: '#87838B', name: 'Xám' },
+      { hex: '#FFF8F3', name: 'Trắng kem' },
+      { hex: '#EFE6DD', name: 'Be sữa' },
+      { hex: '#FADCE6', name: 'Hồng phấn' },
+      { hex: '#D8EEFA', name: 'Xanh da trời' }
+    ]
+  },
+
+  story: [
+    {
+      title: 'Hẹn một lần',
+      text: 'rồi hẹn thêm nhiều lần nữa.',
+      image: './assets/photos/thiep-cuoi/story-1.webp',
+      objectPosition: 'center 50%'
+    },
+    {
+      title: 'Những chuyến đi',
+      text: 'Đi nhiều nơi, ăn nhiều món, chụp rất nhiều ảnh.',
+      image: './assets/photos/thiep-cuoi/story-2.webp',
+      closePortrait: true,
+      objectPosition: 'center 50%'
+    },
+    {
+      title: 'Cầu hôn',
+      text: 'Một câu hỏi, một chữ “Có”.',
+      image: './assets/photos/thiep-cuoi/story-3.webp',
+      objectPosition: 'center 76%'
+    },
+    {
+      title: 'Lễ đính hôn',
+      text: 'Cùng gia đình hai bên.',
+      image: './assets/photos/thiep-cuoi/bo-anh/eng-13.webp',
+      objectPosition: 'center 46%'
+    },
+    {
+      title: 'Chụp ảnh cưới',
+      text: 'Ở studio và ngoài vườn.',
+      image: './assets/photos/thiep-cuoi/bo-anh/pre-01.webp',
+      objectPosition: 'center 46%'
+    }
+  ],
+
+  collections: [
+    {
+      title: 'Pre-wedding',
+      // Mỗi hàng 3 ảnh, mỗi cột một concept: studio · bộ đen · sân vườn. Album thu gọn hiện 2 hàng đầu.
+      // Bộ đen chỉ có 8 ảnh nên hai hàng cuối của cột giữa dùng ảnh chân dung của hai concept kia.
+      layout: 'concepts',
+      photos: [
+        mediaPhoto('pre-06', 'Sát bên nhau'),
+        mediaPhoto('pre-02', 'Quân và My trong trang phục đen'),
+        mediaPhoto('pre-15', 'Bên nhau trên thảm cỏ'),
+
+        mediaPhoto('pre-21', 'Cùng cười trước ống kính'),
+        mediaPhoto('pre-30', 'Dưới mái hiên xanh'),
+        mediaPhoto('pre-24', 'My trong khăn voan'),
+
+        mediaPhoto('pre-01', 'Quân và My bên cửa sổ'),
+        mediaPhoto('pre-29', 'Nắng trên lan can đá'),
+        mediaPhoto('pre-10', 'Cùng nâng khăn voan'),
+
+        mediaPhoto('pre-20', 'My nâng bó hoa'),
+        mediaPhoto('pre-07', 'Bên tường cây xanh'),
+        mediaPhoto('pre-09', 'Dưới tán cây'),
+
+        mediaPhoto('pre-05', 'Bên khung cửa kính'),
+        mediaPhoto('pre-17', 'Nắng qua cửa sổ'),
+        mediaPhoto('pre-28', 'Trên bậc thang'),
+
+        mediaPhoto('pre-18', 'Cạnh khung cửa trắng'),
+        mediaPhoto('pre-08', 'Dạo bước trong vườn'),
+        mediaPhoto('pre-23', 'Cùng đi dưới nắng'),
+
+        mediaPhoto('pre-22', 'Buổi chụp trong studio'),
+        mediaPhoto('pre-04', 'Một góc studio', { wide: true }),
+        mediaPhoto('pre-11', 'Trước hiên nhà'),
+
+        mediaPhoto('pre-03', 'Cùng tựa vào nhau'),
+        mediaPhoto('pre-16', 'Quân bên tường lá'),
+        mediaPhoto('pre-14', 'Bên lối nhỏ trong vườn'),
+
+        mediaPhoto('pre-19', 'Quân cúi bên My'),
+        mediaPhoto('pre-12', 'Chân dung Quân'),
+        mediaPhoto('pre-27', 'Dạo bước bên hồ'),
+
+        mediaPhoto('pre-25', 'Quân và My trong nắng qua rèm'),
+        mediaPhoto('pre-13', 'My trong khu vườn'),
+        mediaPhoto('pre-26', 'Dưới tán cây lớn')
+      ]
+    },
+    {
+      title: 'Đính hôn',
+      photos: [
+        mediaPhoto('eng-01', 'Quân và My trong lễ đính hôn'),
+        mediaPhoto('eng-02', 'My bên bàn lễ'),
+        mediaPhoto('eng-03', 'Khoảnh khắc làm lễ'),
+        mediaPhoto('eng-04', 'Quân và My trước cổng hoa'),
+        mediaPhoto('eng-05', 'My bên người thân'),
+        mediaPhoto('eng-06', 'Quân và My trong ngày lễ'),
+        mediaPhoto('eng-10', 'Chân dung My trong áo dài'),
+        mediaPhoto('eng-13', 'Quân và My bên bàn lễ', { wide: true, objectPosition: '75% 50%' }),
+        mediaPhoto('eng-14', 'My bên hoa và lễ vật'),
+        mediaPhoto('eng-16', 'Ảnh kỷ niệm bên bàn lễ'),
+        mediaPhoto('eng-18', 'Nhà trai đến dự lễ', { wide: true, objectPosition: '33% 50%' }),
+        mediaPhoto('eng-19', 'Hai gia đình trong buổi lễ'),
+        mediaPhoto('eng-20', 'Buổi lễ nhìn từ trên cao'),
+        mediaPhoto('eng-21', 'Khoảnh khắc chụp ảnh cùng gia đình', { wide: true, double: true }),
+        mediaPhoto('eng-22', 'My và các bạn bên bàn lễ', { wide: true, double: true }),
+        mediaPhoto('eng-23', 'My trong không gian lễ đính hôn'),
+        mediaPhoto('eng-24', 'Cả nhà chụp ảnh trước cổng hoa', { wide: true, double: true }),
+        mediaPhoto('eng-25', 'Quân và My chụp ảnh cùng người thân', { wide: true, double: true }),
+        mediaPhoto('eng-98', 'Cùng chụp ảnh dưới cổng hoa'),
+        mediaPhoto('eng-99', 'Ảnh kỷ niệm cùng gia đình')
+      ]
+    }
+  ],
+
+  film: {
+    src: './assets/videos/dinh-hon.mp4',
+    poster: './assets/photos/thiep-cuoi/dinh-hon-frame-dau.webp',
+    posterSmall: './assets/photos/thiep-cuoi/dinh-hon-frame-dau-800.webp',
+    title: 'Lễ đính hôn',
+    duration: 180
+  },
+
+  // Khi cả hai người chưa có số tài khoản hoặc mã QR, mục Mừng cưới hiện thông báo đang cập nhật.
+  // qrImage: ảnh QR do ngân hàng xuất, ví dụ './assets/photos/qr-chu-re.png'.
+  gifts: {
+    groom: { bankName: '', accountNumber: '', accountName: '', qrImage: '' },
+    bride: { bankName: '', accountNumber: '', accountName: '', qrImage: '' }
+  },
+
+  wishes: {
+    // Chỉ hiện lời chúc mẫu khi sổ chưa có lời chúc thật để hiển thị.
+    showSamplesWhenEmpty: true,
+    samples: [
+      { name: 'Minh Anh', message: 'Chúc Quân và My luôn tìm được lý do để cười cùng nhau mỗi ngày.' },
+      { name: 'Hoàng Linh', message: 'Chúc tổ ấm nhỏ của hai bạn luôn đầy ắp tiếng cười và những bữa cơm ngon.' },
+      { name: 'Ngọc Hà', message: 'Mong cả hai vẫn nắm tay nhau thật chặt, dù là ngày trọng đại hay một ngày rất đỗi bình thường.' },
+      { name: 'Gia Hân', message: 'Chúc hai bạn có thật nhiều chuyến đi đẹp và luôn háo hức lúc cùng nhau trở về.' },
+      { name: 'Anh Thư', message: 'Mong những buổi sáng bên nhau luôn ấm áp như ngày đầu hẹn hò.' },
+      { name: 'Thanh Phong', message: 'Chúc hai bạn lớn lên cùng nhau mà vẫn giữ được nét tinh nghịch khi ở bên nhau.' },
+      { name: 'Bảo Ngọc', message: 'Chúc Quân và My luôn dành cho nhau thời gian, sự kiên nhẫn và những cái ôm thật lâu.' },
+      { name: 'Hoài An', message: 'Chúc những dự định chung của hai bạn lần lượt thành hiện thực, từ điều nhỏ nhất.' },
+      { name: 'Trúc Vy', message: 'Mong mỗi năm nhìn lại, hai bạn đều thấy mình có thêm nhiều chuyện vui để kể.' },
+      { name: 'Đức Huy', message: 'Chúc căn nhà của hai bạn luôn có nhạc, có hoa và có người đợi nhau về.' },
+      { name: 'Khánh Linh', message: 'Chúc hai bạn có đủ bình yên để tận hưởng những ngày chậm rãi bên nhau.' },
+      { name: 'Quang Nam', message: 'Mong ngày vui hôm nay là khởi đầu của thật nhiều ngày vui nho nhỏ về sau.' }
+    ]
+  },
+
+  integrations: {
+    // Khi supabase-config.js đã cấu hình, thiệp ưu tiên ghi RSVP và Lời chúc trực tiếp lên Supabase.
+    // Hai trường Google Apps Script bên dưới chỉ dùng làm phương án phụ khi không dùng Supabase.
+    rsvpEndpoint: '',
+    wishesEndpoint: '',
+    // Nhạc nền. Nếu file lỗi hoặc để trống, trang tự phát giai điệu hộp nhạc dự phòng.
+    musicUrl: './assets/audio/lo-thuong-nhau.mp3',
+    // Khi Cloud của Trợ lý đám cưới đã cấu hình, tôn trọng công tắc Mở/Đóng thiệp.
+    cloudGate: true
+  },
+
+  art: {
+    banTiec: './assets/photos/thiep-cuoi/bo-anh/trang-tri-ban-tiec.webp',
+    noHong: './assets/photos/thiep-cuoi/bo-anh/trang-tri-no-hong.webp',
+    phongLe: './assets/photos/thiep-cuoi/bo-anh/trang-tri-phong-le.webp',
+    lyRuou: './assets/photos/thiep-cuoi/bo-anh/trang-tri-ly-ruou.webp',
+    banLe: './assets/photos/thiep-cuoi/bo-anh/trang-tri-ban-le.webp',
+    thiepTrenBan: './assets/photos/thiep-cuoi/bo-anh/trang-tri-thiep-tren-ban.webp',
+    hoaTrenBan: './assets/photos/thiep-cuoi/bo-anh/trang-tri-hoa-tren-ban.webp',
+    doiNhan: './assets/photos/thiep-cuoi/bo-anh/trang-tri-doi-nhan.webp',
+    heroDesktop: './assets/photos/thiep-cuoi/cover.webp',
+    heroMobile: './assets/photos/thiep-cuoi/cover-mobile.webp',
+    footer: './assets/photos/thiep-cuoi/closing.webp',
+    footerWide: './assets/photos/thiep-cuoi/closing-wide.webp',
+    footerMobile: './assets/photos/thiep-cuoi/closing-mobile.webp',
+    // Cánh hoa bay, dựng lại bằng art/scenes/build.py.
+    petals: './assets/generated/scene-petals.webp'
+  }
+})

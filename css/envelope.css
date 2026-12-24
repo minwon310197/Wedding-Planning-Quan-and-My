@@ -1,0 +1,333 @@
+/* ==========================================================
+   PHONG BÌ
+   Các lớp giấy, nơ lụa và dấu sáp là ảnh WebP dựng sẵn (art/envelope), nên cả
+   màn mở thiệp chỉ chuyển động bằng transform và opacity.
+   Trình tự nằm trong js/invitation-motion.js: presentEnvelope() khi thiệp vừa
+   tải xong, playOpening() khi khách mở thư.
+   ========================================================== */
+.envelope-screen {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: grid;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  font-family: var(--font-serif);
+  /* Giống hệt nền màn chờ trong thiep-cuoi.html, để lúc giao cảnh không thấy đường nối. */
+  background:
+    radial-gradient(ellipse 70% 52% at 50% 60%, #fff 0, rgba(255, 255, 255, 0) 72%),
+    linear-gradient(152deg, #f6e0e0 0, #fcf1ee 30%, #fffbf8 50%, #e6eff8 72%, #cadeee 100%);
+}
+.envelope-screen.is-leaving { pointer-events: none; }
+.envelope-screen:not(.is-ready) [data-late] { display: none; }
+
+.envelope-scenery { position: fixed; inset: 0; overflow: hidden; pointer-events: none; }
+.silk-canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+/* Nắng xiên qua cửa sổ và bóng cành lá đung đưa rất chậm. */
+.sunbeam {
+  position: absolute;
+  inset: -20%;
+  background:
+    linear-gradient(112deg, transparent 34%, rgba(255, 255, 255, .66) 41%, transparent 49%),
+    linear-gradient(112deg, transparent 55%, rgba(255, 255, 255, .44) 60%, transparent 66%);
+  animation: beam-drift 16s var(--ease-soft) infinite alternate;
+}
+.leaf-shadow {
+  position: absolute;
+  top: -6%;
+  right: -4%;
+  width: min(108vw, 46rem);
+  aspect-ratio: 1;
+  background: url(../assets/generated/envelope-leaves.webp) center / 100% 100% no-repeat;
+  opacity: .2;
+  scale: -1 1;
+  transform-origin: 0 0;
+  animation: leaf-sway 11s ease-in-out infinite alternate;
+}
+@keyframes beam-drift { from { transform: translateX(-5%); } to { transform: translateX(6%); } }
+@keyframes leaf-sway { from { transform: rotate(-2.2deg); } to { transform: rotate(2.4deg) scale(1.03); } }
+
+.envelope-stage {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: clamp(1rem, 3.2 * var(--svh), 2rem);
+  width: min(100% - 1.6rem, 62rem);
+  margin: auto;
+  padding: max(1.25rem, env(safe-area-inset-top)) 0 max(1.25rem, env(safe-area-inset-bottom));
+  text-align: center;
+}
+.envelope-heading { display: grid; justify-items: center; width: 100%; gap: clamp(.2rem, .8 * var(--svh), .5rem); }
+.guest-line {
+  margin-bottom: .35rem;
+  padding: .4rem 1.3rem;
+  border: 1px solid var(--line);
+  border-radius: 1.7rem;
+  background: rgba(255, 255, 255, .7);
+  text-wrap: balance;
+  color: var(--ink-soft);
+  font-size: 1.1rem;
+  line-height: 1.45;
+}
+.guest-line .guest-name { color: var(--rose); font-weight: 700; }
+.envelope-screen .eyebrow { font: 600 1.02rem/1.4 var(--font-serif); letter-spacing: .26em; text-indent: .26em; }
+.envelope-title { color: var(--ink); font-size: min(10.6vw, 7.6 * var(--svh), 4.7rem); }
+.envelope-title.is-writing .name { overflow: hidden; }
+.envelope-date {
+  color: var(--ink);
+  font: 600 clamp(1.24rem, 1.1rem + .5vw, 1.55rem)/1.4 var(--font-serif);
+  font-variant-numeric: lining-nums;
+  letter-spacing: .2em;
+  text-indent: .2em;
+}
+.envelope-lunar[hidden] { display: none; }
+.envelope-lunar {
+  color: var(--ink-soft);
+  font: 500 clamp(1.08rem, 1rem + .25vw, 1.2rem)/1.35 var(--font-serif);
+  font-variant-numeric: lining-nums;
+}
+
+/* ---------- Phong bì ---------- */
+.envelope {
+  --w: min(86vw, 34rem, 51 * var(--svh));
+  position: relative;
+  width: var(--w);
+  aspect-ratio: 1000 / 645;
+  cursor: pointer;
+  animation: envelope-float 6.5s ease-in-out infinite alternate;
+}
+@keyframes envelope-float { from { transform: translateY(4px); } to { transform: translateY(-7px); } }
+.envelope-shadow {
+  position: absolute;
+  inset: 60% -8% -22%;
+  background: radial-gradient(closest-side, rgba(76, 104, 144, .38), rgba(76, 104, 144, .13) 58%, transparent);
+}
+.envelope-body {
+  position: absolute;
+  inset: 0;
+  perspective: calc(var(--w) * 3.1);
+  perspective-origin: 50% 12%;
+  transition: transform .6s var(--ease-out);
+}
+.envelope-body > * { position: absolute; }
+.envelope-body i { position: absolute; display: block; }
+.envelope-back, .envelope-pocket { inset: 0; background: center / 100% 100% no-repeat; }
+.envelope-back { background-image: url(../assets/generated/envelope-back.webp); }
+.envelope-pocket { z-index: 4; background-image: url(../assets/generated/envelope-pocket.webp); }
+.envelope-shade {
+  z-index: 5;
+  inset: 0 0 auto;
+  aspect-ratio: 1000 / 484;
+  background: url(../assets/generated/envelope-flapshade.webp) center / 100% 100% no-repeat;
+}
+/*
+ * Nắp thư là hai mặt giấy riêng, cùng quay quanh nếp gấp với cùng nhịp. Hai mặt đổi chỗ
+ * cho nhau đúng lúc nắp dựng thẳng đứng, nên mắt không thấy chỗ nối.
+ */
+.flap {
+  left: 0;
+  right: 0;
+  aspect-ratio: 1000 / 430;
+}
+.flap-outside { z-index: 6; top: 0; transform-origin: 50% 0; background: url(../assets/generated/envelope-flap.webp) center / 100% 100% no-repeat; }
+.flap-inside { z-index: 1; bottom: 100%; opacity: 0; transform: rotateX(-180deg); transform-origin: 50% 100%; }
+.flap-lining { inset: 0; background: url(../assets/generated/envelope-flapback.webp) center / 100% 100% no-repeat; }
+/* Lưng dấu sáp ló ra trên chóp nắp, vì dấu vẫn dính nguyên trên giấy. */
+.seal-back {
+  left: 50%;
+  top: 7.9%;
+  width: 23%;
+  aspect-ratio: 1;
+  translate: -50% -50%;
+  background: url(../assets/generated/envelope-sealback.webp) center / 100% 100% no-repeat;
+}
+.envelope-glow {
+  z-index: 2;
+  inset: -58% -6% 26%;
+  opacity: 0;
+  background: radial-gradient(ellipse 50% 50% at 50% 62%, #fff 12%, rgba(255, 249, 240, .82) 38%, rgba(250, 232, 226, .3) 66%, transparent);
+}
+
+/* ---------- Nơ lụa ---------- */
+.ribbon { z-index: 7; inset: 0; pointer-events: none; }
+.ribbon-track { position: absolute; inset: 0; overflow: hidden; border-radius: 6px; }
+.ribbon-band {
+  top: 54.6%;
+  left: 0;
+  width: 50.1%;
+  aspect-ratio: 500 / 86;
+  background: url(../assets/generated/envelope-ribbon.webp) center / 100% 100% no-repeat;
+  transform-origin: 100% 50%;
+}
+/* Vòng nơ và đuôi nơ bên phải là bên trái soi gương qua nút nơ. */
+.bow-loop {
+  top: 47.5%;
+  left: 24.4%;
+  width: 26.4%;
+  aspect-ratio: 308 / 206;
+  background: url(../assets/generated/envelope-loop.webp) center / 100% 100% no-repeat;
+  transform-origin: 97% 50%;
+}
+.bow-tail {
+  top: 62%;
+  left: 31.8%;
+  width: 18.4%;
+  aspect-ratio: 244 / 318;
+  background: url(../assets/generated/envelope-tail.webp) center / 100% 100% no-repeat;
+  transform-origin: 98.9% 3%;
+}
+.ribbon .is-right { scale: -1 1; }
+
+/* ---------- Tấm thiệp bên trong ---------- */
+.envelope-card {
+  z-index: 3;
+  inset: 5% 6% 7%;
+  padding-inline: 3.5%;
+  column-gap: calc(var(--w) * .018);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  justify-items: center;
+  border-radius: 5px;
+  background: linear-gradient(160deg, #fff, #fffdfb 55%, #faf5f1);
+  box-shadow: 0 4px 16px rgba(76, 104, 144, .2);
+  color: var(--ink);
+  font-size: calc(var(--w) / 26);
+}
+.envelope-card::before {
+  content: "";
+  position: absolute;
+  inset: 3.6% 2.6%;
+  border: 1px solid var(--line);
+  border-radius: 3px;
+}
+/* Khai báo đủ hai chiều: Safari tính sai cột giữa nếu bề rộng phải suy từ chiều cao phần trăm. */
+.card-photo {
+  /* Chừa hai lề in chữ ngay cả khi ảnh bìa trên màn hình thấp gần như vuông. */
+  --photo-h: min(calc(var(--w) * .5), calc(var(--w) * .445 / var(--photo-ratio, .72)));
+  position: relative;
+  width: calc(var(--photo-h) * var(--photo-ratio, .72));
+  height: var(--photo-h);
+  overflow: hidden;
+  border-radius: calc(var(--w) * .012);
+  background: var(--sky-100);
+}
+.card-photo img { width: 100%; height: 100%; max-width: none; object-fit: cover; }
+/* Trên điện thoại, chân ảnh bìa tan vào nền; ảnh trên thiệp cũng vậy để lúc giao cảnh hai ảnh trùng khít. */
+@media (max-width: 720px), (max-width: 1024px) and (orientation: portrait) {
+  .card-photo {
+    border-radius: 0;
+    background: none;
+    -webkit-mask: linear-gradient(180deg, #000 66%, rgba(0, 0, 0, .5) 80%, rgba(0, 0, 0, .14) 91%, transparent);
+    mask: linear-gradient(180deg, #000 66%, rgba(0, 0, 0, .5) 80%, rgba(0, 0, 0, .14) 91%, transparent);
+  }
+}
+.card-monogram {
+  display: grid;
+  justify-items: center;
+  color: var(--rose);
+  font: 400 1.92em/1.1 var(--font-names);
+}
+.card-monogram .amp { color: #ac8059; font: italic 500 .56em/1.25 var(--font-serif); }
+.card-copy { display: grid; justify-items: center; gap: .52em; text-align: center; }
+.card-line { font-size: .76em; font-weight: 700; line-height: 1.35; letter-spacing: .075em; text-transform: uppercase; color: var(--ink-soft); }
+.card-copy::after { content: ""; grid-row: 2; width: 1.85em; height: 1px; background: var(--line); }
+.card-date { display: grid; font: 600 1em/1.2 var(--font-serif); font-variant-numeric: lining-nums; letter-spacing: .03em; white-space: nowrap; }
+
+/* Vệt sáng chỉ chạy trên các nét nhũ. */
+.envelope-glint {
+  z-index: 6;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  -webkit-mask: url(../assets/generated/envelope-foilmask.webp) center / 100% 100% no-repeat;
+  mask: url(../assets/generated/envelope-foilmask.webp) center / 100% 100% no-repeat;
+}
+.envelope-glint i {
+  inset: -10% auto -10% 0;
+  width: 42%;
+  background: linear-gradient(100deg, transparent, #fff 48%, transparent);
+  transform: translateX(-130%) skewX(-14deg);
+  animation: glint 6.5s 1.6s var(--ease-soft) infinite;
+}
+@keyframes glint { 0%, 46% { transform: translateX(-130%) skewX(-14deg); } 100% { transform: translateX(330%) skewX(-14deg); } }
+
+/* ---------- Con dấu sáp ---------- */
+.seal-glow, .seal-ring, .wax-seal {
+  --s: calc(var(--w) * .23);
+  left: 50%;
+  top: 61.4%;
+  width: var(--s);
+  height: var(--s);
+  margin: calc(var(--s) / -2) 0 0 calc(var(--s) / -2);
+  border-radius: 50%;
+}
+.seal-glow {
+  z-index: 8;
+  background: radial-gradient(circle, rgba(255, 250, 246, .95) 34%, rgba(248, 220, 214, .55) 54%, transparent 70%);
+  pointer-events: none;
+  animation: seal-breathe 2.8s ease-in-out infinite;
+}
+@keyframes seal-breathe {
+  0%, 100% { opacity: .2; transform: scale(1.02); }
+  50% { opacity: .9; transform: scale(1.34); }
+}
+.seal-ring { z-index: 8; border: 1.5px solid #dcc49c; opacity: 0; pointer-events: none; }
+.wax-seal {
+  z-index: 9;
+  padding: 0;
+  border: 0;
+  background: none;
+  /* Gốc quay nằm đúng trên nếp gấp của nắp, nên dấu dính chặt vào chóp nắp khi mở. */
+  transform-origin: 50% calc(var(--w) * -.281);
+  -webkit-tap-highlight-color: transparent;
+}
+.wax-seal::before, .wax-seal::after { content: ""; position: absolute; border-radius: 50%; }
+.wax-seal::before { inset: 2% -6% -13%; background: radial-gradient(closest-side, rgba(84, 56, 76, .42) 60%, rgba(84, 56, 76, .14) 84%, transparent); }
+.wax-seal::after { inset: 0; background: url(../assets/generated/wax-seal.webp) center / 100% 100% no-repeat; transition: transform .45s var(--ease-spring); }
+.wax-seal:disabled { cursor: progress; }
+.wax-seal:focus-visible { outline-offset: 4px; border-radius: 50%; }
+
+.envelope-actions { display: grid; justify-items: center; gap: .55rem; }
+.btn-open { min-width: 14.5rem; font: 600 1.32rem/1.2 var(--font-serif); letter-spacing: .02em; }
+.btn-open[disabled] { opacity: .82; }
+.btn-open::after { animation: open-shine 4.6s 2.4s var(--ease-soft) infinite; }
+@keyframes open-shine { 0%, 55% { transform: translateX(-160%) skewX(-16deg); } 100% { transform: translateX(330%) skewX(-16deg); } }
+.envelope-hint { color: var(--ink-soft); font: 500 1.08rem/1.4 var(--font-serif); }
+
+@media (hover: hover) and (pointer: fine) {
+  .wax-seal:enabled:hover::after { transform: scale(1.06); }
+}
+.wax-seal:enabled:active::after { transform: scale(.94); transition-duration: .12s; }
+
+/* ---------- Đang mở ---------- */
+.is-calling .seal-glow { animation-duration: .9s; }
+.is-calling .envelope-actions { opacity: .55; transition: opacity .4s; }
+.is-opening .envelope, .is-opening .seal-glow, .is-opening .sunbeam, .is-opening .leaf-shadow { animation-play-state: paused; }
+.is-opening .envelope-glint { display: none; }
+.is-opening .envelope-actions { pointer-events: none; }
+
+@media (max-width: 720px) {
+  .envelope-stage { gap: clamp(.9rem, 3 * var(--svh), 1.9rem); }
+  .leaf-shadow { opacity: .22; }
+}
+/* Máy thấp có thêm dòng tên khách: thu chữ để nút mở thiệp luôn trong tầm mắt. */
+@media (max-height: 700px) and (orientation: portrait) {
+  .envelope { --w: min(80vw, 41 * var(--svh)); }
+  .envelope-heading:has(.guest-line:not([hidden])) .envelope-title { font-size: min(9.4vw, 5.6 * var(--svh)); }
+  .envelope-heading:has(.guest-line:not([hidden])) + .envelope { --w: min(76vw, 36 * var(--svh)); }
+  .guest-line { margin-bottom: 0; padding: .2rem 1.2rem; font-size: 1.02rem; text-wrap: balance; }
+  .envelope-stage { padding-block: .8rem; }
+}
+@media (max-height: 560px) and (orientation: landscape) {
+  .envelope-stage { grid-template-columns: minmax(0, 1fr) auto; column-gap: 2.4rem; }
+  .envelope-heading { grid-row: 1; }
+  .envelope { --w: min(42vw, 84 * var(--svh)); grid-column: 2; grid-row: 1 / span 2; align-self: center; }
+  .envelope-title { font-size: min(5.2vw, 13 * var(--svh)); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .seal-glow { opacity: .5; }
+  .envelope-glint { display: none; }
+}

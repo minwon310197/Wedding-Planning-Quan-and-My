@@ -1,0 +1,20 @@
+:root {
+  --app-ui: "Be Vietnam Pro", sans-serif;
+  --app-display: "Cormorant Garamond", Georgia, serif;
+  --app-bg: #fbf9fc;
+  --app-blush: #fdf2f6;
+  --app-sky: #f0f8fe;
+  --app-ink: #2e4057;
+  --app-berry: #b85d7e;
+  --app-blue: #5b9bd5;
+  --app-border: rgba(213, 138, 158, .22);
+  --app-shadow: 0 6px 24px rgb(46 64 87 / .055);
+  --app-rail: 248px;
+  --app-topbar: 56px;
+  --serif: var(--app-display);
+  --ink: var(--app-ink);
+  --wine: #954564;
+  --muted: #5a6a7c;
+  --line: var(--app-border);
+  --soft: var(--app-blush);
+}

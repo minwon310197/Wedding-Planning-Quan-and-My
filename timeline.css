@@ -1,0 +1,181 @@
+.wt-timeline {
+  display: grid;
+  gap: clamp(12px, 2vw, 20px);
+  min-width: 0;
+  padding: clamp(10px, 2vw, 24px);
+  overflow-wrap: anywhere;
+}
+
+.wt-timeline :is(h3, h4, h5, p, dl, dd) { margin: 0; }
+.wt-timeline a { color: inherit; text-decoration: underline; text-underline-offset: .2em; }
+.wt-timeline :is(.wt-record-main, .wt-event-main, .wt-stop, .wt-ceremony) { min-width: 0; }
+.wt-timeline .wt-copy { white-space: pre-wrap; font-size: .91rem; }
+
+.wt-flight {
+  display: grid;
+  gap: 15px;
+  padding: clamp(14px, 3.4vw, 30px);
+  border-radius: 16px;
+  background: radial-gradient(ellipse at 100% 0, #53694b, transparent 64%), var(--ww-forest);
+  color: #fffefa;
+}
+
+.wt-flight-head { display: flex; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; gap: 10px 18px; }
+.wt-flight-head > div { min-width: 0; flex: 1 1 240px; }
+.wt-flight-head h3, .wt-section-title, .wt-ceremony h3 {
+  font: 500 clamp(22px, 3.4vw, 35px)/1.2 var(--serif);
+  letter-spacing: -.018em;
+}
+
+.wt-flight-head h3 { margin-top: 4px; }
+.wt-flight-head > .wt-edit { min-height: 44px; padding-inline: 12px; }
+.wt-flight .wt-flight-source { display: grid; margin-top: 6px; gap: 2px; }
+.wt-flight-source span { font-size: .83rem; color: #ead7ad; }
+.wt-flight .wt-kicker {
+  color: #ead7ad;
+  font-size: .75rem;
+  font-weight: 700;
+  letter-spacing: .075em;
+  text-transform: uppercase;
+}
+
+.wt-route {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  gap: clamp(8px, 2vw, 20px);
+  align-items: center;
+  border-block: 1px solid #e6d5aa55;
+  padding-block: 14px;
+}
+
+.wt-stop:only-child { grid-column: 1 / -1; }
+.wt-stop-time { font: 500 clamp(32px, 6.5vw, 60px)/1.15 var(--serif); font-variant-numeric: tabular-nums; }
+.wt-route-arrow { color: #e6d5aa; font-size: clamp(20px, 4vw, 36px); }
+.wt-ceremony > .wt-edit { margin-top: 10px; }
+.wt-facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.wt-flight .wt-record { background: #ffffff0d; border-color: #e6d5aa43; }
+.wt-flight .wt-record-title { color: #ead7ad; }
+.wt-flight .wt-edit { color: #fffefa; border-color: #e6d5aa77; }
+.wt-flight .wt-edit:hover { background: #ffffff20; }
+
+.wt-journey { display: grid; gap: 14px; }
+.wt-section-title, .wt-ceremony h3 { color: var(--ww-forest); }
+.wt-day {
+  display: grid;
+  grid-template-columns: minmax(66px, max-content) minmax(0, 1fr);
+  align-items: start;
+  gap: 15px;
+}
+
+.wt-day-title {
+  width: fit-content;
+  padding: 6px 9px;
+  border: 1px solid #e8d7ac;
+  border-radius: 8px;
+  background: var(--ww-gold);
+  color: #584526;
+  font-size: .95rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.wt-event-list {
+  display: grid;
+  gap: 8px;
+  list-style: none;
+  border-left: 1px solid #d9c89e;
+  margin: 0;
+  padding: 0 0 0 14px;
+}
+
+.wt-record, .wt-travel-event {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 9px 12px;
+  border: 1px solid var(--ww-rule);
+  border-radius: 9px;
+  background: var(--ww-paper);
+}
+
+.wt-travel-event { position: relative; }
+.wt-travel-event::before {
+  content: '';
+  position: absolute;
+  top: 17px;
+  left: -19px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #a38648;
+}
+
+.wt-event-time { color: #725628; font-size: .82rem; font-weight: 650; }
+.wt-travel-event h5 { color: var(--ww-forest); font-size: 1rem; line-height: 1.4; }
+.wt-travel-event h5 + .wt-copy { margin-top: 3px; }
+.wt-record-title { font-size: .93rem; color: var(--ww-forest); }
+.wt-amount { font-weight: 700; font-variant-numeric: tabular-nums; }
+.wt-total { background: var(--ww-gold); }
+.wt-subsection { background: var(--ww-leaf); }
+.wt-edit {
+  flex: none;
+  min-width: 44px;
+  min-height: 34px;
+  padding: 4px 8px;
+  border: 1px solid #cdd6c9;
+  border-radius: 7px;
+  color: var(--ww-forest);
+  line-height: 1.2;
+}
+
+.wt-edit:hover { background: var(--ww-leaf); color: var(--ww-forest); }
+.wt-notes { margin-top: 6px; font-size: .82rem; }
+.wt-notes summary { cursor: pointer; }
+.wt-notes p { margin-block: 4px; }
+.wt-accordion { min-width: 0; border: 1px solid var(--ww-rule); border-radius: 11px; background: var(--ww-paper); }
+.wt-accordion > summary { cursor: pointer; padding: 11px 14px; color: var(--ww-forest); font-weight: 700; }
+.wt-count { margin-left: 9px; color: #586455; font-size: .8rem; font-weight: 500; }
+.wt-accordion-body { display: grid; gap: 7px; padding: 0 11px 11px; }
+.wt-passengers .wt-accordion-body { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.wt-passengers .wt-total { grid-column: 1 / -1; }
+.wt-wedding { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 275px), 1fr)); gap: 14px; }
+.wt-ceremony {
+  padding: clamp(14px, 2.8vw, 26px);
+  border: 1px solid var(--ww-rule);
+  border-top: 3px solid #ad9157;
+  border-radius: 13px;
+  background: linear-gradient(150deg, var(--ww-leaf), var(--ww-paper) 70%);
+}
+
+.wt-ceremony-top { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 12px; margin-bottom: 6px; }
+.wt-ceremony-date { color: var(--ww-forest); font: 500 clamp(26px, 4vw, 44px)/1.2 var(--serif); }
+.wt-status { padding: 3px 8px; border-radius: 8px; background: var(--ww-gold); color: #694f2e; font-size: .79rem; }
+.wt-timeline .wt-ceremony-details { display: flex; flex-wrap: wrap; gap: 8px 16px; margin-top: 13px; }
+.wt-ceremony-details dt { color: #566351; font-size: .79rem; }
+.wt-ceremony-details dd { font-weight: 650; }
+.wt-empty { padding: 10px; color: var(--muted); }
+.wt-date-impact {
+  margin-top: 12px;
+  padding: 12px;
+  border: 1px solid var(--ww-rule);
+  border-radius: 9px;
+  background: var(--ww-leaf);
+  color: var(--ww-forest);
+}
+.wt-date-impact h3 { margin: 0 0 6px; font-size: 1rem; }
+.wt-date-impact p { margin: 4px 0; }
+.wt-date-impact ul { margin: 8px 0; padding-inline-start: 22px; overflow-wrap: anywhere; }
+.wt-date-impact .wt-date-confirm { display: flex; align-items: center; gap: 8px; min-height: 44px; margin-top: 6px; }
+.wt-date-confirm input[type=checkbox] { flex: 0 0 auto; width: 18px; height: 18px; margin: 0; }
+
+@media (max-width: 610px) {
+  .wt-day { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  .wt-event-list { margin-left: 9px; }
+  .wt-facts, .wt-passengers .wt-accordion-body { grid-template-columns: minmax(0, 1fr); }
+  .wt-edit { min-height: 44px; }
+}
+@media(max-width:700px) {
+  .wt-wedding { grid-template-columns:minmax(0,1fr); margin-left:6px; padding-left:16px; border-left:2px solid #d9c8a2 }
+  .wt-ceremony { position:relative }
+  .wt-ceremony::before { content:''; position:absolute; left:-25px; top:21px; height:10px; width:10px; border:2px solid #fffefa; border-radius:50%; background:#9f8046 }
+}

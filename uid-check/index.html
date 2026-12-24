@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Xác minh tài khoản Google</title>
+<style>
+*{box-sizing:border-box}
+body{background:#f7f3ed;color:#372c31;display:grid;place-items:center;min-height:100dvh;margin:0;font:16px/1.55 system-ui}
+main{background:#fffdfa;padding:clamp(20px,6vw,46px);border:1px solid #e8d8cc;border-radius:22px;width:min(92%,540px)}
+h1{font:normal 34px Georgia,serif;letter-spacing:-1px;margin:12px 0}
+small{color:#943a51;font-weight:700;letter-spacing:.12em}
+button{font:inherit;font-weight:600;background:#893f51;color:white;padding:12px 18px;border:0;border-radius:12px;cursor:pointer}
+button:disabled{opacity:.55;cursor:default}
+output{display:block;overflow-wrap:anywhere;padding:15px;margin-bottom:15px;border-radius:10px;background:#f4e9e2;font:16px/1.5 monospace}
+label{display:block;font-weight:600;margin:12px 0}input{display:block;width:100%;font:inherit;padding:10px;margin:5px 0;border:1px solid #cdbbb4;border-radius:8px}form{margin-bottom:18px} [hidden]{display:none}
+</style>
+</head>
+<body>
+<main>
+<small>CLOUD · XÁC MINH UID</small>
+<h1>Tài khoản Google của chủ tiệc</h1>
+<p>Chỉ kiểm tra danh tính. Trang này không mở kế hoạch, không cấp quyền và không nhập dữ liệu.</p>
+<p role="status" id="message">Đang kiểm tra cấu hình…</p>
+<form hidden id="setup" autocomplete="off">
+<label>Project URL<input required type="url" id="project" placeholder="https://…" spellcheck="false"></label>
+<label>Publishable key<input required id="publicKey" placeholder="sb_publishable_…" spellcheck="false"></label>
+<p>Chỉ dùng khóa công khai. Không nhập khóa bí mật, mật khẩu hoặc mã OTP.</p>
+<button>Kiểm tra cấu hình</button>
+</form>
+<output hidden id="uid" aria-label="Cloud User UID"></output>
+<button type="button" disabled id="login">Đăng nhập bằng Google</button>
+<button type="button" hidden id="logout">Đăng xuất phiên này</button>
+</main>
+<script src="/config.js"></script>
+<script src="/oauth.js"></script>
+<script src="/verify.js"></script>
+</body></html>

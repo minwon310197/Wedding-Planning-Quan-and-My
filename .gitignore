@@ -1,0 +1,22 @@
+# Browser verification outputs
+/.local-checks/
+/.check-*/
+
+# Keep personal spreadsheets and backups out of the repository.
+*.[cC][sS][vV]
+*.[xX][lL][sS]*
+*.[jJ][sS][oO][nN]
+!/samples/khach-moi.csv
+!/samples/ban-tiec.csv
+/.private/
+
+# Per-machine build inputs and legacy private list (already tracked files need separate removal).
+.env
+.env.*
+/guests.js
+
+# Raw image generations (processed copies live in assets/generated/)
+/assets/generated/_raw/
+
+/assets/**/_raw/
+/supabase/.temp/

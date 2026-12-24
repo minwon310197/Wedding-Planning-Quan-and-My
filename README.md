@@ -1,0 +1,99 @@
+# Wedding Planning - Quân & My
+
+Ứng dụng 2D dùng Supabase làm nguồn dữ liệu. Khách chưa đăng nhập và tài khoản Google có vai trò **Khách mời** dùng chung cấu hình quyền. Mở **Tài khoản** hoặc **Cài đặt** để đăng nhập Google, xem quyền hoặc đăng xuất. Trong **Quản trị quyền truy cập → Phân quyền**, hai vai trò Khách mời và Người chỉnh sửa có cùng danh sách quyền, với **Chọn tất cả** và **Bỏ chọn tất cả** cho từng vai trò. Quyền Khách mời có hiệu lực công khai, kể cả quyền xem thông tin thật, sửa dữ liệu và quản lý tài khoản nếu được bật. Các quyền mở rộng cần migration `20261221150000_role_permissions.sql` trên Supabase. Mỗi lần lưu đều cần xác nhận thành công từ máy chủ.
+
+Đọc [hướng dẫn chuyển dữ liệu và phát hành](./supabase/README.md). Chỉ phát hành thư mục do node package-pages.cjs tạo ra. Không phục vụ thư mục gốc.
+
+Xem [kế hoạch phát hành, xác minh UID và xử lý sự cố](./supabase/RELEASE.md). Gói mặc định khóa kết nối và chỉ dùng để kiểm tra. Không phát hành nguyên thư mục repo.
+
+## Trang chủ và quản trị
+
+Trang chủ chỉ hiện các chức năng đã cấp quyền. Thiệp công khai xuất hiện khi được mở. Xem [ma trận quyền và bootstrap](./supabase/ACCESS.md).
+
+## Sử dụng
+
+- **Sơ đồ bàn tiệc** có sân khấu phía trên, lối đi ở giữa và lối vào phía dưới. Mỗi bàn là một vòng ghế. Ghế xanh là khách nhà trai, ghế hồng là khách nhà gái, viền cam là khách cần lưu ý. Màn hình rộng hiện đúng vị trí đã lưu. Điện thoại dọc xếp các bàn sát lại theo từng phía lối đi. Khách mời chỉ xem vị trí bàn và tình trạng ghế.
+- Quản trị viên chọn **Đổi vị trí bàn**, kéo bàn đến chỗ mới hoặc dùng các nút mũi tên. Thả lên một bàn khác để hai bàn đổi chỗ cho nhau. Số bàn và khách giữ nguyên. Chọn **Lưu bố trí** để lưu, **Hủy** để bỏ.
+- Chạm một bàn để mở chi tiết với từng ghế. Chạm ghế trống để chọn khách. Trong thẻ **Chưa xếp**, nút **Xếp bàn …** đưa khách vào ghế trống của bàn đang chọn.
+- **Tùy chỉnh** đổi cách xếp trên màn hình, cỡ bàn, màu ghế (theo phía, phản hồi hoặc nhóm) và phần tên nhóm. Nút **Danh sách** hiện tên trên từng ghế. Lựa chọn được giữ riêng trên từng trình duyệt.
+- **Việc cần làm** và **Danh sách chi phí** gom theo hạn, giai đoạn, nhóm, người phụ trách hoặc tình trạng. Chạm tiêu đề nhóm để mở hoặc thu gọn. Chọn **Thứ tự tự sắp xếp** khi muốn kéo thả.
+- Giai đoạn đám cưới tách thành **Đám cưới - Nhà gái**, **Đám cưới - Nhà trai** và **Đám cưới - Chung**. Chọn **＋ Thêm giai đoạn…** khi thêm hoặc sửa một mục, hoặc mở **Tùy chọn khác → Quản lý giai đoạn** để thêm, đổi tên và xóa giai đoạn riêng.
+- Bấm **Chọn nhiều** để đánh dấu nhiều khoản chi hoặc công việc, rồi **Sửa hàng loạt** giai đoạn, nhóm, người phụ trách, hạn, số tiền, trạng thái hoặc ghi chú. Có thể hoàn tác trong 5 giây.
+- Ô số tiền nhận cách ghi ngắn như `12tr`, `1,5tr` hoặc `500k`. **Trả đủ** ghi số đã trả bằng giá thực tế.
+- Các ô phân loại có danh sách chọn sẵn. Chọn **＋ Nhập mục khác…** để ghi nội dung riêng.
+- Chọn **Chưa xếp** và dùng nút chuyển ghế cạnh tên để chọn bàn, ghế. Dùng **Chuyển nhóm** để tìm theo tên, số bàn hoặc mã nhóm, đánh dấu nhiều khách và chọn bàn đến. Ứng dụng kiểm tra đủ chỗ trước khi lưu và giữ nguyên ghế của người đã ở bàn đến.
+- **Khách mời** — chọn tên để sửa hoặc xóa. Mỗi người có mã riêng, kể cả trẻ em hoặc người đi cùng. Dùng chung mã nhóm để tìm cả nhóm. Cuộn ngang để xem mọi cột.
+- **Bàn tiệc** — chọn số bàn để mở sơ đồ. Kiểm tra khu vực, số ghế còn lại và ghi chú hỗ trợ.
+- **Tổng quan** — xem số liệu chung và từng nhãn phía, nhóm, thiệp, RSVP. Các nhãn chuẩn là Đã mời / Chưa mời và Tham dự / Chờ phản hồi / Từ chối. Nhãn riêng được giữ nguyên và đếm riêng trong bảng phân loại. Các chỉ số tóm tắt chỉ nhận diện nhãn chuẩn và một số cách viết phổ biến. Một khách vẫn chiếm ghế nếu có số bàn, kể cả khi từ chối. Bỏ xếp để trả ghế.
+
+## Nhập dữ liệu lên Supabase
+
+1. Vào **Dữ liệu → Tải bản sao JSON** trước khi thay danh sách. Cất bản sao ngoài thư mục dự án.
+2. Trong Google Sheets, mở trang **Khách mời** và chọn **Tệp → Tải xuống → Giá trị được phân tách bằng dấu phẩy (.csv)**. Lặp lại cho **Bàn tiệc**. Giữ hai tệp UTF-8 ở thư mục riêng ngoài Git. Không đưa tệp thực vào dự án.
+3. Trong **Dữ liệu**, chọn tệp ở đúng ô. Có thể chọn cả hai cùng lúc, đặc biệt khi số chỗ thay đổi. Nếu bỏ trống một ô, ứng dụng giữ phần tương ứng hiện tại, kể cả dữ liệu mẫu. Để nhập lại bản sao JSON, chỉ chọn ô JSON.
+4. Chọn **Xem trước**. So sánh tổng khách, khách đã xếp, khách chưa xếp, các dòng và danh sách bàn. Mã khách trống hoặc trùng, thiếu tên, bảng sai cấu trúc, mã bàn chưa tồn tại hoặc vượt sức chứa sẽ chặn nhập. Tệp bàn phải có đủ bàn 01–25; các bàn bổ sung không có trong CSV được giữ lại. Sửa file nguồn, xuất lại và chọn lại.
+5. Ba cột số ghế đã xếp, ghế còn trống và tình trạng được đối chiếu với các dòng khách. Chênh lệch hiện thành cảnh báo theo bàn. Nếu tiếp tục, số liệu tính từ khách sẽ được dùng. Loại bàn, khu vực và ghi chú lấy từ tệp bàn; sức chứa phải là 10. Chọn **Thay dữ liệu** và xác nhận để lưu. Đóng cửa sổ trước khi xác nhận sẽ giữ nguyên bản hiện tại.
+
+### Cấu trúc
+
+Giữ nguyên tên cột ở hàng đầu. Có thể đổi thứ tự cột. Dùng số bàn dạng số nguyên 1–25, để trống nếu khách chưa xếp. Mỗi bàn cần một dòng và sức chứa cố định 10 ghế. Tệp CSV hoặc bản sao JSON có sức chứa khác 10 phải được chỉnh lại trước khi nhập; nếu có hơn 10 khách ở một bàn hoặc khách ở ghế ngoài 1–10, hãy sắp xếp lại trước để không mất vị trí. Các ô có dấu phẩy, dấu ngoặc kép hoặc xuống dòng dùng định dạng CSV tiêu chuẩn.
+
+**Khách mời**
+
+```csv
+Mã khách,Họ và tên,Phía,Nhóm / Quan hệ,Độ tuổi,Mã nhóm (Party Key),Trạng thái thiệp,Trạng thái RSVP,Bàn số,Nhu cầu đặc biệt,Ghi chú
+```
+
+**Bàn tiệc**
+
+```csv
+Bàn số,Loại bàn,Khu vực / Phía,Sức chứa,Số ghế đã xếp,Ghế còn trống,Tình trạng sức chứa,Gần lối đi / Hỗ trợ đặc biệt
+```
+
+## Lưu trữ và kiểm tra
+
+Ứng dụng chỉ giữ dữ liệu kế hoạch trong bộ nhớ tab. Chỉnh sửa ghi trực tiếp lên Supabase. Tệp JSON tải về không được mã hóa.
+
+Chạy **node test.cjs** với Node có sẵn hoặc dùng hai tệp giả lập [Khách mời](./samples/khach-moi.csv) và [Bàn tiệc](./samples/ban-tiec.csv) trong màn hình xem trước. Kết quả mong đợi là 4 khách, 2 người cùng mã GĐ-01 ở bàn 1, 1 khách bàn 2, 1 khách chưa xếp, đủ 25 bàn 10 ghế và không có chênh lệch. Kiểm thử còn kiểm tra lỗi định dạng, mã trùng, bàn lạ, quá chỗ và cả ba cảnh báo đối chiếu.
+
+Chạy thêm node sync.test.cjs, node migration.test.cjs và node cloud.test.cjs và node oauth.test.cjs để kiểm tra luồng Supabase giả lập.
+
+## Xếp từng ghế
+
+Trên máy tính, kéo tên khách từ danh sách bên cạnh sơ đồ và thả lên ghế trống. Trên điện thoại, kéo từ hình tròn có chữ viết tắt. Ghế có màu đã có người. Có thể dùng biểu mẫu sửa khách để chọn bàn và số ghế bằng bàn phím. JSON giữ vị trí từng ghế. CSV chỉ có số bàn nên khi nhập khách, ứng dụng xếp ghế theo thứ tự dòng trong từng bàn.
+
+Chạm vào ghế có khách để chọn bàn và ghế mới. Chọn ghế đã có người để đổi chỗ và xem người sẽ chuyển về ghế cũ. Nếu nhiều người có cùng mã nhóm, có thể chọn nhanh cả nhóm từ đây. Khách chưa xếp chỉ có thể vào ghế trống.
+
+## Tiếp tục nhập trên cùng thiết bị
+
+Sau khi đăng nhập, chọn **Bản nháp trên thiết bị → Tiếp tục** ở trang chủ. Ứng dụng giữ nội dung biểu mẫu khách, bàn, chuyển chỗ, sổ kế hoạch và thiệp cưới ngay khi nhập. Chọn **Xóa nháp** để bỏ bản trên thiết bị. Việc mở lại nháp không tự lưu lên máy chủ hoặc xuất bản thiệp. Nếu phiên bản máy chủ đã thay đổi, hãy đối chiếu nội dung trước khi nhập lại.
+
+Nháp nằm trong localStorage của hồ sơ trình duyệt, tách theo dự án và UID Supabase đã xác thực. Đăng xuất giữ lại nháp để đăng nhập lại. Người dùng cần có quyền chỉnh sửa tương ứng. Hãy dùng hồ sơ trình duyệt riêng trên máy dùng chung vì người có quyền xem bộ nhớ trình duyệt có thể đọc dữ liệu cục bộ. Xóa dữ liệu trang, dùng chế độ riêng tư, hết dung lượng hoặc mất điện trước khi thiết bị ghi xong có thể làm mất nháp. Ảnh chưa tải lên xong, tệp nhập và thay đổi cấp quyền không được tự lưu. Nháp trên thiết bị không đồng bộ sang thiết bị khác.
+
+## Thiệp cưới online (thiep-cuoi.html)
+
+Khi bật **Mở thiệp cho khách mời**, người chỉ có quyền xem thiệp sẽ được chuyển thẳng từ trang chủ sang thiệp. Để mở màn hình đăng nhập quản trị, mở [trang đăng nhập](./index.html?login=1).
+
+Trang thiệp lấy toàn bộ nội dung từ [js/wedding-data.js](./js/wedding-data.js). Giao diện nằm trong [css/tokens.css](./css/tokens.css) (màu, chữ), [css/envelope.css](./css/envelope.css) (màn phong bì) và [css/invitation.css](./css/invitation.css) (nội dung); tương tác nằm trong [js/invitation.js](./js/invitation.js), [js/music.js](./js/music.js), [js/petals-canvas.js](./js/petals-canvas.js) (cánh hoa) và [js/invitation-motion.js](./js/invitation-motion.js) (màn mở phong bì), [js/scenes.js](./js/scenes.js) (chuyển cảnh: nội dung hiện lên khi cuộn tới, nút xem tiếp, nhảy giữa các mục) và [js/silk.js](./js/silk.js) (nền lụa đổi màu theo từng phần). Ảnh thiệp ở `assets/photos/thiep-cuoi/`, phim chính thức ở `assets/videos/dinh-hon.mp4` và nhạc nền là “Lỡ Thương Nhau” (OST Bò Sữa Bay) của Nguyễn Hùng và Mounter, tại `assets/audio/lo-thuong-nhau.mp3`. Công tắc **Mở/Đóng thiệp** trên Cloud vẫn có hiệu lực; trình soạn thiệp trong Trợ lý chỉ còn dùng để bật/tắt và xem trước, không còn quyết định nội dung trang thiệp.
+
+Các lớp phong bì trong `assets/generated/` được dựng từ `art/envelope/`: chạy `python art/envelope/build.py` cho dấu sáp, `node art/envelope/render.cjs` để chụp các lớp phong bì từ `art/envelope/studio.html`, và `node art/envelope/grain.cjs` cho vân giấy. Phông tên cô dâu chú rể là bản rút gọn của Pinyon Script, tạo bằng `python art/envelope/fonts.py` (cần `fonttools`); script này cũng in ra nét vẽ "Q & M" của màn chờ.
+
+Vật liệu giấy, lụa và hoa của các cảnh là `assets/generated/scene-*.webp`, dựng bằng `python art/scenes/build.py` từ ảnh gốc tạo theo [art/scenes/prompts.md](./art/scenes/prompts.md). Thêm tệp mới thì khai báo trong `package-pages.cjs`. Trong CSS, khai báo ảnh thẳng bằng `background-image`, không đặt `url()` trong biến, vì Safari tải lại ảnh liên tục khi cuộn.
+
+Cả thiệp dùng **một** kiểu chuyển cảnh trên mọi thiết bị: phần nào cuộn tới thì nhẹ nhàng hiện lên một lần, ảnh lùi về đúng cỡ, nền đổi sắc theo mục. Không cảnh nào ghim màn hình hay chạy theo tay cuộn. Muốn một phần mới cũng hiện lên như vậy thì thêm tên lớp vào danh sách `RISING` trong `js/scenes.js`. Khách vuốt thật nhanh hoặc chọn giảm chuyển động thì nội dung hiện ngay. Mũi tên trên thanh điều hướng của điện thoại đưa khách sang phần kế tiếp.
+
+Màn chờ nằm trọn trong `thiep-cuoi.html` nên hiện ngay cả khi mạng chậm, và chỉ nhường chỗ khi mọi lớp của màn phong bì đã tải và giải mã xong. Thêm lớp tranh mới cho phong bì thì đặt trong `.envelope-scenery` hoặc `.envelope-body`; lớp nào chỉ lộ ra khi mở thư thì gắn `data-late` để không kéo dài thời gian chờ.
+
+Trong album, ảnh ngang gắn `wide: true`; ảnh ngang đủ đẹp để chiếm hai cột trên máy tính gắn thêm `double: true` (xem hàm `mediaPhoto` trong `js/wedding-data.js`). Trên điện thoại, tấm đầu của album chiếm chỗ bốn ô nên hãy đặt ảnh đẹp nhất lên đầu.
+
+Khi đổi câu mẫu của website, thêm câu cũ vào các bảng `former…` trong [invitation/model.js](./invitation/model.js). Bản thiệp đã đăng còn giữ nguyên câu mẫu cũ sẽ tự hiện câu mới; câu chủ thiệp đã tự sửa thì giữ nguyên.
+
+Ba bước để chủ thiệp hoàn thiện:
+
+1. **Ảnh và phim** — chỉnh hai album trong `collections` và phim Đính hôn trong `film` của `js/wedding-data.js`. Gói phát hành tự lấy ảnh trong `assets/photos/` và lấy phim từ đường dẫn đã khai báo trong `package-pages.cjs`.
+2. **Số tài khoản thật** — điền `bankName`, `accountNumber`, `accountName` và `qrImage` (ảnh QR ngân hàng, ví dụ `./assets/photos/qr-chu-re.png`) trong `gifts`. Khi có số tài khoản, nút **Sao chép STK** và **Tải mã QR** tự hiện.
+3. **RSVP và lời chúc trên Supabase** — chạy file migration [supabase/migrations/20261221143000_rsvp_wishes.sql](./supabase/migrations/20261221143000_rsvp_wishes.sql) một lần trong **Supabase Dashboard → SQL Editor** để tạo bảng `public.wedding_rsvps` và `public.wedding_wishes` kèm RLS. Sau đó khách gửi RSVP / lời chúc từ `thiep-cuoi.html` sẽ lưu thẳng vào Supabase, và Quản trị viên xem RSVP + duyệt lời chúc tại **Trang chủ Trợ lý (`index.html`) → Thiệp và phản hồi → RSVP & Lời chúc từ thiệp**. (Hai trường `integrations.rsvpEndpoint` / `integrations.wishesEndpoint` cùng file [docs/thiep-cuoi-apps-script.gs](./docs/thiep-cuoi-apps-script.gs) chỉ còn là phương án phụ khi không cấu hình Supabase.)
+
+   Sau khi áp dụng [migration liên kết RSVP](./supabase/migrations/20261221160000_rsvp_guest_links.sql), quản trị viên có thể chọn **Khớp khách mời** trên một phản hồi để chọn khách có sẵn hoặc thêm khách mới. Danh sách lưu trạng thái RSVP và số người đi cùng trong ghi chú. Khách mới bắt đầu ở trạng thái chưa xếp bàn.
+
+Thông tin chia sẻ Zalo/Facebook (`og:title`, `og:description`, `og:image`) nằm ở đầu `thiep-cuoi.html` vì trình thu thập của mạng xã hội không chạy JavaScript; nhớ sửa nếu đổi tên, ngày hoặc địa điểm. Gửi link cá nhân hóa bằng tham số `?guest=`, ví dụ `thiep-cuoi.html?guest=Anh+Minh`.

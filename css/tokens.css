@@ -1,0 +1,197 @@
+/* ==========================================================
+   Phông chữ tự lưu trữ (đầy đủ dấu tiếng Việt) + Design Tokens
+   Trắng ngà, xanh sương và hồng phấn, nét vàng champagne
+   ========================================================== */
+@font-face {
+  font-family: 'Pinyon Script';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 400;
+  src: url(../assets/fonts/pinyon-script-vietnamese-400-normal.woff2) format('woff2');
+  unicode-range: U+0102-0103,U+0110-0111,U+0128-0129,U+0168-0169,U+01A0-01A1,U+01AF-01B0,U+0300-0301,U+0303-0304,U+0308-0309,U+0323,U+0329,U+1EA0-1EF9,U+20AB;
+}
+@font-face {
+  font-family: 'Pinyon Script';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 400;
+  src: url(../assets/fonts/pinyon-script-latin-400-normal.woff2) format('woff2');
+  unicode-range: U+0000-0025,U+0027-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD;
+}
+/*
+ * Bản cắt nhỏ chỉ đủ chữ trong tên hai bạn, để tên hiện ngay ở màn phong bì (art/envelope/fonts.py).
+ * Dấu & của Cormorant nghiêng dễ đọc hơn dấu & của Pinyon.
+ */
+@font-face {
+  font-family: 'Pinyon Names';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 400;
+  src: url(../assets/fonts/pinyon-names-vietnamese.woff2) format('woff2');
+  unicode-range: U+1EC5;
+}
+@font-face {
+  font-family: 'Pinyon Names';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 400;
+  src: url(../assets/fonts/pinyon-names-latin.woff2) format('woff2');
+  unicode-range: U+0020,U+0043,U+004D,U+004E,U+0051,U+0054,U+0067-0069,U+006E,U+0072,U+0075,U+0079,U+00E0,U+00E2;
+}
+@font-face {
+  font-family: 'Pinyon Names';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 400;
+  src: url(../assets/fonts/cormorant-ampersand.woff2) format('woff2');
+  unicode-range: U+0026;
+}
+@font-face {
+  font-family: 'Cormorant Garamond';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 300 700;
+  src: url(../invitation/fonts/cormorant-garamond-vietnamese-wght-normal.woff2) format('woff2-variations');
+  unicode-range: U+0102-0103,U+0110-0111,U+0128-0129,U+0168-0169,U+01A0-01A1,U+01AF-01B0,U+0300-0301,U+0303-0304,U+0308-0309,U+0323,U+0329,U+1EA0-1EF9,U+20AB;
+}
+@font-face {
+  font-family: 'Cormorant Garamond';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 300 700;
+  src: url(../invitation/fonts/cormorant-garamond-latin-wght-normal.woff2) format('woff2-variations');
+  unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD;
+}
+@font-face {
+  font-family: 'Cormorant Garamond';
+  font-style: italic;
+  font-display: swap;
+  font-weight: 300 700;
+  src: url(../assets/fonts/cormorant-garamond-vietnamese-wght-italic.woff2) format('woff2-variations');
+  unicode-range: U+0102-0103,U+0110-0111,U+0128-0129,U+0168-0169,U+01A0-01A1,U+01AF-01B0,U+0300-0301,U+0303-0304,U+0308-0309,U+0323,U+0329,U+1EA0-1EF9,U+20AB;
+}
+@font-face {
+  font-family: 'Cormorant Garamond';
+  font-style: italic;
+  font-display: swap;
+  font-weight: 300 700;
+  src: url(../assets/fonts/cormorant-garamond-latin-wght-italic.woff2) format('woff2-variations');
+  unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD;
+}
+@font-face {
+  font-family: 'Be Vietnam Pro';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 300;
+  src: url(../assets/fonts/be-vietnam-pro-vietnamese-300-normal.woff2) format('woff2');
+  unicode-range: U+0102-0103,U+0110-0111,U+0128-0129,U+0168-0169,U+01A0-01A1,U+01AF-01B0,U+0300-0301,U+0303-0304,U+0308-0309,U+0323,U+0329,U+1EA0-1EF9,U+20AB;
+}
+@font-face {
+  font-family: 'Be Vietnam Pro';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 300;
+  src: url(../assets/fonts/be-vietnam-pro-latin-300-normal.woff2) format('woff2');
+  unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD;
+}
+@font-face {
+  font-family: 'Be Vietnam Pro';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 400;
+  src: url(../invitation/fonts/be-vietnam-pro-vietnamese-400-normal.woff2) format('woff2');
+  unicode-range: U+0102-0103,U+0110-0111,U+0128-0129,U+0168-0169,U+01A0-01A1,U+01AF-01B0,U+0300-0301,U+0303-0304,U+0308-0309,U+0323,U+0329,U+1EA0-1EF9,U+20AB;
+}
+@font-face {
+  font-family: 'Be Vietnam Pro';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 400;
+  src: url(../invitation/fonts/be-vietnam-pro-latin-400-normal.woff2) format('woff2');
+  unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD;
+}
+@font-face {
+  font-family: 'Be Vietnam Pro';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 500;
+  src: url(../assets/fonts/be-vietnam-pro-vietnamese-500-normal.woff2) format('woff2');
+  unicode-range: U+0102-0103,U+0110-0111,U+0128-0129,U+0168-0169,U+01A0-01A1,U+01AF-01B0,U+0300-0301,U+0303-0304,U+0308-0309,U+0323,U+0329,U+1EA0-1EF9,U+20AB;
+}
+@font-face {
+  font-family: 'Be Vietnam Pro';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 500;
+  src: url(../assets/fonts/be-vietnam-pro-latin-500-normal.woff2) format('woff2');
+  unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD;
+}
+@font-face {
+  font-family: 'Be Vietnam Pro';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 600;
+  src: url(../invitation/fonts/be-vietnam-pro-vietnamese-600-normal.woff2) format('woff2');
+  unicode-range: U+0102-0103,U+0110-0111,U+0128-0129,U+0168-0169,U+01A0-01A1,U+01AF-01B0,U+0300-0301,U+0303-0304,U+0308-0309,U+0323,U+0329,U+1EA0-1EF9,U+20AB;
+}
+@font-face {
+  font-family: 'Be Vietnam Pro';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 600;
+  src: url(../invitation/fonts/be-vietnam-pro-latin-600-normal.woff2) format('woff2');
+  unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD;
+}
+
+:root {
+  /* Trình duyệt cũ chưa có svh thì dùng vh. */
+  --svh: 1vh;
+  /* Hai sắc chủ đạo là hồng phấn và xanh da trời, trắng ngà là màu giấy */
+  --pearl: #fffcf9;
+  --blush-50: #fdf4f2;
+  --blush-100: #f9e6e6;
+  --blush-200: #f1ccd1;
+  --blush-300: #dc9faa;
+  --sky-50: #f1f7fb;
+  --sky-100: #dfecf6;
+  --sky-200: #c1d9ea;
+  --sky-300: #92b7d5;
+
+  /* Chữ và điểm nhấn */
+  --ink: #2b3c59;
+  --ink-soft: #4f607c;
+  --blue: #43618e;
+  --rose: #a3435f;
+  --line: #d8c29d;
+  --hairline: rgba(118, 146, 180, .34);
+
+  /* Bóng ngả xanh, thật nhẹ */
+  --shadow-soft: 0 18px 40px -22px rgba(62, 92, 136, .38);
+  --shadow-lift: 0 28px 56px -26px rgba(62, 92, 136, .52);
+
+  /* Phông chữ */
+  --font-serif: 'Cormorant Garamond', Georgia, serif;
+  --font-names: 'Pinyon Names', 'Pinyon Script', 'Cormorant Garamond', Georgia, cursive;
+  --font-script: 'Pinyon Script', 'Cormorant Garamond', Georgia, cursive;
+  --font-body: 'Be Vietnam Pro', system-ui, sans-serif;
+
+  --fs-h2: clamp(3rem, 1.95rem + 4.6vw, 6.3rem);
+  --fs-h3: clamp(1.6rem, 1.3rem + 1.1vw, 2.2rem);
+  --fs-body: clamp(1rem, .96rem + .18vw, 1.08rem);
+  --fs-small: .925rem;
+  --fs-label: .8rem;
+  --tap-size: 2.75rem;
+  --mobile-controls: calc(5rem + env(safe-area-inset-bottom));
+
+  /* Bố cục */
+  --radius-lg: 10px;
+  --radius-md: 8px;
+  --radius-sm: 6px;
+  --content: min(100% - 2.5rem, 70rem);
+  --ease-out: cubic-bezier(.19, .84, .24, 1);
+  --ease-soft: cubic-bezier(.45, .05, .2, 1);
+  --ease-spring: cubic-bezier(.3, 1.5, .5, 1);
+}
+@supports (height: 1svh) {
+  :root { --svh: 1svh; }
+}

@@ -1,0 +1,232 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Các lớp phong bì</title>
+<!-- Mỗi <svg> có id là một lớp trong suốt, được render.cjs chụp thành WebP. -->
+<style>
+  body { margin: 0; background: transparent; }
+  svg { display: block; }
+</style>
+<svg width="0" height="0" style="position:absolute">
+  <defs>
+    <linearGradient id="foil" x1="0" y1="0" x2="1" y2=".35">
+      <stop offset="0" stop-color="#bfa077"/><stop offset=".18" stop-color="#f3e7d1"/>
+      <stop offset=".36" stop-color="#cdb28b"/><stop offset=".55" stop-color="#fbf4e6"/>
+      <stop offset=".74" stop-color="#bd9d73"/><stop offset="1" stop-color="#e8d7ba"/>
+    </linearGradient>
+    <linearGradient id="flapPaper" x1=".1" y1="0" x2=".62" y2="1">
+      <stop offset="0" stop-color="#fbfdff"/><stop offset=".48" stop-color="#edf4fa"/><stop offset="1" stop-color="#d9e7f2"/>
+    </linearGradient>
+    <linearGradient id="leftPaper" x1="0" y1=".2" x2="1" y2=".5">
+      <stop offset="0" stop-color="#e7f0f7"/><stop offset="1" stop-color="#cddfec"/>
+    </linearGradient>
+    <linearGradient id="rightPaper" x1="1" y1=".2" x2="0" y2=".5">
+      <stop offset="0" stop-color="#dbe8f2"/><stop offset="1" stop-color="#c3d8e7"/>
+    </linearGradient>
+    <linearGradient id="bottomPaper" x1=".3" y1="0" x2=".6" y2="1">
+      <stop offset="0" stop-color="#f4f9fc"/><stop offset=".55" stop-color="#e4eef6"/><stop offset="1" stop-color="#d1e1ed"/>
+    </linearGradient>
+    <linearGradient id="insideShade" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#6f8fb4" stop-opacity=".3"/><stop offset=".3" stop-color="#6f8fb4" stop-opacity=".04"/>
+      <stop offset="1" stop-color="#6f8fb4" stop-opacity=".3"/>
+    </linearGradient>
+    <linearGradient id="linerPaper" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#fbf3f1"/><stop offset="1" stop-color="#fffdfb"/>
+    </linearGradient>
+
+    <!-- Lụa satin -->
+    <linearGradient id="satin" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#d9a9ae"/><stop offset=".12" stop-color="#ecc9cb"/><stop offset=".34" stop-color="#fdf3f1"/>
+      <stop offset=".52" stop-color="#f3d9d9"/><stop offset=".74" stop-color="#e6bdc0"/><stop offset=".9" stop-color="#f6e0df"/>
+      <stop offset="1" stop-color="#d5a4aa"/>
+    </linearGradient>
+    <linearGradient id="satinDrift" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".24" stop-color="#fff" stop-opacity=".4"/>
+      <stop offset=".48" stop-color="#c48d94" stop-opacity=".1"/><stop offset=".7" stop-color="#fff" stop-opacity=".3"/>
+      <stop offset="1" stop-color="#a9707a" stop-opacity=".3"/>
+    </linearGradient>
+    <linearGradient id="loopFace" x1="1" y1=".5" x2="0" y2=".5">
+      <stop offset="0" stop-color="#cf9aa1"/><stop offset=".18" stop-color="#ecc9cb"/><stop offset=".44" stop-color="#fbeceb"/>
+      <stop offset=".7" stop-color="#fff9f7"/><stop offset=".88" stop-color="#f3d9d9"/><stop offset="1" stop-color="#dcb0b5"/>
+    </linearGradient>
+    <linearGradient id="loopInside" x1="1" y1=".4" x2="0" y2=".6">
+      <stop offset="0" stop-color="#b9808a"/><stop offset=".5" stop-color="#d6a5ab"/><stop offset="1" stop-color="#e9c8ca"/>
+    </linearGradient>
+    <linearGradient id="tailFace" x1=".85" y1="0" x2=".2" y2="1">
+      <stop offset="0" stop-color="#c58f97"/><stop offset=".2" stop-color="#ecc9cb"/><stop offset=".44" stop-color="#fff7f5"/>
+      <stop offset=".64" stop-color="#edcfd0"/><stop offset=".84" stop-color="#faeae8"/><stop offset="1" stop-color="#e4bcc0"/>
+    </linearGradient>
+
+    <!-- Sọc dọc, cùng kiểu với bìa sổ lời chúc. -->
+    <pattern id="stripes" width="40" height="40" patternUnits="userSpaceOnUse">
+      <rect width="20" height="40" fill="#f3dcdc"/>
+      <path d="M26.5 0V40M33.5 0V40" stroke="#dcc7a6" stroke-width=".7" opacity=".6"/>
+    </pattern>
+
+    <filter id="grain" x="0" y="0" width="1" height="1">
+      <feTurbulence type="fractalNoise" baseFrequency=".9" numOctaves="3" seed="4"/>
+      <feColorMatrix values="0 0 0 0 .42  0 0 0 0 .56  0 0 0 0 .72  0 0 0 .5 -.19"/>
+      <feComposite in2="SourceGraphic" operator="in"/>
+    </filter>
+
+    <filter id="waxback" x="0" y="0" width="1" height="1" color-interpolation-filters="sRGB">
+      <feGaussianBlur in="SourceGraphic" stdDeviation="13" result="soft"/>
+      <feColorMatrix in="soft" values=".5 .1 .1 0 .2  .1 .5 .1 0 .12  .1 .1 .5 0 .15  0 0 0 0 1" result="wax"/>
+      <feGaussianBlur in="SourceAlpha" stdDeviation="7" result="dome"/>
+      <feSpecularLighting in="dome" surfaceScale="9" specularConstant=".62" specularExponent="13" lighting-color="#fff" result="shine">
+        <feDistantLight azimuth="235" elevation="48"/>
+      </feSpecularLighting>
+      <feComposite in="shine" in2="wax" operator="arithmetic" k2=".3" k3="1" result="lit"/>
+      <feComposite in="lit" in2="SourceAlpha" operator="in"/>
+    </filter>
+    <filter id="soft" x="-20%" y="-20%" width="140%" height="150%"><feGaussianBlur stdDeviation="11"/></filter>
+    <filter id="tiny" x="-20%" y="-20%" width="140%" height="150%"><feGaussianBlur stdDeviation="5"/></filter>
+    <filter id="leafblur" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="4.5"/></filter>
+
+    <clipPath id="frame"><rect width="1000" height="645" rx="20"/></clipPath>
+    <path id="flapShape" d="M20 0H980Q1000 0 1000 18Q1000 30 988 41C862 160 700 292 556 392Q500 430 444 392C300 292 138 160 12 41Q0 30 0 18Q0 0 20 0Z"/>
+    <path id="flapInset" d="M46 21H954C840 128 684 254 540 354Q500 382 460 354C316 254 160 128 46 21Z"/>
+    <path id="flapInner" d="M78 33H922C812 134 668 250 530 345Q500 366 470 345C332 250 188 134 78 33Z"/>
+            <path id="bottomShape" d="M-6 651V632C130 520 300 398 446 300Q500 264 554 300C700 398 870 520 1006 632V651Z"/>
+    <path id="bottomInset" d="M-6 658C140 540 310 418 456 320Q500 291 544 320C690 418 860 540 1006 658"/>
+        <path id="leftShape" d="M-4 -4L470 336Q492 352 470 368L-4 706Z"/>
+    <path id="rightShape" d="M1004 -4L530 336Q508 352 530 368L1004 706Z"/>
+
+    <!-- Nửa trái của chiếc nơ; nửa phải là ảnh soi gương trong CSS. -->
+    <path id="loopOuter" d="M302 88C262 40 184 4 104 10C44 15 8 54 9 102C10 152 50 190 108 190C184 190 262 156 302 113Z"/>
+    <path id="loopHole" d="M284 100C240 76 186 62 134 65C96 67 74 82 75 103C76 124 100 137 136 136C188 135 240 122 284 100Z"/>
+    <mask id="loopFrame"><use href="#loopOuter" fill="#fff"/><use href="#loopHole" fill="#000"/></mask>
+    <clipPath id="holeFrame"><use href="#loopHole"/></clipPath>
+    <filter id="fold" x="-10%" y="-20%" width="120%" height="140%"><feGaussianBlur stdDeviation="2.6"/></filter>
+    <path id="tailShape" d="M222 6C206 66 178 116 138 168C110 204 82 232 50 260L92 258L104 300C138 270 166 236 188 198C216 150 232 84 238 12Z"/>
+  </defs>
+</svg>
+
+<svg id="back" width="1000" height="645" viewBox="0 0 1000 645">
+  <g clip-path="url(#frame)">
+    <rect width="1000" height="645" fill="#dbe8f2"/>
+    <rect x="16" y="14" width="968" height="631" rx="10" fill="url(#linerPaper)"/>
+    <rect x="16" y="14" width="968" height="631" rx="10" fill="url(#stripes)"/>
+    <rect width="1000" height="645" fill="url(#insideShade)"/>
+  </g>
+</svg>
+
+<svg id="pocket" width="1000" height="645" viewBox="0 0 1000 645">
+  <g clip-path="url(#frame)">
+    <use href="#rightShape" fill="#5d7ea6" opacity=".34" filter="url(#soft)" y="4"/>
+    <use href="#rightShape" fill="url(#rightPaper)"/>
+    <use href="#rightShape" filter="url(#grain)" opacity=".5"/>
+    <use href="#leftShape" fill="#5d7ea6" opacity=".34" filter="url(#soft)" y="4"/>
+    <use href="#leftShape" fill="url(#leftPaper)"/>
+    <use href="#leftShape" filter="url(#grain)" opacity=".5"/>
+    <path d="M-4 -4L470 336M1004 -4L530 336" fill="none" stroke="#fff" stroke-width="2.4" opacity=".8"/>
+    <use href="#bottomShape" fill="#527199" opacity=".46" filter="url(#soft)" y="-6"/>
+    <use href="#bottomShape" fill="url(#bottomPaper)"/>
+    <use href="#bottomShape" filter="url(#grain)" opacity=".5"/>
+    <use href="#bottomShape" fill="none" stroke="#fff" stroke-width="2.6" opacity=".9"/>
+    <use href="#bottomInset" fill="none" stroke="url(#foil)" stroke-width="2.8"/>
+  </g>
+</svg>
+
+<svg id="flap" width="1000" height="430" viewBox="0 0 1000 430">
+  <use href="#flapShape" fill="url(#flapPaper)"/>
+  <use href="#flapShape" filter="url(#grain)" opacity=".5"/>
+  <use href="#flapShape" fill="none" stroke="#fff" stroke-width="2.8" opacity=".95"/>
+  <use href="#flapInset" fill="none" stroke="url(#foil)" stroke-width="3.2"/>
+  <use href="#flapInner" fill="none" stroke="url(#foil)" stroke-width="1.2" opacity=".85"/>
+</svg>
+
+<!-- Mặt trong nắp: đã lật sẵn theo chiều dọc để khi mở lên thì đúng chiều. -->
+<svg id="flapback" width="1000" height="430" viewBox="0 0 1000 430">
+  <g transform="matrix(1 0 0 -1 0 430)">
+    <use href="#flapShape" fill="#e3edf5"/>
+    <use href="#flapShape" filter="url(#grain)" opacity=".4"/>
+  </g>
+  <g transform="matrix(1 0 0 -1 0 430)"><use href="#flapInset" fill="url(#linerPaper)"/><use href="#flapInset" fill="url(#stripes)"/></g>
+  <g transform="matrix(1 0 0 -1 0 430)">
+    <use href="#flapInset" fill="none" stroke="url(#foil)" stroke-width="3"/>
+    <use href="#flapShape" fill="none" stroke="#fff" stroke-width="2.4" opacity=".8"/>
+  </g>
+</svg>
+
+<!-- Bóng nắp đổ xuống thân thư. Đã mờ sẵn nên chỉ cần ảnh nhỏ. -->
+<svg id="flapshade" width="250" height="121" viewBox="0 0 1000 484">
+  <use href="#flapShape" fill="#466692" opacity=".6" filter="url(#soft)" y="16"/>
+</svg>
+
+<!-- Mặt nạ các nét nhũ, để vệt sáng chỉ chạy trên nhũ. -->
+<svg id="foilmask" width="1000" height="645" viewBox="0 0 1000 645">
+  <use href="#flapInset" fill="none" stroke="#fff" stroke-width="4"/>
+  <use href="#flapInner" fill="none" stroke="#fff" stroke-width="1.6"/>
+  <path d="M-6 658C100 572 220 482 330 404M670 404C780 482 900 572 1006 658" fill="none" stroke="#fff" stroke-width="3.4"/>
+</svg>
+
+<svg id="ribbon" width="500" height="86" viewBox="0 0 500 86">
+  <rect y="22" width="500" height="42" fill="url(#satin)"/>
+  <rect y="22" width="500" height="42" fill="url(#satinDrift)"/>
+  <path d="M0 25H500M0 61H500" stroke="url(#foil)" stroke-width="1.2" opacity=".8"/>
+</svg>
+
+<svg id="loop" width="308" height="206" viewBox="0 -2 308 206">
+  <g opacity=".32" filter="url(#tiny)" transform="translate(0 7)" mask="url(#loopFrame)"><use href="#loopOuter" fill="#6d4a58"/></g>
+  <g clip-path="url(#holeFrame)">
+    <use href="#loopHole" fill="url(#loopInside)"/>
+    <path d="M284 92C236 66 184 54 130 57C90 60 68 80 68 108" fill="none" stroke="#7d4b57" stroke-width="16" opacity=".32" filter="url(#fold)"/>
+  </g>
+  <g mask="url(#loopFrame)">
+    <use href="#loopOuter" fill="url(#loopFace)"/>
+    <g id="folds" filter="url(#fold)"></g>
+  </g>
+  <use href="#loopOuter" fill="none" stroke="url(#foil)" stroke-width="1.4"/>
+  <use href="#loopHole" fill="none" stroke="url(#foil)" stroke-width="1.1" opacity=".8"/>
+</svg>
+
+<svg id="tail" width="244" height="318" viewBox="0 0 244 318">
+  <use href="#tailShape" fill="#6d4a58" opacity=".28" filter="url(#tiny)" y="6"/>
+  <use href="#tailShape" fill="url(#tailFace)"/>
+  <path d="M228 12C212 76 182 132 142 184C120 212 100 232 78 250" fill="none" stroke="#fff" stroke-width="7" opacity=".4" stroke-linecap="round" filter="url(#fold)"/>
+  <path d="M235 16C224 80 206 134 176 184" fill="none" stroke="#a9707a" stroke-width="6" opacity=".22" stroke-linecap="round" filter="url(#fold)"/>
+  <use href="#tailShape" fill="none" stroke="url(#foil)" stroke-width="1.4"/>
+</svg>
+
+<svg id="sealback" width="250" height="250" viewBox="0 0 400 400">
+  <image href="../../assets/generated/wax-seal.webp" width="400" height="400" filter="url(#waxback)"/>
+  <g fill="none" stroke-width="3.4">
+    <g stroke="#8f5a66" opacity=".34" transform="translate(1.6 2.6)"><circle cx="200" cy="200" r="132"/><circle cx="200" cy="200" r="121" stroke-width="1.6"/></g>
+    <g stroke="#f4e6d2"><circle cx="200" cy="200" r="132"/><circle cx="200" cy="200" r="121" stroke-width="1.6"/></g>
+  </g>
+</svg>
+
+<!-- Bóng lá đổ qua cửa sổ, đã mờ sẵn. -->
+<svg id="leaves" width="230" height="230" viewBox="0 0 420 420"><g id="branches" fill="#6f8fbd" filter="url(#leafblur)"></g></svg>
+<script>
+  const branches = document.querySelector('#branches')
+  function branch(x, y, angle, length, bend, leaf) {
+    const count = Math.round(length / 34)
+    let out = ''
+    for (let i = 1; i <= count; i++) {
+      const t = i / count
+      const heading = angle + bend * t
+      x += Math.cos(heading) * length / count
+      y += Math.sin(heading) * length / count
+      const size = leaf * (1.08 - .5 * t)
+      for (const side of i === count ? [0] : [-1, 1]) {
+        const turn = (heading + side * (.98 - .34 * t)) * 180 / Math.PI
+        out += '<path transform="translate(' + x + ' ' + y + ') rotate(' + turn + ') scale(' + size / 60 + ')" d="M0 0C16 -11 42 -11 60 0C42 9 16 10 0 0Z"/>'
+      }
+    }
+    return out
+  }
+  branches.innerHTML =
+    '<g opacity=".62">' + branch(-30, 70, .2, 420, .5, 74) + branch(60, -30, .95, 400, .34, 66) + '</g>' +
+    '<g opacity=".34">' + branch(210, -30, .7, 260, .5, 56) + branch(-30, 230, .1, 280, .6, 58) + '</g>'
+
+  // Nếp lụa tỏa ra từ nút nơ: những dải sáng tối xen nhau, đã làm mềm.
+  const folds = [[20, '#fff', .5, 8], [40, '#a9707a', .24, 7], [60, '#fff', .55, 7], [140, '#a9707a', .18, 6],
+    [158, '#fff', .6, 8], [180, '#a9707a', .26, 7]]
+  document.querySelector('#folds').innerHTML = folds.map(([y, color, alpha, half]) => {
+    const knot = 92 + y * .08
+    const middle = 100 + (y - 100) * .62
+    return '<path fill="' + color + '" opacity="' + alpha + '" d="M304 ' + knot + 'Q170 ' + (middle - half * .7) + ' 8 ' + (y - half) +
+      'V' + (y + half) + 'Q170 ' + (middle + half * .7) + ' 304 ' + knot + 'Z"/>'
+  }).join('')
+</script>

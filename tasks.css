@@ -1,0 +1,20 @@
+
+.wt-count { display:grid; gap:3px }
+.wt-count h2 { font:normal clamp(22px,4vw,32px)/1.15 var(--serif); margin:0 0 5px }
+.wt-count span { color:#596354 }
+.wt-dragging { opacity:.55 }
+.wt-drop-before { box-shadow:inset 0 3px #396150 }
+.wt-drop-after { box-shadow:inset 0 -3px #396150 }
+.wt-task-body>p{ margin:4px 0 0 36px }
+.ww-editor.ws-form .ww-edit-actions { position:sticky; background:var(--ww-paper); z-index:1 }
+.ws-form :is(button,textarea,input,summary) { min-height:44px }
+.ws-form :is(textarea,input) { font-size:16px; width:100% }
+.ws-form .ww-edit-extra summary { padding:10px 0 }
+.ws-form .ww-edit-extra:not([open]) { margin:0 }
+.ws-form .ww-edit-fields { gap:6px }
+.ws-form .ww-edit-cell { border:0; padding:2px }
+
+.wt-due-preview { padding:6px 8px; background:var(--ww-leaf); border-radius:6px }
+@media(max-width:620px) {
+ .wt-task-body>p{ margin-left:32px }
+}

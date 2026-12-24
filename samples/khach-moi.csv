@@ -1,0 +1,6 @@
+Mã khách,Họ và tên,Phía,Nhóm / Quan hệ,Độ tuổi,Mã nhóm (Party Key),Trạng thái thiệp,Trạng thái RSVP,Bàn số,Nhu cầu đặc biệt,Ghi chú
+DEMO-001,Nguyễn Minh An,Nhà trai,Gia đình,Người lớn,GĐ-01,Đã mời,Tham dự,1,"Ăn chay, không đậu phộng","Báo nhóm phục vụ, ghi ""Ăn chay""."
+DEMO-002,Bé Nguyễn Bảo Anh,Nhà trai,Gia đình,Trẻ em,GĐ-01,Đã mời,Tham dự,1,Ghế trẻ em,Đi cùng Nguyễn Minh An
+DEMO-003,Trần Thảo Vy,Nhà gái,Bạn bè,Người lớn,BÈ-01,Đã mời,Tham dự,2,,"Đến sau lễ
+Hẹn tại sảnh."
+DEMO-004,Lê Hải Đăng,Nhà trai,Đồng nghiệp,Người lớn,,Chưa mời,Chờ phản hồi,,,

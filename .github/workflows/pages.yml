@@ -1,0 +1,64 @@
+name: Wedding Pages — manual release
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: Reviewed production action
+        required: true
+        type: choice
+        options:
+          - maintenance
+          - auth-only
+          - release
+permissions: {}
+concurrency:
+  group: wedding-pages
+  cancel-in-progress: false
+jobs:
+  build:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Block production release while former guest list is tracked
+        if: inputs.mode != 'maintenance'
+        run: |
+          if git ls-files --error-unmatch -- guests.js >/dev/null 2>&1; then
+            echo 'Remove the old guest file from the release tree after private backup.'
+            exit 1
+          fi
+      - name: Synthetic checks
+        if: inputs.mode != 'maintenance'
+        run: |
+          node test.cjs
+          node sync.test.cjs
+          node --test *.test.cjs
+      - id: bundle
+        env:
+          MODE: ${{ inputs.mode }}
+          WEDDING_PUBLIC_URL: ${{ vars.WEDDING_PUBLIC_URL }}
+          WEDDING_PUBLIC_KEY: ${{ vars.WEDDING_PUBLIC_KEY }}
+        run: |
+          case "$MODE" in
+            maintenance|auth-only|release) node package-pages.cjs "--$MODE" ;;
+            *) exit 1 ;;
+          esac
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: ${{ steps.bundle.outputs.directory }}
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@v4

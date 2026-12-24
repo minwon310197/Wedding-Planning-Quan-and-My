@@ -1,0 +1,58 @@
+.ww .wc-open, .ww .wc-reload { min-height:44px; padding:9px 16px; border-radius:24px }
+.ww .wc-open { background:#f5ebd4; color:#364638 }
+.ww .wc-reload { border:1px solid #b5c2cf; background:#fff; color:var(--app-ink); font-weight:700 }
+.ww .wc-reload:hover { background:var(--app-sky); border-color:#859bb1 }
+.wc-dashboard { color:var(--ww-forest); font-variant-numeric:tabular-nums }
+.wc-dashboard .ww-mast { display:grid; grid-template-columns:1fr auto; gap:8px; align-items:center; padding:22px 30px }
+.wc-dashboard .ww-back { grid-column:1/-1; justify-self:start }
+.wc-dashboard .ww-mast h1 { font:normal clamp(32px,4vw,50px)/1.1 var(--serif); margin:0; color:inherit }
+.wc-actions { display:flex; flex-wrap:wrap; gap:8px }
+.wc-stats,.wc-metric { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:12px }
+.wc-stats { margin:16px 0 10px }
+.wc-stat,.wc-charts section { background:var(--ww-paper); border:1px solid var(--ww-rule); border-radius:16px; min-width:0; padding:clamp(16px,2vw,28px) }
+.wc-stat { border-top:3px solid #9d8768; padding:16px 18px }
+.wc-stat:nth-child(2) { border-color:#b56a4b }
+.wc-stat:nth-child(3) { border-color:#396150 }
+.wc-stat:nth-child(4) { background:#fcf5e8; border-color:#bd994b }
+.wc-stat strong { display:block; font-size:clamp(18px,2.1vw,30px); letter-spacing:-.035em; overflow-wrap:anywhere }
+.wc-note { font-size:14px; color:#655e51; margin:0 0 18px }
+.wc-metric { padding:4px; background:#e6ebe3; border-radius:13px; max-width:540px; gap:2px; margin:20px 0 14px }
+.wc-metric button { min-height:44px; padding:4px; color:#354738 }
+.wc-metric button[aria-pressed=true] { color:white; background:var(--ww-forest) }
+.wc-charts { display:grid; grid-template-columns:minmax(300px,2fr) minmax(0,3fr); gap:16px; align-items:start }
+.wc-charts h2 { font:normal 29px/1.25 var(--serif); margin:0; color:inherit }
+.wc-ring { width:min(210px,100%); aspect-ratio:1; margin:24px auto; border-radius:50%; background:#e9ebe5; display:grid; place-items:center }
+.wc-center { width:77%; aspect-ratio:1; border-radius:50%; background:var(--ww-paper); display:flex; flex-direction:column; justify-content:center; text-align:center }
+.wc-center strong { font-size:17px; letter-spacing:-.03em; overflow-wrap:anywhere }
+.wc-line,.wc-group-head { display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap }
+.wc-line span { overflow-wrap:anywhere }
+.wc-line b { font-weight:600 }
+.wc-phase-chart .wc-line { border-top:1px solid var(--ww-rule); padding:11px 0 }
+.wc-phase-chart .wc-line span::before { content:''; display:inline-block; width:10px; height:10px; border-radius:50%; background:var(--dot); margin-right:7px }
+.wc-filter { padding:8px 10px; background:#faf9f2; border:1px solid #dad9cb; border-radius:10px; min-height:44px; max-width:100% }
+.wc-group-chart { margin-top:18px }
+.wc-track { background:#ecefe7; height:9px; border-radius:6px; margin-top:5px }
+.wc-track:not(:last-child) { margin-bottom:16px }
+.wc-bar { background:#49705c; height:100%; border-radius:6px }
+@media(max-width:850px) {
+  .wc-dashboard .ww-mast,.wc-charts { grid-template-columns:minmax(0,1fr) }
+  .wc-dashboard .ww-mast { padding:16px; gap:12px }
+  .wc-stats { grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px }
+  .wc-stat { padding:10px }
+  .wc-stat strong { font-size:clamp(14px,4.35vw,22px) }
+  .wc-filter { font-size:16px }
+  .wc-dashboard .ww-back { min-height:44px }
+  .wc-dashboard .wc-metric button { font-size:clamp(12px,3.4vw,15px); padding:2px }
+  .wc-metric { max-width:none; margin-top:12px }
+  .wc-ring { width:170px; margin:14px auto }
+  .wc-center strong { font-size:14px }
+  .wc-note { font-size:13px; margin-bottom:8px }
+  .wc-group-head .wc-filter { flex:1 1 170px }
+}
+
+.wp-planner [hidden] { display:none!important }
+.wp-strip .wc-stats { margin-top:0 }
+.wp-strip .wc-note { margin:8px 2px 0 }
+.wp-switch { background:#edf1e9; color:#354738 }
+.wc-scope { margin:4px 0 6px; font:600 15px/1.35 system-ui,sans-serif; color:#354738 }
+.app-inline-cost[aria-invalid=true] { border-color:#9d465d; outline:1px solid #9d465d }

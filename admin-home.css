@@ -1,0 +1,151 @@
+.wd-shell:has(.wh-home) { display:grid; grid-template-columns:1fr 1fr; gap:14px; margin-top:14px }
+.wd-shell:has(.wh-home)>* { grid-column:1/-1; min-width:0 }
+.wd-shell:has(.wh-home)>.wd-hero { grid-column:1; grid-row:1; aspect-ratio:auto; min-height:190px; padding-left:5%; background-position:center }
+.wd-shell:has(.wh-home) .wd-intro h1 { font-size:clamp(30px,4vw,52px) }
+.wd-shell:has(.wh-home) .wd-intro p { font-size:10px }
+.wh-home { display:contents; color:#304737; font-variant-numeric:tabular-nums }
+.wh-card,.wh-countdown,.wh-message { min-width:0; overflow-wrap:anywhere; padding:16px 22px; border-radius:18px; background:#fffefa; border:1px solid #e7e1d6 }
+.wh-countdown,.wh-message { grid-column:2; grid-row:1 }
+.wh-countdown { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px; background:linear-gradient(120deg,#253f33,#49634d); color:#fff9ea; border:0; padding:18px 26px; box-shadow:inset 0 -4px #b99c67 }
+.wh-intro { display:grid; gap:2px }
+.wh-kicker { text-transform:uppercase; letter-spacing:.14em; font-weight:600; font-size:11px; color:#ead5ab }
+.wh-days { display:flex; align-items:baseline; gap:9px; font-size:18px }
+.wh-days strong { font:normal 56px/1.05 var(--serif); color:#ffe1a9 }
+.wh-intro>b { font-size:18px }
+.wh-action { color:#783d49; min-height:44px; padding:6px 0; font-size:14px }
+.wh-countdown .wh-action { color:#fff9ea; border:1px solid #ffffff61; padding:6px 12px; border-radius:26px; background:#ffffff09 }
+.wh-countdown .wh-action:hover { background:#ffffff25 }
+.wh-head,.wh-foot { display:flex; justify-content:space-between; align-items:center; gap:6px; flex-wrap:wrap }
+.wh-head h2 { font:normal clamp(23px,2.5vw,30px)/1.15 var(--serif); margin:0; color:#304737 }
+.wh-card h3 { font:600 15px/1.4 var(--app-ui); margin:10px 0 4px; color:#354739 }
+.wh-entry { width:100%; text-align:left; display:grid; grid-template-columns:auto minmax(0,1fr) auto; justify-content:stretch; gap:12px; border-top:1px solid #ebe6dc; border-radius:0; padding:12px 0 }
+.wh-date { display:grid; text-align:center; align-content:center; min-width:57px; min-height:55px; border-radius:12px; background:#f4ecd9; color:#74492c }
+.wh-date b { font-size:16px }
+.wh-date small { font-weight:500 }
+.wh-copy { display:grid; gap:3px; min-width:0; font-size:14px; font-weight:400 }
+.wh-copy strong { font-size:16px; font-weight:600; color:#364a3c }
+.wh-copy span,.wh-note,.wh-foot { color:#6d645b; font-size:13px }
+.wh-arrow { font-size:22px; color:#956e42 }
+.wh-progress { display:flex; align-items:center; gap:14px; padding:10px 0 }
+.wh-ring { width:76px; flex:none; aspect-ratio:1; display:grid; place-items:center; border-radius:50%; background:conic-gradient(#396150 var(--progress),#e6ede4 0) }
+.wh-ring b { display:grid; place-items:center; border-radius:50%; background:#fffefa; width:81%; aspect-ratio:1; font-size:18px }
+.wh-past summary { min-height:44px; padding:11px 0; color:#874e32; font-weight:600 }
+.wh-note { margin:4px 0 0 }
+.wh-card:has(.wh-amounts),.wh-foot { grid-column:1/-1 }
+.wh-amounts { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:10px; margin:8px 0 10px }
+.wh-amounts div { padding:12px 14px; background:#eef2e9; border-radius:12px; font-size:13px }
+.wh-amounts div:last-child { background:#faf0df }
+.wh-amounts strong { display:block; font-size:clamp(17px,2vw,23px); letter-spacing:-.035em }
+.wh-foot { margin-top:-10px; padding:0 8px }
+.wh-highlight { outline:2px solid #b8934c; outline-offset:-3px; border-radius:10px }
+@media(max-width:760px){
+ .wd-shell:has(.wh-home) { grid-template-columns:minmax(0,1fr); gap:10px }
+ .wd-shell:has(.wh-home)>.wd-hero { min-height:102px; border-radius:14px; background-position:center 53% }
+ .wh-card,.wh-countdown,.wh-message { grid-column:1; grid-row:auto; padding:10px 14px; border-radius:14px }
+ .wh-countdown { padding:15px; gap:4px }
+ .wh-days strong { font-size:43px }
+ .wh-intro>b { font-size:16px }
+ .wh-amounts { grid-template-columns:repeat(2,minmax(0,1fr)); gap:6px }
+ .wh-amounts div { padding:8px }
+ .wh-amounts strong { font-size:clamp(14px,4.2vw,20px) }
+ .wh-progress { padding:4px 0 }
+ .wh-ring { width:62px }
+ .wh-foot { margin:0 }
+ .wh-copy strong { font-size:15px }
+ .wh-head .wh-action { font-size:13px }
+}
+.wh-stages { grid-column:1/-1; display:grid; grid-template-columns:repeat(8,minmax(0,1fr)); padding:4px; border-radius:14px; background:#ebece3; gap:3px }
+.wh-stages button { min-height:46px; padding:6px 3px; color:#405140; font-size:14px; overflow-wrap:anywhere }
+.wh-stages button[aria-pressed=true] { background:#354d3f; color:white; box-shadow:0 2px 6px #142b1a1f }
+.wh-ideas .wh-entry { grid-template-columns:minmax(0,1fr) auto }
+.wh-ideas .wh-arrow { color:#354d3f; border-radius:50%; background:#edf1e8; width:32px; height:32px; text-align:center }
+.wh-picker { background:white; border:1px solid #dad9cb; border-radius:10px; min-width:0; max-width:100%; padding:8px; min-height:44px; font-size:16px }
+.wh-milestone { display:grid; gap:4px; padding-bottom:8px }
+@media(max-width:900px) {
+ .wh-stages { grid-template-columns:repeat(4,minmax(0,1fr)) }
+ .wh-stages button { font-size:13px }
+}
+@media(max-width:620px){
+ .wh-picker { width:100% }
+ .wh-stages button { font-size:12px; line-height:1.25 }
+}
+.wh-cost-row { width:100%; min-height:44px; justify-content:space-between; text-align:left; border-top:1px solid #e4e1d9; border-radius:0; padding:10px 0; font-weight:500 }
+.wh-cost-row b { text-align:right; color:#62533d; font-size:13px }
+
+/* Shared wedding-planner palette: rose, sky, and readable blue-grey text. */
+.ww { --ww-forest:#71415f; --ww-leaf:#eaf4fb; --ww-paper:#fffdfF; --ww-rule:#e5dce9; --ww-gold:#fcebf3; color:#303f56 }
+.ww-mast { background:linear-gradient(115deg,#875171,#628db0); box-shadow:inset 0 -4px #e7b5d1 }
+.ww-mast .ww-back { color:#fff }
+.ww :is(a,button,input,select,summary,.ww-scroll):focus-visible { outline-color:#ae5685 }
+.ww-primary,.wc-metric button[aria-pressed=true]{ background:#9c4e79; border-color:#9c4e79; color:white }
+.ww-primary:hover { background:#793d61; color:white }
+.ww-sheet:hover,.ww-grid tbody tr:nth-child(even) td { background:#f5f9fd }
+.ww-grid thead th,.ww-grid .ww-ordinal,.ww-grid tbody .ww-section-row td { background:#eaf4fb; color:#405774 }
+.ww-grid a,.ww-note,.ww-auto { color:#765072 }
+.ww-totals,.ww-grid tbody .ww-total-row td { color:#70455e; background:#fcebf3 }
+.ww-find input,.ww-mobile select,.wc-filter{ border-color:#c8d9e9; background:#fff }
+.ww .wc-open,.wp-switch{ background:#e9f3fa; color:#365875 }
+.ww .wc-open { background:#fbe3ef; color:#7e3e62 }
+.wc-dashboard,.wc-note{ color:#50627a }
+.wc-stat { border-color:#df9bbb }
+.wc-stat:nth-child(2) { border-color:#87b8dc }
+.wc-stat:nth-child(3) { border-color:#c79ac9 }
+.wc-stat:nth-child(4) { border-color:#8bb7d6; background:#edf7fd }
+.wc-metric{ background:#e8f3fb }
+.wc-metric button{ color:#405774 }
+.wc-track{ background:#d9eaf5 }
+.wc-bar{ background:#78a9ce }
+.wt-drop-before { box-shadow:inset 0 3px #c16e9b }
+.wt-drop-after { box-shadow:inset 0 -3px #c16e9b }
+.guest-order { min-width:78px; vertical-align:top }
+.wt-flight { background:linear-gradient(135deg,#835173,#6f9ebf); color:#fff }
+.wt-flight :is(.wt-kicker,.wt-record-title,.wt-route-arrow) { color:#fff2fa }
+.wt-flight .wt-record { border-color:#ffffff70 }
+.wt-flight .wt-edit { color:#fff; border-color:#ffffffaa }
+.wt-event-time,.wt-status,.wt-ceremony-details dt,.wt-count { color:#52677e }
+.wt-event,.wt-ceremony { border-color:#d9e6f1 }
+
+.wh-home { color:#354a62 }
+.wh-card,.wh-message { background:#fffdfF; border-color:#e6dce8 }
+.wh-countdown { background:linear-gradient(120deg,#875171,#739fc1); color:#fff; box-shadow:inset 0 -4px #e8b7d2 }
+.wh-kicker,.wh-days strong { color:#fff0f8 }
+.wh-head h2,.wh-card h3,.wh-copy strong { color:#405774 }
+.wh-copy span,.wh-note,.wh-foot { color:#637188 }
+.wh-date,.wh-amounts div:last-child { background:#fcebf3; color:#865174 }
+.wh-amounts div,.wh-stages,.wh-ideas .wh-arrow { background:#eaf4fb; color:#405774 }
+.wh-ring { background:conic-gradient(#cc7ca5 var(--progress),#dcecf7 0) }
+.wh-stages button { color:#405774 }
+.wh-stages button[aria-pressed=true] { background:#9c4e79; color:#fff }
+.wh-arrow,.wh-past summary,.wh-cost-row b { color:#9c4e79 }
+.wh-highlight { outline-color:#d893b6 }
+.we-editor-money,.ww-preview { background:#edf7fd; border-color:#d7e8f5 }
+.we-editor :is(textarea,input,.we-editor-stage select) { border-color:#c8d9e9; color:#303f56 }
+.we-editor .ww-editor-context,.we-editor .ww-auto { color:#637188 }
+.we-editor :is(textarea,input,select,button,summary):focus-visible { outline-color:#ae5685 }
+.wt-day-title { border-color:#e9c7d9; color:#754b65 }
+.wt-event-list { border-color:#bad8eb }
+.wt-travel-event::before { background:#d27da8 }
+.wt-ceremony { border-top-color:#d893b6 }
+.wt-orderable :is(.wt-record-main,.wt-event-main) { flex:1 }
+.wt-order-hint { margin:0; padding:10px 18px; background:#f4f9fd; color:#526b84; font-size:12px }
+.ww-empty-state { text-align:center; color:#61728a }
+.ww-empty-state strong { color:#405774; font-size:16px }
+.ww-empty-state p { margin:5px 0 10px }
+.ww-empty-state button { min-height:44px }
+
+/* The table remains available on larger screens; compact cards make the
+   identity, status and ordering controls visible together on a phone. */
+
+.list-empty { padding:26px; color:#50627a }
+.list-empty strong { color:#405774; font-size:16px }
+.list-empty p { margin:6px 0 12px }
+.list-empty button { min-height:44px; color:#87456d; background:#fbe8f2 }
+@media(max-width:700px) {
+ .desktop-records { display:none }
+ #filters .select { flex:1 1 42%; max-width:none }
+ #filters .select select { height:44px; font-size:16px; padding-left:10px; text-overflow:ellipsis }
+ #filters #clear { min-height:44px; padding:7px 10px }
+ nav { height:auto; min-height:62px; align-items:stretch }
+ nav button { flex:1 1 0; min-width:0; height:auto; min-height:62px; white-space:normal; line-height:1.15; text-align:center }
+ #toast:not(:empty) { bottom:max(16px,env(safe-area-inset-bottom)); width:max-content; max-width:calc(100% - 32px); text-align:center; z-index:30 }
+}

@@ -1,0 +1,319 @@
+.wedding-inv {
+  --ink: #213a53;
+  --muted: #4f6275;
+  --sky: #dcecf7;
+  --deep-sky: #bdd7eb;
+  --petal: #f4dde4;
+  --berry: #883d59;
+  --paper: #fffaf9;
+  --line: #a0aebc80;
+  --serif: "Cormorant Garamond", Georgia, serif;
+  --script: "Dancing Script", "Segoe Script", cursive;
+  --body: "Be Vietnam Pro", system-ui, sans-serif;
+  container: invitation / inline-size;
+  isolation: isolate;
+  background: var(--paper);
+  color: var(--ink);
+  font: 400 1rem/1.7 var(--body);
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.wedding-inv *, .wedding-inv *::before, .wedding-inv *::after { box-sizing: border-box; }
+.wedding-inv [hidden] { display: none !important; }
+.wedding-inv :where(h1, h2, h3, p, figure, ol) { margin: 0; }
+.wedding-inv a { color: inherit; }
+.wedding-inv button { font: inherit; cursor: pointer; }
+.wedding-inv :where(a, button):focus-visible { outline: 3px solid var(--berry); outline-offset: 4px; }
+.wedding-inv h2 { font: 600 clamp(2.65rem, 7cqw, 5rem)/.98 var(--serif); letter-spacing: -.035em; }
+.wedding-inv h3 { font: 600 clamp(1.55rem, 4.5cqw, 2.65rem)/1.06 var(--serif); }
+.wedding-inv .wi-label { font-size: .7rem; font-weight: 700; letter-spacing: .2em; text-transform: uppercase; }
+.wedding-inv .wi-note { font-size: .8rem; color: var(--muted); }
+.wedding-inv .wi-prose { max-inline-size: 39rem; margin-inline: auto; white-space: pre-line; }
+.wedding-inv .wi-wrap { width: min(100% - 2.75rem, 68rem); margin-inline: auto; }
+.wedding-inv .wi-section { padding-block: clamp(4.25rem, 10cqw, 9rem); scroll-margin-top: 1rem; }
+.wedding-inv .wi-heading { margin-bottom: clamp(1.75rem, 5cqw, 3.5rem); }
+.wedding-inv .wi-heading .wi-label { margin-bottom: .85rem; color: var(--berry); }
+.wedding-inv .wi-button,
+.wedding-inv .wi-round {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: .7em;
+  min-height: 44px;
+  border: 1px solid currentColor;
+  color: var(--ink);
+  background: transparent;
+  text-decoration: none;
+  transition: color .22s, background .22s, border-color .22s;
+}
+.wedding-inv .wi-button { padding: .65rem 1.35rem; font-size: .82rem; font-weight: 650; border-radius: 99px; }
+.wedding-inv .wi-round { flex: none; width: 44px; padding: 0; border-radius: 50%; font-size: 1.15rem; }
+.wedding-inv :is(.wi-button, .wi-round):hover { color: white; background: var(--ink); border-color: var(--ink); }
+.wedding-inv .wi-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.wedding-inv .wi-entry {
+  display: grid;
+  align-content: center;
+  min-height: 100svh;
+  position: relative;
+  overflow: hidden;
+  padding: clamp(2.2rem, 6cqw, 5rem) 1rem;
+  background:
+    radial-gradient(ellipse at 72% 15%, #fff9 0%, transparent 40%),
+    radial-gradient(ellipse at 10% 90%, #f8dce580 0%, transparent 47%),
+    linear-gradient(145deg, #e6f1fa, #bad4e9 84%);
+}
+.wedding-inv .wi-entry::before,
+.wedding-inv .wi-entry::after {
+  content: "";
+  position: absolute;
+  pointer-events: none;
+  inset: .8rem;
+  border: 1px solid #fff9;
+}
+.wedding-inv .wi-entry::after { inset: 1.1rem; border-color: #ffffff50; }
+.wedding-inv .wi-entry > * { position: relative; z-index: 1; }
+.wedding-inv .wi-entry .wi-label { color: #344e68; }
+.wedding-inv .wi-entry h1 {
+  font: 600 clamp(3rem, 9cqw, 6.8rem)/1.1 var(--script);
+  margin-block: .1em .16em;
+  color: var(--ink);
+}
+.wedding-inv .wi-entry h1 span { color: var(--berry); }
+.wedding-inv .wi-sample {
+  width: fit-content;
+  margin: 0 auto;
+  padding: .35rem .9rem;
+  border-radius: 99px;
+  background: #ffffff9c;
+  color: var(--ink);
+  font-size: .74rem;
+  font-weight: 650;
+}
+.wedding-inv .wi-envelope {
+  position: relative;
+  width: min(82%, 27.5rem);
+  aspect-ratio: 1.61;
+  margin: clamp(2.5rem, 6.5cqw, 4.1rem) auto clamp(1.35rem, 4cqw, 2.3rem);
+  perspective: 950px;
+  border-radius: .35rem;
+  background: linear-gradient(160deg, #c2879d, #f1c5d4);
+  box-shadow: 0 30px 43px -22px #30485faa, 0 12px 23px -14px #77354e8a;
+}
+.wedding-inv :is(.wi-envelope-paper, .wi-envelope-pocket, .wi-envelope-flap) { position: absolute; }
+.wedding-inv .wi-envelope-paper {
+  inset: 8% 7% 5%;
+  display: grid;
+  place-items: start center;
+  padding: 5%;
+  color: #733950;
+  background: var(--paper);
+  border: 1px solid #ecc3ce;
+  box-shadow: 0 4px 15px #6f414435;
+  font: 650 clamp(1.15rem, 4cqw, 2.4rem)/1 var(--script);
+  transition: transform .65s cubic-bezier(.22,.8,.21,1) .18s;
+}
+.wedding-inv .wi-envelope-pocket {
+  inset: 0;
+  z-index: 2;
+  border-radius: inherit;
+  background:
+    linear-gradient(34deg, #fae1e5 0 48%, #a8637b55 48.1%, transparent 49%) left / 52% 100% no-repeat,
+    linear-gradient(-34deg, #efc5d2 0 48%, #a8637b55 48.1%, transparent 49%) right / 52% 100% no-repeat,
+    linear-gradient(170deg, #efc2cc, #e7aaba);
+  clip-path: polygon(0 1%, 50% 55%, 100% 1%, 100% 100%, 0 100%);
+}
+.wedding-inv .wi-envelope-flap {
+  inset: 0 0 29%;
+  z-index: 3;
+  transform-origin: top;
+  background: linear-gradient(160deg, #fbe6eb, #e8b2c2);
+  clip-path: polygon(0 0, 100% 0, 54% 88%, 50% 93%, 46% 88%);
+  transition: transform .48s ease, z-index 0s .23s;
+}
+.wedding-inv .wi-envelope-seal {
+  position: absolute;
+  z-index: 4;
+  inset: 57% auto auto 50%;
+  display: grid;
+  place-content: center;
+  width: clamp(3.2rem, 11cqw, 4.5rem);
+  aspect-ratio: 1;
+  padding: 0;
+  transform: translate(-50%, -50%);
+  border: 4px double #eac0ce9f;
+  border-radius: 46% 49% 45% 47%;
+  color: #fff5f8;
+  background: radial-gradient(circle at 34% 25%, #c67796, #954461 74%);
+  box-shadow: 0 4px 8px #76365366, inset 0 0 7px #7c3655;
+  font: 650 clamp(1.05rem, 4cqw, 1.45rem)/1 var(--script);
+  transition: opacity .23s, scale .23s;
+}
+.wedding-inv .wi-envelope-seal:hover { scale: 1.1; }
+.wedding-inv .wi-opening .wi-envelope-flap { z-index: 0; transform: rotateX(180deg); }
+.wedding-inv .wi-opening .wi-envelope-paper { transform: translateY(-52%); }
+.wedding-inv .wi-opening .wi-envelope-seal { opacity: 0; }
+.wedding-inv .wi-entry-actions { display: flex; justify-content: center; flex-wrap: wrap; gap: .6rem; }
+.wedding-inv .wi-entry-actions .wi-button:first-child { background: var(--ink); color: white; border-color: var(--ink); }
+.wedding-inv .wi-entry-actions .wi-button:first-child:hover { background: var(--berry); border-color: var(--berry); }
+.wedding-inv .wi-photo { overflow: hidden; background: linear-gradient(135deg, #dcecf7, #ecd0d9); }
+.wedding-inv .wi-photo img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.wedding-inv .wi-cover, .wedding-inv .wi-finale { position: relative; color: white; background: #294159; isolation: isolate; }
+.wedding-inv .wi-cover { min-height: 100svh; display: grid; align-items: end; }
+.wedding-inv .wi-finale { min-height: clamp(30rem, 55cqw, 52rem); display: grid; align-items: center; }
+.wedding-inv :is(.wi-cover, .wi-finale) .wi-photo { position: absolute; inset: 0; z-index: -2; background: #3a5269; }
+.wedding-inv :is(.wi-cover, .wi-finale)::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(180deg, #192e4609 12%, #172b43cf 93%);
+}
+.wedding-inv .wi-finale::after { background: #172c45a8; }
+.wedding-inv .wi-cover-content { padding: 5rem 1.15rem clamp(2.3rem, 7cqw, 5.5rem); text-shadow: 0 2px 20px #1320399c; }
+.wedding-inv .wi-cover h1,
+.wedding-inv .wi-cover h2,
+.wedding-inv .wi-signature {
+  font: 650 clamp(3.7rem, 12cqw, 9rem)/1.03 var(--script);
+  margin-block: .12em .18em;
+  letter-spacing: -.04em;
+}
+.wedding-inv .wi-cover :is(a, .wi-button) { color: white; }
+.wedding-inv .wi-cover-date { display: inline-block; font-size: .92rem; letter-spacing: .19em; font-weight: 700; }
+.wedding-inv .wi-cover .wi-note { margin-top: .6rem; color: white; }
+.wedding-inv .wi-invite { background: linear-gradient(150deg, #fff9f9, #faedf1); }
+.wedding-inv .wi-families { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); margin: 2.8rem auto 0; max-width: 42rem; }
+.wedding-inv .wi-families > * { padding-inline: .75rem; }
+.wedding-inv .wi-families > * + * { border-left: 1px solid #b7778c77; }
+.wedding-inv .wi-families .wi-label { color: var(--berry); margin-bottom: .45rem; }
+.wedding-inv .wi-portraits-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: clamp(.85rem, 4cqw, 3rem); width: min(100%, 50rem); margin: auto; }
+.wedding-inv .wi-portrait:nth-child(2) { margin-top: 2.5rem; }
+.wedding-inv .wi-portrait .wi-photo { aspect-ratio: 4/5; border-radius: 50% 50% 0 0 / 34% 34% 0 0; }
+.wedding-inv .wi-portrait h3 { margin: .35rem 0 .55rem; }
+.wedding-inv .wi-portrait .wi-label { color: var(--berry); margin-top: 1rem; }
+.wedding-inv .wi-portrait .wi-prose { font-size: .9rem; }
+.wedding-inv .wi-story { background: var(--sky); }
+.wedding-inv .wi-timeline { list-style: none; padding: 0; max-width: 58rem; margin: auto; }
+.wedding-inv .wi-timeline li { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8%; align-items: center; padding-block: 1.3rem; }
+.wedding-inv .wi-timeline li:nth-child(even) .wi-photo { order: 2; }
+.wedding-inv .wi-timeline li > div:last-child { text-align: start; }
+.wedding-inv .wi-timeline li .wi-label { margin-bottom: .35rem; color: var(--berry); }
+.wedding-inv .wi-timeline li h3 { margin-bottom: .65rem; }
+.wedding-inv .wi-timeline .wi-photo { aspect-ratio: 4/3; }
+.wedding-inv .wi-timeline .wi-text-only { display: block; max-width: 39rem; margin: auto; }
+.wedding-inv .wi-timeline .wi-text-only > div:last-child { text-align: center; }
+.wedding-inv .wi-album { background: var(--paper); }
+.wedding-inv .wi-strip { display: flex; overflow-x: auto; gap: clamp(.65rem, 1.7cqw, 1.35rem); padding: 5px 5px 1rem; scroll-snap-type: x mandatory; scrollbar-color: #b37b92 #f2e4ea; }
+.wedding-inv .wi-strip button { flex: 0 0 min(74%, 24rem); padding: 0; border: 0; color: var(--ink); scroll-snap-align: center; }
+.wedding-inv .wi-strip .wi-photo { aspect-ratio: 4/5; }
+.wedding-inv .wi-strip button:hover img { transform: scale(1.035); }
+.wedding-inv .wi-strip img { transition: transform .35s; }
+.wedding-inv .wi-album-controls { display: flex; justify-content: center; gap: .55rem; margin-top: 1.05rem; }
+.wedding-inv .wi-lightbox {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  max-width: none;
+  height: 100%;
+  max-height: none;
+  border: 0;
+  margin: 0;
+  padding: max(env(safe-area-inset-top), .65rem) max(env(safe-area-inset-right), .8rem) max(env(safe-area-inset-bottom), .65rem) max(env(safe-area-inset-left), .8rem);
+  color: white;
+  background: #142438;
+}
+.wedding-inv .wi-lightbox[open] { display: grid; grid-template-rows: auto minmax(0,1fr) auto; gap: .5rem; }
+.wedding-inv .wi-dialog-top { display: flex; justify-content: space-between; align-items: center; }
+.wedding-inv .wi-lightbox .wi-photo { min-height: 0; background: none; }
+.wedding-inv .wi-lightbox img { object-fit: contain; }
+.wedding-inv .wi-lightbox .wi-round { color: white; }
+.wedding-inv .wi-lightbox .wi-round:focus-visible { outline-color: white; }
+.wedding-inv .wi-lightbox .wi-album-controls { margin-top: 0; }
+.wedding-inv .wi-calendar-section { background: var(--petal); }
+.wedding-inv .wi-calendar { width: min(100%, 29rem); margin: auto; padding: clamp(.9rem, 3cqw, 2rem); background: #fffafa; box-shadow: 0 16px 40px #8c4c680f; }
+.wedding-inv .wi-calendar h3 { margin-bottom: 1rem; }
+.wedding-inv .wi-calendar table { border-collapse: collapse; width: 100%; table-layout: fixed; }
+.wedding-inv .wi-calendar td { height: clamp(2rem, 6cqw, 2.6rem); font-variant-numeric: tabular-nums; }
+.wedding-inv .wi-calendar th { font-size: .7rem; font-weight: 650; color: var(--muted); padding-bottom: .55rem; }
+.wedding-inv .wi-calendar .wi-day { display: inline-grid; min-width: 2rem; aspect-ratio: 1; place-items: center; background: var(--berry); color: white; border-radius: 50%; font-weight: 700; }
+.wedding-inv .wi-calendar .wi-lunar { margin-top: 1rem; border-top: 1px solid var(--line); padding-top: 1rem; }
+.wedding-inv .wi-countdown { color: white; background: linear-gradient(125deg, #2c536e, #1f354f); }
+.wedding-inv .wi-countdown .wi-note, .wedding-inv .wi-countdown .wi-label { color: #e0edf8; }
+.wedding-inv .wi-counter { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); width: min(100%, 37rem); margin: auto; }
+.wedding-inv .wi-counter > * + * { border-left: 1px solid #d9eaf54f; }
+.wedding-inv .wi-counter strong { display: block; font: 650 clamp(2.05rem, 7.2cqw, 5.1rem)/1 var(--serif); font-variant-numeric: tabular-nums; }
+.wedding-inv .wi-counter span { font-size: .7rem; letter-spacing: .11em; text-transform: uppercase; }
+.wedding-inv .wi-countdown .wi-note { margin-top: 1.3rem; }
+.wedding-inv .wi-schedule { background: var(--paper); }
+.wedding-inv .wi-schedule ol { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); list-style: none; padding: 0; max-width: 48rem; margin: auto; }
+.wedding-inv .wi-schedule li { padding: .4rem .35rem; }
+.wedding-inv .wi-schedule li + li { border-left: 1px solid var(--line); }
+.wedding-inv .wi-schedule time { display: block; font: 650 clamp(1.8rem, 5.4cqw, 4rem)/1 var(--serif); color: var(--berry); margin-bottom: .55rem; }
+.wedding-inv .wi-schedule .wi-note { margin-top: 1.1rem; }
+.wedding-inv .wi-venue { background: var(--sky); }
+.wedding-inv .wi-venue-grid { display: grid; grid-template-columns: 1.4fr 1fr; background: #fbfdff; align-items: stretch; }
+.wedding-inv .wi-venue-grid > div:last-child { padding: clamp(1.65rem, 5cqw, 4rem) 1.3rem; align-self: center; }
+.wedding-inv .wi-venue-grid > div:only-child { grid-column: 1/-1; }
+.wedding-inv .wi-venue-grid .wi-photo { aspect-ratio: 4/3; height: 100%; min-height: 16rem; }
+.wedding-inv .wi-venue-grid .wi-prose { margin: .7rem auto 1rem; }
+.wedding-inv .wi-venue-grid .wi-button { margin-top: .6rem; }
+.wedding-inv .wi-gifts { background: #faedf1; }
+.wedding-inv .wi-gift-icon { width: 5rem; height: 4rem; margin: 0 auto 1.25rem; position: relative; border-radius: 5px; background: linear-gradient(90deg, #e9b2c2 39%, #f8dfe5 39% 62%, #e9b2c2 62%); box-shadow: 0 7px 16px #98597031; }
+.wedding-inv .wi-gift-icon::before { content: ""; position: absolute; inset: -.25rem -.4rem auto; height: 1.05rem; background: linear-gradient(90deg, #ca829b 41%, #f8dfe5 41% 60%, #ca829b 60%); border-radius: 4px; transition: transform .3s; }
+.wedding-inv .wi-gift-icon::after { content: "∞"; position: absolute; inset: auto 0 100%; font: 650 3.5rem/.56 var(--serif); color: var(--berry); }
+.wedding-inv .wi-gift-toggle[aria-expanded="true"] ~ .wi-gift-cards { margin-top: 1.6rem; }
+.wedding-inv .wi-gift-cards { display: flex; flex-wrap: wrap; justify-content: center; gap: .8rem; }
+.wedding-inv .wi-gift-card { flex: 0 1 16.5rem; min-width: 0; padding: 1rem; background: white; border: 1px solid #e5b9c8; }
+.wedding-inv .wi-gift-card summary { min-height: 44px; align-content: center; cursor: pointer; color: var(--berry); font-weight: 650; }
+.wedding-inv .wi-gift-card .wi-photo { width: min(100%, 11rem); aspect-ratio: 1; margin: .65rem auto; }
+.wedding-inv .wi-gift-card img { object-fit: contain; }
+.wedding-inv .wi-gift-card strong { display: block; }
+.wedding-inv .wi-qr-sample { display: grid; place-items: center; min-height: 6rem; margin: .65rem auto; border: 1px dashed #bf869c; color: var(--berry); background: #faeaf0; font-size: .77rem; font-weight: 650; }
+.wedding-inv .wi-finale .wi-signature { font-size: clamp(2.6rem, 7cqw, 5.35rem); }
+.wedding-inv .wi-finale .wi-prose { margin: 1.3rem auto .8rem; }
+.wedding-inv .wi-finale .wi-note { color: white; }
+.wedding-inv .wi-finale .wi-button { color: white; margin-top: 1.25rem; }
+.wedding-inv .wi-revealing .wi-section { animation: wi-entrance .6s both ease-out; }
+@keyframes wi-entrance { from { opacity: .5; transform: translateY(.6rem); } to { opacity: 1; transform: none; } }
+@container invitation (max-width: 620px) {
+  .wedding-inv .wi-entry { min-height: 93svh; }
+  .wedding-inv .wi-timeline li,
+  .wedding-inv .wi-venue-grid { grid-template-columns: minmax(0,1fr); }
+  .wedding-inv .wi-timeline li { gap: 1rem; padding-block: 1.35rem; }
+  .wedding-inv .wi-timeline li:nth-child(even) .wi-photo { order: 0; }
+  .wedding-inv .wi-timeline li > div:last-child { text-align: center; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .wedding-inv *, .wedding-inv *::before, .wedding-inv *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+}
+.wedding-inv .wi-entry .wi-sample { margin-top: 1.4rem; }
+.wedding-inv .wi-entry { min-height:100svh }
+.wedding-inv .wi-envelope {cursor:pointer}
+.wedding-inv .wi-cover .wi-photo img{object-position:center 35%}
+.wedding-inv .wi-cover .wi-button{margin-top:1.5rem;background:#152a4344}
+.wedding-inv .wi-lightbox > div:nth-child(2){min-height:0;height:100%}
+.wedding-inv .wi-lightbox > div:nth-child(2) .wi-photo {height:100%}
+.wedding-inv .wi-cover .wi-sample {text-shadow:none}
+.wedding-inv .wi-envelope-seal {white-space:nowrap;font-size:clamp(.86rem,3.5cqw,1.22rem)}
+.wedding-inv .wi-entry::before,.wedding-inv .wi-entry::after {
+  background:url(../art/invitation/roses.webp) left top / min(57%,38svh,28rem) auto no-repeat;
+  border-color:#fff9;
+}
+.wedding-inv .wi-entry::after {transform:rotate(180deg)}
+.wedding-inv .wi-entry .wi-sample {color:#344c68}
+.wedding-inv .wi-entry .wi-envelope {margin-bottom:2rem}
+.wedding-inv .wi-calendar .wi-day {
+  position:relative;isolation:isolate;background:transparent;
+}
+.wedding-inv .wi-calendar .wi-day::before {
+  content:"♥";position:absolute;z-index:-1;color:var(--berry);
+  font:2.55rem/1 Georgia,serif;transform:translateY(-.03em);
+}

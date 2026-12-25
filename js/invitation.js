@@ -162,6 +162,72 @@
     return node
   }
 
+  // Giữ các từ ghép tiếng Việt và cụm ngắn trên cùng một hàng ở mọi kích thước màn hình.
+  const COMPOUND_TERMS = [
+    'TP\\.\\s+Hồ Chí Minh', 'Hồ Chí Minh', 'Hoàng Văn Thụ', 'Đức Nhuận', 'Tân Sơn Nhất', 'Sảnh Topaz',
+    'Google Maps', 'Quân\\s*&\\s*My', 'Save the date', 'Thank you', 'Đinh Mùi', 'Họ và tên',
+    'Số \\d+', 'Tầng \\d+', 'Tháng \\d+', 'Mùng \\d+', '\\d+ người',
+    'chúng mình', 'đám cưới', 'tiệc cưới', 'ngày cưới', 'thiệp cưới', 'thiệp mời', 'thiệp mẫu',
+    'ảnh cưới', 'phim cưới', 'mừng cưới', 'quà mừng', 'lời chúc', 'lời mời', 'xác nhận', 'tham dự',
+    'cô dâu', 'chú rể', 'nhà trai', 'nhà gái', 'gia đình', 'hai bên', 'chung vui', 'trân trọng',
+    'kính mời', 'tân hôn', 'đính hôn', 'cầu hôn', 'nghi thức', 'đón khách', 'khai tiệc', 'nâng ly',
+    'dùng tiệc', 'chụp ảnh', 'chương trình', 'thời gian', 'địa điểm', 'trang phục', 'tông màu',
+    'trắng kem', 'be sữa', 'hồng phấn', 'da trời', 'đếm ngược', 'âm lịch', 'chủ nhật', 'hôm nay',
+    'chỉ đường', 'bản đồ', 'phong bì', 'mã QR', 'ngân hàng', 'tài khoản', 'sao chép', 'minh họa',
+    'thông tin', 'phản hồi', 'cảm ơn', 'hẹn gặp', 'tiếc quá', 'dịp khác', 'đổi ý', 'mới nhất',
+    'đầu tiên', 'đầu trang', 'thoải mái', 'trên đây', 'xếp chỗ', 'cập nhật', 'chờ duyệt', 'chờ chút',
+    'tạm đóng', 'mở thiệp', 'nghe nhạc', 'xem tiếp', 'xem lại', 'sửa lại', 'gửi lại', 'viết lại',
+    'thử lại', 'mở lại', 'tải lại', 'cất lại', 'tiếp tục', 'thu gọn', 'tất cả', 'tải ảnh',
+    'hợp lệ', 'trình duyệt', 'dữ liệu', 'ẩn danh', 'kiểm tra', 'chuyến đi', 'ngoài vườn', 'câu hỏi',
+    'một lần', 'nhiều lần', 'nhiều nơi', 'nhiều món', 'nhiều ảnh', 'số người', 'của bạn', 'cùng nhau',
+    'bên nhau', 'hạnh phúc', 'tiếng cười', 'bình yên', 'bình thường', 'trọng đại', 'ấm áp', 'hẹn hò',
+    'tổ ấm', 'hai bạn', 'ngày vui', 'mỗi ngày', 'mỗi năm', 'về sau', 'khởi đầu', 'nho nhỏ',
+    'nhỏ nhất', 'tinh nghịch', 'kiên nhẫn', 'dự định', 'hiện thực', 'lần lượt', 'tận hưởng',
+    'chậm rãi', 'chuyện vui', 'căn nhà', 'nhìn lại', 'lý do', 'nắm tay', 'bữa cơm', 'háo hức',
+    'trở về', 'buổi sáng', 'ngày đầu', 'về nhà', 'cắm hoa', 'để dành', 'cuối cùng', 'quý khách',
+    'tháng năm', 'sau này', 'cà phê', 'gật đầu', 'vừa vặn', 'giản dị', 'lên đường', 'lưu niệm',
+    'thưởng thức', 'bữa tối', 'chu đáo', 'chỗ ngồi', 'món ăn'
+  ].sort((a, b) => b.length - a.length)
+  const COMPOUND_RE = new RegExp('(^|[^\\p{L}\\p{N}])(' + COMPOUND_TERMS.join('|') + ')(?=[^\\p{L}\\p{N}]|$)', 'giu')
+  const SKIP_COMPOUNDS = 'script, style, svg, input, textarea, select, option, time, code, .nw, .couple-names, .portrait-name, .card-monogram, .card-date, .big-date, .account, #openInvitation'
+
+  function keepCompounds(root) {
+    if (!root) return
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT)
+    const nodes = []
+    while (walker.nextNode()) {
+      const node = walker.currentNode
+      const parent = node.parentElement
+      if (!parent || !node.nodeValue || !/\s/.test(node.nodeValue)) continue
+      if (parent.closest(SKIP_COMPOUNDS)) continue
+      nodes.push(node)
+    }
+    for (const node of nodes) {
+      const parent = node.parentElement
+      if (!parent) continue
+      const textValue = node.nodeValue
+      COMPOUND_RE.lastIndex = 0
+      if (!COMPOUND_RE.test(textValue)) continue
+      COMPOUND_RE.lastIndex = 0
+      const inlineTextOnly = Boolean(parent.closest('button, a.btn')) || /flex|grid/.test(getComputedStyle(parent).display)
+      if (inlineTextOnly) {
+        node.nodeValue = textValue.replace(COMPOUND_RE, (_, lead, term) => lead + term.replace(/\s+/g, '\u00A0'))
+        continue
+      }
+      const frag = document.createDocumentFragment()
+      let cursor = 0
+      let match
+      while ((match = COMPOUND_RE.exec(textValue)) !== null) {
+        const start = match.index + match[1].length
+        if (start > cursor) frag.append(textValue.slice(cursor, start))
+        frag.append(el('span', 'nw', match[2]))
+        cursor = start + match[2].length
+      }
+      if (cursor < textValue.length) frag.append(textValue.slice(cursor))
+      node.replaceWith(frag)
+    }
+  }
+
   function svgIcon(paths, className) {
     const svg = document.createElementNS(SVG_NS, 'svg')
     svg.setAttribute('viewBox', '0 0 24 24')
@@ -255,6 +321,7 @@
     else source.remove()
   }
   Motion.dressNames(screen)
+  keepCompounds(screen)
   $('.envelope-lunar').hidden = !text(D.event.lunarDate)
 
   if (guestName) {
@@ -603,15 +670,35 @@
       return button
     }
 
+    function conceptColumns(list) {
+      const cols = [[], [], []]
+      list.forEach((item, index) => {
+        const col = Number.isInteger(item.concept) && item.concept >= 0 && item.concept < 3 ? item.concept : index % 3
+        cols[col].push({ item, index })
+      })
+      return cols
+    }
+
+    function renderConceptSlice(host, cols, start, end) {
+      host.replaceChildren(...cols.map((col, colIndex) => {
+        const wrap = el('div', 'gallery-col')
+        wrap.dataset.concept = String(colIndex)
+        wrap.append(...col.slice(start, end).map(({ item, index }) => photoTile(item, index)))
+        return wrap
+      }))
+    }
+
     // Chỉ tạo các hàng sau khi khách mở thêm, vẫn vuốt được cả bộ trong trình xem ảnh.
     function setExpanded(open) {
       if (open && !extra.children.length) {
-        extra.replaceChildren(...photos.slice(visibleCount).map((item, index) => photoTile(item, index + visibleCount)))
+        if (layout === 'concepts') renderConceptSlice(extra, conceptColumns(photos), 2)
+        else extra.replaceChildren(...photos.slice(visibleCount).map((item, index) => photoTile(item, index + visibleCount)))
       }
       extra.hidden = !open
       if (open) Scenes.restack(extra)
       more.setAttribute('aria-expanded', String(open))
       more.textContent = open ? 'Thu gọn' : 'Xem tất cả ' + photos.length + ' ảnh'
+      keepCompounds(more)
     }
 
     function toggleExpanded() {
@@ -624,11 +711,17 @@
     function paintAlbum() {
       albumObserver.disconnect()
       gallery.dataset.layout = extra.dataset.layout = layout
-      gallery.replaceChildren(...photos.slice(0, visibleCount).map(photoTile))
+      if (layout === 'concepts') {
+        const cols = conceptColumns(photos)
+        renderConceptSlice(gallery, cols, 0, 2)
+        more.hidden = cols.every(col => col.length <= 2)
+      } else {
+        gallery.replaceChildren(...photos.slice(0, visibleCount).map(photoTile))
+        more.hidden = photos.length <= visibleCount
+      }
       gallery.scrollLeft = 0
       extra.replaceChildren()
       setExpanded(false)
-      more.hidden = photos.length <= visibleCount
     }
 
     function openFilm(film) {
@@ -1030,6 +1123,7 @@
       mapHost.scrollIntoView({ block: 'start', behavior: Scenes.compact.matches || reducedMotion.matches ? 'instant' : 'smooth' })
       if (mapFrameHost.firstElementChild) return
       mapStatus.textContent = 'Đang tải bản đồ…'
+      keepCompounds(mapStatus)
       mapStatus.hidden = false
       const frame = el('iframe')
       frame.title = 'Bản đồ '+$('#mapTitle').textContent
@@ -1043,6 +1137,7 @@
       mapFrameHost.append(frame)
       loadTimer = window.setTimeout(() => {
         mapStatus.textContent = 'Bản đồ tải hơi lâu. Bạn mở thẳng trong Google Maps nhé.'
+        keepCompounds(mapStatus)
       }, 8000)
     }
     function closeMap() {
@@ -1061,6 +1156,7 @@
   function toast(message) {
     const node = $('#toast')
     node.textContent = message
+    keepCompounds(node)
     node.classList.add('is-shown')
     window.clearTimeout(toastTimer)
     toastTimer = window.setTimeout(() => node.classList.remove('is-shown'), 2800)
@@ -1109,7 +1205,6 @@
     // Only the browser storage namespace follows the displayed invitation.
     // The server verifies the independent edit credential on every request.
     const receiptKey = STORE_RSVP + ':receipt:' + window.weddingConfig?.url + ':' + guestName
-    const editContact = 'Nếu cần thay đổi, bạn nhắn cho Quân & My nhé.'
     let receipt = useCloud ? storage.read(receiptKey, null) : null
     let pending
     // Biểu mẫu không còn ô lời nhắn; khách đã ghi từ trước thì giữ lại khi sửa phản hồi.
@@ -1127,17 +1222,17 @@
       if (event.target.name === 'attending') syncAttending()
     })
 
-    function showDone(record, fresh, editable) {
+    function showDone(record, fresh) {
       const yes = record.attending === 'yes'
       $('#rsvpDoneTitle').textContent = yes ? 'Hẹn gặp bạn ở tiệc cưới!' : 'Cảm ơn bạn đã phản hồi'
-      const confirmation = yes
+      $('#rsvpDoneText').textContent = yes
         ? record.name + ' · ' + record.guests + ' người · khách ' + record.side
         : 'Tiếc quá, hẹn gặp bạn dịp khác nhé!'
-      $('#rsvpDoneText').textContent = editable ? confirmation : confirmation + (yes ? '. ' : ' ') + editContact
-      edit.hidden = !editable
+      edit.hidden = false
       form.hidden = true
       review.hidden = true
       done.hidden = false
+      keepCompounds(done)
       if (fresh) {
         present(done)
         Scenes.mailReply($('#rsvpCard'), yes)
@@ -1157,7 +1252,7 @@
     function fillForm(record) {
       nameInput.value = record.name
       form.elements.attending.value = record.attending === 'no' ? 'no' : 'yes'
-      form.elements.guests.value = String(record.guests || 1)
+      form.elements.guests.value = String(Math.min(5, Math.max(1, Number(record.guests) || 1)))
       form.elements.side.value = record.side === 'Nhà Gái' ? 'Nhà Gái' : 'Nhà Trai'
       earlierNote = typeof record.note === 'string' ? record.note : ''
       syncAttending()
@@ -1167,7 +1262,7 @@
     const saved = receipt?.record || (legacy && (legacy.invitedAs || '') === guestName ? legacy : null)
     if (saved && typeof saved.name === 'string') {
       fillForm(saved)
-      showDone(saved, false, Boolean(receipt?.record) || !useCloud && !url)
+      showDone(saved, false)
     }
     if (receipt?.pending) {
       showReview(receipt.pending)
@@ -1201,6 +1296,7 @@
         const [field, , message] = missing
         field.setAttribute('aria-invalid', 'true')
         error.textContent = message
+        keepCompounds(error)
         error.hidden = false
         ;($('input', field) ?? field).focus()
         return
@@ -1227,6 +1323,7 @@
       if (pending.guests) summary.push(['Số người', pending.guests + ' (gồm cả bạn)'])
       if (pending.note) summary.push(['Lời nhắn', pending.note])
       $('#rsvpSummary').replaceChildren(...summary.flatMap(([key, value]) => [el('dt', '', key), el('dd', '', value)]))
+      keepCompounds(review)
       sendError.hidden = true
       done.hidden = true
       form.hidden = true
@@ -1236,7 +1333,9 @@
     function showRetry() {
       back.disabled = true
       send.textContent = 'Gửi lại'
+      keepCompounds(send)
       sendError.textContent = 'Chưa gửi được. Bạn thử gửi lại nhé.'
+      keepCompounds(sendError)
       sendError.hidden = false
     }
 
@@ -1252,7 +1351,7 @@
           review.focus()
         } else {
           fillForm(receipt.record)
-          showDone(receipt.record, false, true)
+          showDone(receipt.record, false)
           edit.focus()
           toast('Bạn đã cập nhật phản hồi này ở một tab khác.')
         }
@@ -1307,7 +1406,7 @@
       }
       receipt = next
       fillForm(confirmed)
-      showDone(confirmed, !result.conflict, true)
+      showDone(confirmed, !result.conflict)
       if (result.conflict) edit.focus()
       toast(result.conflict
         ? 'Phản hồi này vừa được sửa ở nơi khác. Bạn xem lại giúp nhé.'
@@ -1334,16 +1433,19 @@
         } else {
           if (url) await postJson(url, record)
           storage.write(STORE_RSVP, record)
-          showDone(record, true, !url)
+          fillForm(record)
+          showDone(record, true)
           toast(url ? 'Đã gửi xác nhận!' : 'Đã lưu xác nhận')
         }
       } catch (err) {
         sendError.textContent = err?.message || 'Chưa gửi được. Bạn kiểm tra mạng rồi thử lại nhé.'
+        keepCompounds(sendError)
         sendError.hidden = false
       } finally {
         send.disabled = false
         back.disabled = Boolean(receipt?.pending)
         send.textContent = receipt?.pending ? 'Gửi lại' : 'Gửi xác nhận'
+        keepCompounds(send)
       }
     })
   })()
@@ -1395,6 +1497,7 @@
       if (wish.pending === true) head.append(el('span', 'wish-badge', 'Chờ duyệt'))
       li.append(el('blockquote', 'wish-message', clean(wish.message, 500)))
       li.append(head)
+      keepCompounds(li)
       return li
     }
     const samples = (get('wishes.samples') || []).filter(w => clean(w.name, 60) && clean(w.message, 500))
@@ -1642,6 +1745,7 @@
         : sourceState === 'error'
           ? 'Chưa tải được lời chúc. Bạn tải lại trang nhé.'
           : emptyText
+      keepCompounds(empty)
       showSpread(false, fresh)
       scheduleTurn()
       scheduleRefresh()
@@ -1724,6 +1828,7 @@
       const message = form.elements.message.value.trim().slice(0, 500)
       if (!name || !message) {
         error.textContent = 'Bạn điền tên và lời chúc giúp chúng mình nhé.'
+        keepCompounds(error)
         error.hidden = false
         ;(name ? form.elements.message : form.elements.name).focus()
         return
@@ -1752,6 +1857,7 @@
         render(storedWish)
         form.elements.message.value = ''
         status.textContent = 'Cảm ơn bạn!' + (pending ? ' Lời chúc sẽ hiện trên thiệp sau khi được duyệt.' : '')
+        keepCompounds(status)
         status.hidden = false
         again.hidden = false
         again.scrollIntoView({ block: 'nearest', behavior: reducedMotion.matches ? 'auto' : 'smooth' })
@@ -1759,10 +1865,12 @@
         Scenes.mailWish(submit, spread)
       } catch (err) {
         error.textContent = (err && err.message) || 'Chưa gửi được. Bạn kiểm tra mạng rồi thử lại nhé.'
+        keepCompounds(error)
         error.hidden = false
       } finally {
         submit.disabled = false
         submit.textContent = 'Gửi lời chúc'
+        keepCompounds(submit)
       }
     })
   })()
@@ -1980,11 +2088,12 @@
     // Mừng cưới nằm cạnh sổ lời chúc thì hai phần dùng chung một tấm thẻ, vì khách thường gửi cả hai cùng lúc.
     const order = id => parts.findIndex(part => part.id === id)
     const joined = Math.abs(order('gift') - order('wishes')) === 1 && parts[order('gift')].visible && parts[order('wishes')].visible
+    const joinedStory = Math.abs(order('story') - order('album')) === 1 && parts[order('story')].visible && parts[order('album')].visible
     const blocks = {
       cover:$('#hero'), greeting:$('#loi-moi'), couple:separate($('#chung-minh'),'section-blush'),
       date:$('#ngay-cuoi'), event:$('#lich-trinh'), rsvp:$('#rsvp'),
       gift:joined ? $('#mung-cuoi') : separate($('#mung-cuoi'),'section-blush section-gifts'), wishes:$('#so-loi-chuc'),
-      story:$('#chuyen-chung-minh'), film:separate($('.media-films'),'section-base'), album:$('#album'), thanks:$('#loi-cam-on')
+      story:joinedStory ? $('#chuyen-chung-minh') : separate($('#chuyen-chung-minh'),'section-story'), film:separate($('.media-films'),'section-base'), album:$('#album'), thanks:$('#loi-cam-on')
     }
     const selectors = {
       cover:{eyebrow:'.eyebrow'}, greeting:{eyebrow:'.eyebrow'}, date:{eyebrow:'.eyebrow',countdown:'.countdown-label'},
@@ -1998,6 +2107,7 @@
       const heading = $('#'+block.getAttribute('aria-labelledby'),block)
       if (title.trim()) {
         heading.textContent = title
+        heading.hidden = false
         heading.classList.remove('sr-only')
       }
       else if (id !== 'cover' && id !== 'thanks') heading.hidden = true
@@ -2006,8 +2116,19 @@
         const node = $(selector,block)
         node.textContent = fields[key]
       }
+      if (id === 'story') {
+        const storyHeading = $('.journey-heading', block)
+        if (storyHeading) storyHeading.hidden = !title.trim() && !(fields.eyebrow || '').trim()
+      }
       block.hidden ||= !visible
-      if (id !== 'gift' || !joined) main.append(block)
+      if ((id !== 'gift' || !joined) && (id !== 'story' || !joinedStory)) main.append(block)
+    }
+    if (joinedStory) {
+      const album = $('#album')
+      const storyBlock = $('#chuyen-chung-minh')
+      const albumBody = $('.album-body', album)
+      if (order('story') > order('album')) album.append(storyBlock)
+      else album.insertBefore(storyBlock, albumBody)
     }
     for (const [role,label] of [['groom','Nhà trai'],['bride','Nhà gái']]) {
       const family = text(publication[role+'Family'])
@@ -2034,9 +2155,13 @@
     }
   }
 
-  if (custom) applySectionLayout(publication.website)
+  if (custom) {
+    applySectionLayout(publication.website)
+    keepCompounds(screen)
+  }
   else applyWebsiteFields(publication)
   applyPublishedAlbum?.(publication)
+  keepCompounds(main)
   if ($('#lich-trinh').hidden) $('#heroTime').hidden = true
   Motion.prepare(main)
   for (const button of openButtons) button.disabled = false

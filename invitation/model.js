@@ -54,7 +54,7 @@ window.InvitationModel = (() => {
       groomAccount:['Số tài khoản chú rể',''], groomHolder:['Chủ tài khoản chú rể',''],
       brideAccount:['Số tài khoản cô dâu',''], brideHolder:['Chủ tài khoản cô dâu',''] }],
     wishes: ['Sổ lời chúc', 'Sổ lời chúc', { empty:['Lời nhắn khi chưa có lời chúc','Chưa có lời chúc nào. Bạn viết lời đầu tiên nhé!'] }],
-    story: ['Chuyện tình yêu', 'Chuyện chúng mình', { eyebrow:['Dòng trên tiêu đề','Love story'] }],
+    story: ['Chuyện tình yêu', '', { eyebrow:['Dòng trên tiêu đề',''] }],
     film: ['Phim cưới', 'Video lễ đính hôn', { name:['Tên video','Lễ đính hôn'], url:['Liên kết HTTPS tới video',''],
       caption:['Chú thích ảnh trang trí',''] }],
     album: ['Album ảnh', 'Album', { photosTitle:['Tiêu đề bộ ảnh',''] }],
@@ -73,7 +73,7 @@ window.InvitationModel = (() => {
     rsvp:{title:'Bạn sẽ đến chứ?',eyebrow:'Xác nhận tham dự',intro:'Phản hồi giúp chúng mình chuẩn bị chỗ ngồi và món ăn chu đáo hơn.'},
     gift:{pending:'Thông tin mừng cưới đang được cập nhật.'},
     wishes:{empty:'Hãy viết lời chúc đầu tiên cho Quân và My.'},
-    story:{eyebrow:'Hành trình'},
+    story:{title:'Chuyện chúng mình',eyebrow:['Hành trình','Love story']},
     film:{caption:'Chi tiết trang trí lễ đính hôn'},
     album:{title:'Thước phim & Ảnh',photosTitle:'Album ảnh'},
     thanks:{eyebrow:'Chân thành cảm ơn'}
@@ -100,9 +100,10 @@ window.InvitationModel = (() => {
     for (const key of ['greeting','thanks']) if (data[key] === example[key]) data[key] = site[key]
     for (const part of data.website ?? []) {
       for (const [key,former] of Object.entries(formerSections[part.id] ?? {})) {
+        const matches = current => Array.isArray(former) ? former.includes(current) : current === former
         if (key === 'title') {
-          if (part.title === former) part.title = siteSections[part.id][1]
-        } else if (part.fields[key] === former) part.fields[key] = siteSections[part.id][2][key][1]
+          if (matches(part.title)) part.title = siteSections[part.id][1]
+        } else if (matches(part.fields[key])) part.fields[key] = siteSections[part.id][2][key][1]
       }
       if (part.id === 'event' && formerDressNotes.includes(part.fields.dressNote)) part.fields.dressNote = site.dressCode.note
     }

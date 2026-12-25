@@ -353,3 +353,52 @@ test('RSVP and wishes migration enforces RLS policies and default unapproved wis
   assert.match(sql, /wedding_private\.is_active_admin\(\)/i)
   assert.match(sql, /notify pgrst, 'reload schema'/i)
 })
+
+test('refresh clears untouched legacy story heading while keeping custom edits', () => {
+  const scope = { window: {}, structuredClone }
+  for (const file of ['js/wedding-data.js', 'invitation/model.js']) {
+    vm.runInNewContext(fs.readFileSync(file, 'utf8'), scope)
+  }
+  const m = scope.window.InvitationModel
+  const part = (data, id) => data.website.find(item => item.id === id)
+  const published = { ...m.sample(), sample: false, website: m.useWebsite(m.sample()).website }
+  part(published, 'story').title = 'Chuyện chúng mình'
+  part(published, 'story').fields.eyebrow = 'Love story'
+  const cleared = m.refresh(published)
+  assert.equal(part(cleared, 'story').title, '')
+  assert.equal(part(cleared, 'story').fields.eyebrow, '')
+
+  part(published, 'story').fields.eyebrow = 'Hành trình'
+  const clearedAlt = m.refresh(published)
+  assert.equal(part(clearedAlt, 'story').fields.eyebrow, '')
+
+  part(published, 'story').title = 'Kỷ niệm của Quân và My'
+  part(published, 'story').fields.eyebrow = 'Tự đặt'
+  const kept = m.refresh(published)
+  assert.equal(part(kept, 'story').title, 'Kỷ niệm của Quân và My')
+  assert.equal(part(kept, 'story').fields.eyebrow, 'Tự đặt')
+})
+
+test('Pre-wedding collection partitions all 30 unique photos into three outfit concepts', () => {
+  const scope = { window: {} }
+  vm.runInNewContext(fs.readFileSync('js/wedding-data.js', 'utf8'), scope)
+  const pre = scope.window.WEDDING_DATA.collections[0]
+  assert.equal(pre.title, 'Pre-wedding')
+  assert.equal(pre.layout, 'concepts')
+  assert.equal(pre.photos.length, 30)
+  const ids = pre.photos.map(photo => photo.src.split('/').pop().replace(/\.webp$/, ''))
+  assert.equal(new Set(ids).size, 30)
+  for (let i = 1; i <= 30; i++) {
+    assert.ok(ids.includes('pre-' + String(i).padStart(2, '0')), 'missing pre-' + i)
+  }
+  const byConcept = [0, 1, 2].map(c => pre.photos.filter(p => p.concept === c).map(p => p.src.split('/').pop().replace(/\.webp$/, '')))
+  assert.equal(byConcept[0].length, 11)
+  assert.equal(byConcept[1].length, 8)
+  assert.equal(byConcept[2].length, 11)
+  assert.ok(byConcept[0].includes('pre-12'))
+  assert.ok(byConcept[2].includes('pre-13'))
+  assert.deepEqual(
+    [...byConcept[1].sort()],
+    ['pre-02', 'pre-04', 'pre-07', 'pre-08', 'pre-16', 'pre-17', 'pre-29', 'pre-30']
+  )
+})

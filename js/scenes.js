@@ -35,7 +35,7 @@ window.InvitationScenes = (() => {
   }
   const SECTIONS = {
     hero: ['dawn', 1], 'loi-moi': ['letter', .7], couple: ['blush', .75], 'ngay-cuoi': ['sky', .55], 'lich-trinh': ['pearl', .4],
-    rsvp: ['blush', .5], gift: ['blush', .6], 'so-loi-chuc': ['letter', .5], 'chuyen-chung-minh': ['sky', .6], album: ['pearl', .35],
+    rsvp: ['blush', .5], gift: ['blush', .6], 'so-loi-chuc': ['letter', .5], story: ['sky', .6], 'chuyen-chung-minh': ['sky', .6], album: ['pearl', .35],
     film: ['blush', .5], 'loi-cam-on': ['dawn', 1]
   }
   const look = name => TONES[name === 'dawn' && tall.matches ? 'dawnTall' : name]

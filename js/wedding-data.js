@@ -111,49 +111,42 @@ window.WEDDING_DATA = Object.freeze({
   collections: [
     {
       title: 'Pre-wedding',
-      // Mỗi hàng 3 ảnh, mỗi cột một concept: studio · bộ đen · sân vườn. Album thu gọn hiện 2 hàng đầu.
-      // Bộ đen chỉ có 8 ảnh nên hai hàng cuối của cột giữa dùng ảnh chân dung của hai concept kia.
+      // Ba cột độc lập theo 3 concept đồ: 0 = studio (váy trắng + vest xám), 1 = bộ đen, 2 = sân vườn (váy trắng + vest be).
+      // Album thu gọn hiện 2 ảnh đầu mỗi cột.
       layout: 'concepts',
       photos: [
-        mediaPhoto('pre-06', 'Sát bên nhau'),
-        mediaPhoto('pre-02', 'Quân và My trong trang phục đen'),
-        mediaPhoto('pre-15', 'Bên nhau trên thảm cỏ'),
+        mediaPhoto('pre-06', 'Sát bên nhau', { concept: 0, objectPosition: 'center 32%' }),
+        mediaPhoto('pre-21', 'Cùng cười trước ống kính', { concept: 0, objectPosition: 'center 45%' }),
+        mediaPhoto('pre-01', 'Quân và My bên cửa sổ', { concept: 0, objectPosition: 'center 38%' }),
+        mediaPhoto('pre-20', 'My nâng bó hoa', { concept: 0, objectPosition: 'center 30%' }),
+        mediaPhoto('pre-05', 'Bên khung cửa kính', { concept: 0, objectPosition: 'center 42%' }),
+        mediaPhoto('pre-18', 'Cạnh khung cửa trắng', { concept: 0, objectPosition: 'center 36%' }),
+        mediaPhoto('pre-22', 'Buổi chụp trong studio', { concept: 0, objectPosition: 'center 38%' }),
+        mediaPhoto('pre-03', 'Cùng tựa vào nhau', { concept: 0, objectPosition: 'center 38%' }),
+        mediaPhoto('pre-19', 'Quân cúi bên My', { concept: 0, objectPosition: 'center 45%' }),
+        mediaPhoto('pre-25', 'Quân và My trong nắng qua rèm', { concept: 0, objectPosition: 'center 45%' }),
+        mediaPhoto('pre-12', 'Chân dung Quân', { concept: 0, objectPosition: 'center 30%' }),
 
-        mediaPhoto('pre-21', 'Cùng cười trước ống kính'),
-        mediaPhoto('pre-30', 'Dưới mái hiên xanh'),
-        mediaPhoto('pre-24', 'My trong khăn voan'),
+        mediaPhoto('pre-02', 'Quân và My trong trang phục đen', { concept: 1, objectPosition: 'center 35%' }),
+        mediaPhoto('pre-30', 'Dưới mái hiên xanh', { concept: 1, objectPosition: 'center 35%' }),
+        mediaPhoto('pre-29', 'Nắng trên lan can đá', { concept: 1, objectPosition: 'center 40%' }),
+        mediaPhoto('pre-07', 'Bên tường cây xanh', { concept: 1, objectPosition: 'center 38%' }),
+        mediaPhoto('pre-17', 'Nắng qua cửa sổ', { concept: 1, objectPosition: 'center 40%' }),
+        mediaPhoto('pre-08', 'Dạo bước trong vườn', { concept: 1, objectPosition: 'center 25%' }),
+        mediaPhoto('pre-04', 'Một góc studio', { concept: 1, wide: true, objectPosition: 'center 50%' }),
+        mediaPhoto('pre-16', 'Quân bên tường lá', { concept: 1, objectPosition: 'center 36%' }),
 
-        mediaPhoto('pre-01', 'Quân và My bên cửa sổ'),
-        mediaPhoto('pre-29', 'Nắng trên lan can đá'),
-        mediaPhoto('pre-10', 'Cùng nâng khăn voan'),
-
-        mediaPhoto('pre-20', 'My nâng bó hoa'),
-        mediaPhoto('pre-07', 'Bên tường cây xanh'),
-        mediaPhoto('pre-09', 'Dưới tán cây'),
-
-        mediaPhoto('pre-05', 'Bên khung cửa kính'),
-        mediaPhoto('pre-17', 'Nắng qua cửa sổ'),
-        mediaPhoto('pre-28', 'Trên bậc thang'),
-
-        mediaPhoto('pre-18', 'Cạnh khung cửa trắng'),
-        mediaPhoto('pre-08', 'Dạo bước trong vườn'),
-        mediaPhoto('pre-23', 'Cùng đi dưới nắng'),
-
-        mediaPhoto('pre-22', 'Buổi chụp trong studio'),
-        mediaPhoto('pre-04', 'Một góc studio', { wide: true }),
-        mediaPhoto('pre-11', 'Trước hiên nhà'),
-
-        mediaPhoto('pre-03', 'Cùng tựa vào nhau'),
-        mediaPhoto('pre-16', 'Quân bên tường lá'),
-        mediaPhoto('pre-14', 'Bên lối nhỏ trong vườn'),
-
-        mediaPhoto('pre-19', 'Quân cúi bên My'),
-        mediaPhoto('pre-12', 'Chân dung Quân'),
-        mediaPhoto('pre-27', 'Dạo bước bên hồ'),
-
-        mediaPhoto('pre-25', 'Quân và My trong nắng qua rèm'),
-        mediaPhoto('pre-13', 'My trong khu vườn'),
-        mediaPhoto('pre-26', 'Dưới tán cây lớn')
+        mediaPhoto('pre-15', 'Bên nhau trên thảm cỏ', { concept: 2, objectPosition: 'center 60%' }),
+        mediaPhoto('pre-24', 'My trong khăn voan', { concept: 2, objectPosition: 'center 35%' }),
+        mediaPhoto('pre-10', 'Cùng nâng khăn voan', { concept: 2, objectPosition: 'center 38%' }),
+        mediaPhoto('pre-09', 'Dưới tán cây', { concept: 2, objectPosition: 'center 55%' }),
+        mediaPhoto('pre-28', 'Trên bậc thang', { concept: 2, objectPosition: 'center 62%' }),
+        mediaPhoto('pre-23', 'Cùng đi dưới nắng', { concept: 2, objectPosition: 'center 60%' }),
+        mediaPhoto('pre-11', 'Trước hiên nhà', { concept: 2, objectPosition: 'center 60%' }),
+        mediaPhoto('pre-14', 'Bên lối nhỏ trong vườn', { concept: 2, objectPosition: 'center 65%' }),
+        mediaPhoto('pre-27', 'Dạo bước bên hồ', { concept: 2, objectPosition: 'center 62%' }),
+        mediaPhoto('pre-26', 'Dưới tán cây lớn', { concept: 2, objectPosition: 'center 68%' }),
+        mediaPhoto('pre-13', 'My trong khu vườn', { concept: 2, objectPosition: 'center 55%' })
       ]
     },
     {

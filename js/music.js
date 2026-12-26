@@ -195,7 +195,7 @@ window.WeddingMusic = (() => {
     for (const fn of listeners) fn(playing)
   }
 
-  function init(url) {
+  function init(url, onTime) {
     if (audio || fallback) return
     if (typeof url !== 'string' || !/^\.\/[\w\-./]+\.(mp3|m4a|ogg|wav)$/i.test(url)) {
       fallback = true
@@ -206,7 +206,51 @@ window.WeddingMusic = (() => {
     audio.preload = 'auto'
     audio.volume = 0
     audio.addEventListener('error', useFallback)
+    if (onTime) audio.addEventListener('timeupdate', () => {
+      if (playing && !fallback) onTime(audio.currentTime)
+    })
     audio.src = url
+  }
+
+  // Soft filtered air follows the ribbon, then the paper sliding out.
+  let rustle
+  function prepareLetter() {
+    const AC = window.AudioContext || window.webkitAudioContext
+    if (!AC || rustle || !playing || fallback) return
+    try {
+      rustle = new AC()
+      rustle.resume().catch(stopLetter)
+    } catch { stopLetter() }
+  }
+
+  function openLetter() {
+    const fx = rustle
+    if (!fx) return
+    try {
+      const noise = fx.createBuffer(1, Math.ceil(fx.sampleRate * 2.3), fx.sampleRate)
+      const samples = noise.getChannelData(0)
+      for (let i = 0; i < samples.length; i++) samples[i] = Math.random() * 2 - 1
+      const source = fx.createBufferSource()
+      source.buffer = noise
+      const silk = fx.createBiquadFilter()
+      silk.type = 'bandpass'
+      silk.Q.value = .85
+      const volume = fx.createGain()
+      const now = fx.currentTime
+      silk.frequency.setValueAtTime(2400, now)
+      silk.frequency.exponentialRampToValueAtTime(680, now + 2.2)
+      for (const [at, gain] of [[0,0],[.22,0],[.56,.034],[.96,.002],[1.32,.045],[2.24,0]]) {
+        volume.gain.linearRampToValueAtTime(gain, now + at)
+      }
+      source.connect(silk).connect(volume).connect(fx.destination)
+      source.onended = () => { if (rustle === fx) stopLetter() }
+      source.start()
+    } catch { stopLetter() }
+  }
+
+  function stopLetter() {
+    rustle?.close().catch(() => {})
+    rustle = null
   }
 
   function play() {
@@ -236,6 +280,7 @@ window.WeddingMusic = (() => {
   }
 
   function pause(immediate = false) {
+    stopLetter()
     wantPlay = false
     setPlaying(false)
     if (fallback) stopBox(immediate)
@@ -258,6 +303,9 @@ window.WeddingMusic = (() => {
 
   return Object.freeze({
     init,
+    prepareLetter,
+    openLetter,
+    stopLetter,
     play,
     pause,
     toggle() { playing ? pause() : play() },

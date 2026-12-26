@@ -43,7 +43,7 @@ const allowlist = [
   'js/silk.js',
   'js/scenes.js',
   'js/invitation-motion.js',
-  'assets/audio/lo-thuong-nhau.mp3',
+  'assets/audio/nothings-gonna-change-my-love-for-you.mp3',
   'assets/videos/dinh-hon.mp4',
   'assets/videos/dinh-hon.mp4',
   'assets/fonts/pinyon-script-latin-400-normal.woff2',

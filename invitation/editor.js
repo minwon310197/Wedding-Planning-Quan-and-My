@@ -692,7 +692,7 @@
         'Mốc ' + (index + 1),
         [
           textField(item, 'title', 'Tên cột mốc'),
-          textField(item, 'text', 'Nội dung', 'textarea'),
+          ...(!data.website ? [textField(item, 'text', 'Nội dung', 'textarea')] : []),
           photo(item, 'image', 'Ảnh cột mốc ' + (index + 1)),
           button('Xóa mốc', () => {
             data.story.splice(index, 1)

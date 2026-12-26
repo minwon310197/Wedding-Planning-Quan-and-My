@@ -251,13 +251,13 @@
   </section>
 
   <section id="lich-trinh" class="section event-section" aria-labelledby="scheduleTitle">
-    <div class="theatre" id="theatre">
-      <h2 class="section-title theatre-title" id="scheduleTitle">Thời gian &amp; Địa điểm</h2>
+    <h2 class="section-title theatre-title" id="scheduleTitle">Thời gian &amp; Địa điểm</h2>
+    <div class="theatre container" id="theatre">
       <article class="venue-card" id="dia-diem" aria-labelledby="venueTitle">
         <div class="theatre-view">
           <figure class="venue-photo">
-            <img id="venueImage" alt="" width="1440" height="960" loading="lazy">
-            <figcaption><a href="https://tansonnhatpavillon.com/thong-tin-sanh/tang-3" target="_blank" rel="noopener noreferrer">Ảnh: Tân Sơn Nhất Pavillon</a></figcaption>
+            <img id="venueImage" alt="" width="1000" height="667" loading="lazy">
+            <figcaption><a href="https://tansonnhatpavillon.com/wp-content/uploads/2026/01/30-1000x667.jpg" target="_blank" rel="noopener noreferrer">Ảnh: Tân Sơn Nhất Pavillon</a></figcaption>
           </figure>
           <div class="venue-info">
             <h3 class="venue-hall" id="venueTitle" data-bind="venue.hall"></h3>
@@ -275,8 +275,6 @@
           </div>
         </div>
       </article>
-    </div>
-    <div class="container">
       <div class="event-details">
         <div class="event-agenda">
           <h3 class="card-title">Chương trình</h3>
@@ -287,16 +285,16 @@
             <p class="dress-note" data-bind="dressCode.note"></p>
           </div>
         </div>
-        <section class="venue-map" id="venueMap" aria-labelledby="mapTitle" hidden>
-          <div class="venue-map-header">
-            <h3 class="card-title" id="mapTitle" tabindex="-1">Pavillon – Sảnh Topaz, tầng 3</h3>
-            <button class="btn btn-outline" id="mapClose" type="button">Đóng bản đồ</button>
-          </div>
-          <p class="venue-map-status" id="mapStatus" role="status" hidden></p>
-          <div id="mapFrameHost"></div>
-          <a id="mapFallback" target="_blank" rel="noopener noreferrer">Mở trong Google Maps</a>
-        </section>
       </div>
+      <section class="venue-map" id="venueMap" aria-labelledby="mapTitle" hidden>
+        <div class="venue-map-header">
+          <h3 class="card-title" id="mapTitle" tabindex="-1">Pavillon – Sảnh Topaz, tầng 3</h3>
+          <button class="btn btn-outline" id="mapClose" type="button">Đóng bản đồ</button>
+        </div>
+        <p class="venue-map-status" id="mapStatus" role="status" hidden></p>
+        <div id="mapFrameHost"></div>
+        <a id="mapFallback" target="_blank" rel="noopener noreferrer">Mở trong Google Maps</a>
+      </section>
     </div>
   </section>
 
@@ -366,6 +364,26 @@
 
   <section id="so-loi-chuc" class="section" aria-labelledby="guestbookTitle">
     <div class="container">
+      <div class="wish-desk">
+        <form id="wishForm" class="form guestbook-compose" novalidate>
+          <h3 class="card-title">Gửi lời chúc</h3>
+          <label class="field">
+            <span>Tên của bạn</span>
+            <input name="name" id="wishName" maxlength="60" autocomplete="name" required placeholder="VD: Minh Anh">
+          </label>
+          <label class="field wish-compose-message">
+            <span>Lời chúc</span>
+            <textarea name="message" rows="3" maxlength="500" required placeholder="Nhắn gì đó cho Quân &amp; My…"></textarea>
+          </label>
+          <p class="form-error" id="wishError" role="alert" hidden></p>
+          <p class="form-status" id="wishStatus" role="status" aria-live="polite" hidden></p>
+          <div class="wish-again" id="wishAgain" hidden>
+            <p>Muốn sửa lời chúc? Bạn cứ gửi lại, Quân &amp; My sẽ lấy bản mới nhất.</p>
+            <button type="button" class="btn btn-outline" id="wishRewrite">Viết lại</button>
+          </div>
+          <button type="submit" class="btn btn-primary">Gửi lời chúc</button>
+        </form>
+      </div>
       <h2 class="section-title" id="guestbookTitle">Sổ lời chúc</h2>
       <div class="guestbook">
         <p class="guestbook-sample" id="wishSample" hidden>Lời chúc mẫu</p>
@@ -387,26 +405,6 @@
           <p id="wishPageStatus" role="status" aria-atomic="true"></p>
           <button type="button" class="btn btn-outline guestbook-arrow" id="wishNext" aria-controls="wishes" aria-label="Trang sau"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m10 6 6 6-6 6"/></svg></button>
         </div>
-        <!-- Lời chúc và quà mừng nằm trên cùng một tấm thẻ. -->
-        <div class="wish-desk">
-        <form id="wishForm" class="form guestbook-compose" novalidate>
-          <h3 class="card-title">Gửi lời chúc</h3>
-          <label class="field">
-            <span>Tên của bạn</span>
-            <input name="name" id="wishName" maxlength="60" autocomplete="name" required placeholder="VD: Minh Anh">
-          </label>
-          <label class="field wish-compose-message">
-            <span>Lời chúc</span>
-            <textarea name="message" rows="3" maxlength="500" required placeholder="Nhắn gì đó cho Quân &amp; My…"></textarea>
-          </label>
-          <p class="form-error" id="wishError" role="alert" hidden></p>
-          <p class="form-status" id="wishStatus" role="status" aria-live="polite" hidden></p>
-          <div class="wish-again" id="wishAgain" hidden>
-            <p>Muốn sửa lời chúc? Bạn cứ gửi lại, Quân &amp; My sẽ lấy bản mới nhất.</p>
-            <button type="button" class="btn btn-outline" id="wishRewrite">Viết lại</button>
-          </div>
-          <button type="submit" class="btn btn-primary">Gửi lời chúc</button>
-        </form>
         <section id="mung-cuoi" class="gifting" aria-labelledby="giftTitle">
           <h3 class="card-title" id="giftTitle">Mừng cưới</h3>
           <p id="giftIntro" class="gift-note" hidden>Nếu muốn gửi quà mừng, bạn mở phong bì để lấy mã QR nhé.</p>
@@ -417,7 +415,6 @@
           </button>
           <div class="gift-cards" id="giftCards"></div>
         </section>
-        </div>
       </div>
     </div>
   </section>
@@ -519,8 +516,8 @@
 <nav class="quick-nav" id="quickNav" aria-label="Điều hướng nhanh" hidden>
   <a href="#lich-trinh"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22S4 14 4 9a8 8 0 1 1 16 0c0 5-8 13-8 13Z"/><circle cx="12" cy="9" r="2.7"/></svg>Địa điểm</a>
   <a href="#rsvp"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 10h18m-13 5 3 3 5-5"/></svg>Tham dự</a>
+  <a href="#wishForm"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 10.5c0 5-4 8.5-9 8.5a12 12 0 0 1-4-.7L3 21l1.2-5.5A8 8 0 0 1 3 10.5C3 6 7 2 12 2s9 4 9 8.5Z"/><path d="M12 14.5 8.6 11C6 8 10 6 12 8.5 14 6 18 8 15.4 11Z"/></svg>Lời chúc</a>
   <a href="#mung-cuoi"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11v10h16V11M2 7h20v4H2zM12 7v14M12 7C11-1 1 2 7 7m5 0c1-8 11-5 5 0"/></svg>Mừng cưới</a>
-  <a href="#so-loi-chuc"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 10.5c0 5-4 8.5-9 8.5a12 12 0 0 1-4-.7L3 21l1.2-5.5A8 8 0 0 1 3 10.5C3 6 7 2 12 2s9 4 9 8.5Z"/><path d="M12 14.5 8.6 11C6 8 10 6 12 8.5 14 6 18 8 15.4 11Z"/></svg>Lời chúc</a>
   <button type="button" class="next-scene" id="nextScene" aria-label="Xem phần tiếp theo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9.5 6 6 6-6"/></svg></button>
 </nav>
 

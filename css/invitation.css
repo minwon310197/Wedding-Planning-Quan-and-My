@@ -39,6 +39,36 @@ a, button, label { -webkit-tap-highlight-color: transparent; touch-action: manip
 .backdrop > i { opacity: 0; transition: opacity .9s ease-in-out; }
 .backdrop > i.is-on { opacity: 1; }
 .is-sealed .backdrop { visibility: hidden; }
+.music-glow {
+  overflow: hidden;
+  opacity: 0;
+  transition: opacity 3.2s ease-in-out;
+  background: radial-gradient(ellipse at 5% 62%, #ffccab54, transparent 42%),
+              radial-gradient(ellipse at 94% 24%, #fff0bd66, transparent 37%);
+}
+.music-glow i {
+  position: absolute;
+  width: 5px;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: #fffdf5;
+  box-shadow: 0 0 5px 2px #fff6cc, 0 0 18px 7px #efb07c80;
+  animation: float-light ease-in-out infinite;
+}
+.music-glow i:nth-child(3n) { width: 14px; filter: blur(3px); }
+.music-glow i:nth-child(4n)::after {
+  content: "";
+  position: absolute;
+  inset: -11px -7px;
+  background: #fff;
+  clip-path: polygon(50% 0, 58% 42%, 100% 50%, 58% 58%, 50% 100%, 42% 58%, 0 50%, 42% 42%);
+}
+@keyframes float-light {
+  0%, 100% { opacity: 0; transform: translateY(5vh) scale(.45); }
+  44% { opacity: .96; transform: translate(12px, -3vh) scale(1); }
+  99% { opacity: 0; transform: translate(-6px, -14vh) scale(.65); }
+}
+@media (prefers-reduced-motion: reduce) { .music-glow { display: none; } }
 .page-veil { position: fixed; inset: 0; z-index: 64; background: linear-gradient(160deg, var(--blush-100), var(--pearl) 46%, var(--sky-100)); opacity: 0; pointer-events: none; }
 
 /* ---------- Kiểu chữ chung ---------- */
@@ -185,7 +215,7 @@ a, button, label { -webkit-tap-highlight-color: transparent; touch-action: manip
 .hero-scenery img { position: absolute; max-width: none; height: auto; }
 .hero-bough { top: -6%; left: -3vw; width: min(41vw, 41rem); transform-origin: 0 40%; translate: calc(var(--px, 0) * -16px) calc(var(--py, 0) * -10px); }
 .hero-foliage { right: -7vw; bottom: -22%; width: min(16vw, 16rem); transform-origin: 50% 100%; rotate: y 180deg; translate: calc(var(--px, 0) * -24px) calc(var(--py, 0) * -14px); }
-.hero-swallow { top: 13%; right: 7%; width: clamp(4.6rem, 7vw, 7rem); translate: calc(var(--px, 0) * 20px) calc(var(--py, 0) * 14px); }
+.hero-swallow { top: 4%; right: 3%; width: clamp(4.6rem, 7vw, 7rem); translate: calc(var(--px, 0) * 20px) calc(var(--py, 0) * 14px); }
 .hero-swallow.is-ivory { top: 74%; right: auto; left: 47%; width: clamp(3.4rem, 5vw, 5rem); }
 
 .hero { grid-template-columns: auto minmax(0, 1fr); column-gap: 5vw; padding-inline: max(5vw, (100vw - 92rem) / 2); }
@@ -193,6 +223,11 @@ a, button, label { -webkit-tap-highlight-color: transparent; touch-action: manip
 .hero-title { display: grid; justify-items: center; color: var(--ink); font-size: min(5.5vw, 5.8rem); }
 .hero-title .name { margin: 0; }
 .hero-title .amp { margin-block: -.12em -.2em; font-size: .62em; line-height: 1.1; }
+.hero-content #loi-moi { padding: 0; }
+.hero-invite #inviteTitle { margin: 0 0 .4rem; color: var(--rose); font: 600 clamp(1.35rem, 2.2vw, 2rem)/1.2 var(--font-serif); }
+.hero-invite .guest-invite { margin: .25rem 0; font-size: clamp(2rem, 3vw, 3rem); }
+.hero-invite .lead { max-width: 27em; font: 500 clamp(1.16rem, 1.55vw, 1.45rem)/1.38 var(--font-serif); color: var(--ink); }
+.hero-invite .eyebrow:empty { display: none; }
 .hero-date {
   display: flex;
   align-items: center;
@@ -232,7 +267,7 @@ a, button, label { -webkit-tap-highlight-color: transparent; touch-action: manip
   .hero-lunar { font-size: min(1.18rem, 5.2vw); }
 }
 @media (max-height: 560px) and (min-width: 721px) {
-  .hero-swallow { top: 8%; }
+  .hero-swallow { top: 1%; width: 4rem; }
 }
 
 /*
@@ -398,61 +433,65 @@ a, button, label { -webkit-tap-highlight-color: transparent; touch-action: manip
 
 /* ---------- Thời gian và địa điểm ---------- */
 #lich-trinh { padding-top: 0; }
-.theatre-title { margin: 0; padding: 5rem 1.25rem 2rem; }
-.venue-photo { position: relative; overflow: hidden; width: min(92%, 38rem); margin-inline: auto; border: .45rem solid #fffdfa; box-shadow: 0 12px 32px #20345124; }
-.venue-photo img { width: 100%; height: auto; aspect-ratio: 16 / 10; object-fit: cover; }
+.theatre-title { margin: 0; padding: 2.5rem 1rem 1.5rem; font-size: clamp(2.15rem, 5vw, 4rem); text-wrap: balance; }
+.theatre {
+  display: grid;
+  align-items: center;
+  gap: 1.5rem;
+  max-width: 33rem;
+  padding: clamp(1.2rem, 3vw, 2.5rem);
+  background: url(../assets/generated/paper-grain.webp) 0 0 / 96px #fffdfa;
+  box-shadow: 0 22px 44px -26px #20345155;
+  outline: 1px solid var(--line);
+  outline-offset: -9px;
+}
+.theatre:has(.event-agenda[hidden]) .event-details { display: none; }
+.venue-map { grid-column: 1 / -1; text-align: left; }
+.venue-photo { position: relative; overflow: hidden; }
+.venue-photo img { display: block; width: 100%; height: auto; aspect-ratio: 2.35; object-fit: cover; }
 .venue-photo figcaption { position: absolute; top: .9rem; right: .9rem; border-radius: 99px; background: rgba(34, 48, 74, .6); color: #fff; font-size: .74rem; line-height: 1.3; }
 .venue-photo figcaption a { display: block; padding: .5rem .85rem; text-decoration: none; }
-/* Thẻ địa điểm: tấm giấy in riêng, viền chỉ vàng đôi, chữ canh giữa như một lời mời. */
-.venue-info { position: relative; display: grid; justify-items: center; gap: .25rem; width: min(100% - 2.5rem, 30rem); margin: -3rem auto 0; padding: clamp(2.1rem, 4vw, 2.9rem) clamp(1.6rem, 3vw, 2.4rem) clamp(1.7rem, 3vw, 2.3rem); background: url(../assets/generated/paper-grain.webp) 0 0 / 96px #fffdfa; box-shadow: 0 30px 50px -28px rgba(20, 32, 58, .6), 0 2px 5px rgba(43, 60, 89, .08); text-align: center; }
-.venue-info::before { content: ""; position: absolute; inset: 9px; border: 3px double var(--line); pointer-events: none; }
-.venue-info > * { position: relative; }
+.venue-info { display: grid; justify-items: center; gap: .2rem; padding-top: 1rem; }
 .venue-time { order: -1; margin-bottom: .5rem; color: var(--rose); font: 600 1.22rem/1.3 var(--font-serif); font-variant-numeric: lining-nums; letter-spacing: .05em; }
-.venue-hall { font: 500 clamp(2.7rem, 2rem + 2.6vw, 4rem)/1 var(--font-serif); }
+.venue-hall { font: 500 clamp(2.2rem, 4vw, 3.2rem)/1 var(--font-serif); }
 .venue-name { order: 0; margin-top: .3rem; font: 600 clamp(1.35rem, 1.2rem + .6vw, 1.7rem)/1.25 var(--font-serif); text-wrap: balance; }
 .venue-floor { order: 1; color: var(--ink-soft); }
 .venue-address { order: 1; max-width: 21rem; color: var(--ink-soft); font-size: .95rem; line-height: 1.55; text-wrap: balance; }
 .venue-actions { order: 2; display: flex; flex-wrap: wrap; justify-content: center; gap: .6rem; margin-top: 1.1rem; }
 .venue-actions .btn { min-height: 48px; padding: .55rem 1.35rem; }
-@media (min-width: 960px) {
-  .theatre-view { display: flex; align-items: center; justify-content: center; gap: 3vw; }
-  .venue-photo { width: min(46vw, 38rem); margin: 0; }
-  .venue-info { width: min(30rem, 42vw); margin: 0; }
+@media (min-width: 861px) {
+  .theatre:has(.venue-card:not([hidden])):has(.event-agenda:not([hidden])) {
+    max-width: 65rem;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: clamp(2rem, 5vw, 4rem);
+  }
+  .venue-card + .event-details { position: relative; }
+  .venue-card:not([hidden]) + .event-details::before {
+    content: ""; position: absolute; inset: 0 auto 0 clamp(-2rem, -2.5vw, -1rem);
+    border-left: 1px solid var(--line);
+  }
 }
-@media (max-width: 959px) {
-  .theatre-title { padding: 2.5rem 1rem 1.25rem; font-size: clamp(2.15rem, 8.6vw, 3.5rem); text-wrap: balance; }
-  .theatre-view { width: min(100% - 2rem, 32rem); margin-inline: auto; background: #fffdfa; box-shadow: 0 12px 30px #2034511a; }
-  .venue-photo, .venue-info { width: 100%; margin: 0; box-shadow: none; }
-  .venue-photo { border-bottom: 0; }
-  .venue-photo img { display: block; aspect-ratio: 2 / 1; }
-  .venue-info { padding: 1.5rem 1.25rem; }
-  .venue-info::before { border: 1px solid var(--line); }
-  .venue-time { font-size: clamp(1rem, 4.7vw, 1.25rem); letter-spacing: .025em; margin-bottom: .25rem; }
-  .venue-hall { font-size: clamp(2.2rem, 10vw, 3rem); }
+@media (max-width: 860px) {
+  .venue-time { font-size: clamp(1rem, 4.7vw, 1.25rem); letter-spacing: .025em; }
   .venue-actions { width: 100%; gap: .5rem; margin-top: .85rem; }
   .venue-actions .btn { flex: 1 1 auto; padding-inline: .5rem; }
 }
-
-/* ---------- Chương trình và dress code ---------- */
-.event-details { display: grid; gap: clamp(2rem, 4vw, 3.4rem); margin-top: clamp(4rem, 8vw, 7rem); text-align: left; }
-.event-agenda { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); column-gap: clamp(2.4rem, 7vw, 7rem); }
-.event-agenda > .card-title, .dress-code .card-title { margin-bottom: clamp(1.4rem, 3vw, 2.2rem); font: italic 500 clamp(2.3rem, 1.7rem + 2.4vw, 3.9rem)/1.05 var(--font-serif); }
-.event-agenda > .card-title { grid-column: 1; }
+.event-agenda > .card-title, .dress-code .card-title { margin-bottom: 1rem; font: italic 500 clamp(2rem, 3vw, 2.6rem)/1.05 var(--font-serif); }
 .schedule { grid-column: 1; display: grid; }
-.schedule-item { display: grid; grid-template-columns: minmax(6.4rem, 38%) minmax(0, 1fr); align-items: baseline; column-gap: 1.2rem; padding-block: clamp(1rem, 2vw, 1.5rem); border-top: 1px solid var(--hairline); }
+.schedule-item { display: grid; grid-template-columns: 32% minmax(0, 1fr); text-align: left; align-items: baseline; column-gap: 1rem; padding-block: .75rem; border-top: 1px solid var(--hairline); }
 .schedule-item:last-child { border-bottom: 1px solid var(--hairline); }
-.schedule-time { grid-row: 1 / span 2; font: 500 clamp(3.1rem, 7vw, 5.6rem)/.9 var(--font-serif); font-variant-numeric: lining-nums tabular-nums; letter-spacing: -.04em; }
+.schedule-time { grid-row: 1 / span 2; font: 500 clamp(1.8rem, 3.5vw, 3rem)/.9 var(--font-serif); font-variant-numeric: lining-nums tabular-nums; letter-spacing: -.04em; }
 .schedule-item:nth-child(even) .schedule-time { color: var(--rose); }
 .schedule-title { font: 600 clamp(1.45rem, 1.2rem + 1vw, 2rem)/1.2 var(--font-serif); }
 .schedule-desc { grid-column: 2; margin-top: .15rem; color: var(--ink-soft); font-size: var(--fs-small); line-height: 1.55; text-wrap: pretty; }
-.dress-code { grid-area: 1 / 2 / span 2; align-self: center; }
+.dress-code { margin-top: 1.4rem; }
 /* Mẫu vải satin cắt mép răng cưa, xòe ra như xấp mẫu của thợ may. */
-.swatches { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.3rem .4rem; margin-bottom: 1.6rem; text-align: center; }
+.swatches { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem .4rem; margin: 0 auto .8rem; max-width: 21rem; text-align: center; }
 .swatch { display: grid; align-content: start; justify-items: center; gap: .55rem; border-radius: 10px; }
 .swatch-dot {
   --z: 7px;
   position: relative;
-  width: min(80%, 5.76rem);
+  width: min(80%, 3.4rem);
   aspect-ratio: 5 / 6;
   background: url(../assets/generated/scene-satin.webp) center / cover;
   background-blend-mode: multiply;
@@ -473,11 +512,6 @@ a, button, label { -webkit-tap-highlight-color: transparent; touch-action: manip
 .venue-map-status { margin-top: .6rem; font-size: var(--fs-small); }
 .venue-map iframe { display: block; width: 100%; height: clamp(260px, 38vw, 420px); margin-top: .85rem; border: 0; border-radius: var(--radius-sm); background: var(--sky-100); }
 #mapFallback { display: inline-flex; align-items: center; min-height: var(--tap-size); text-underline-offset: .2em; }
-@media (max-width: 900px) {
-  .event-agenda { grid-template-columns: minmax(0, 1fr); }
-  .dress-code { grid-area: auto; margin-top: 3.6rem; }
-}
-
 /* ---------- RSVP: tiêu đề lớn một bên, tấm thẻ hồi đáp một bên ---------- */
 .rsvp-stage { display: grid; align-items: center; gap: clamp(1.4rem, 6vw, 6rem); }
 .rsvp-heading { position: relative; }
@@ -710,19 +744,27 @@ a, button, label { -webkit-tap-highlight-color: transparent; touch-action: manip
 .guestbook-arrow { width: 48px; min-height: 48px; padding: 0; }
 .guestbook-pagination [aria-disabled="true"] { opacity: .45; cursor: default; }
 #wishPageStatus { min-width: 5.6rem; color: var(--ink-soft); font-size: var(--fs-small); font-variant-numeric: tabular-nums; }
-/* Một tấm giấy cho cả lời chúc lẫn quà mừng, ngăn nhau bằng đường kim tuyến. */
-.wish-desk { position: relative; display: grid; gap: clamp(2rem, 4vw, 3.4rem); width: 100%; margin-top: 1.4rem; padding: clamp(2.2rem, 4vw, 3.2rem) clamp(1.5rem, 4vw, 3.2rem); background: url(../assets/generated/paper-grain.webp) 0 0 / 96px #fffdfa; box-shadow: 0 30px 50px -28px rgba(62, 92, 136, .5), 0 2px 5px rgba(43, 60, 89, .06); }
+.wish-desk { position: relative; display: grid; width: min(100%, 35rem); margin: 0 auto 2.5rem; padding: clamp(2.2rem, 4vw, 3.2rem) clamp(1.5rem, 4vw, 3.2rem); background: url(../assets/generated/paper-grain.webp) 0 0 / 96px #fffdfa; box-shadow: 0 30px 50px -28px rgba(62, 92, 136, .5), 0 2px 5px rgba(43, 60, 89, .06); }
 .wish-desk::before { content: ""; position: absolute; inset: 9px; border: 1px solid var(--line); opacity: .75; pointer-events: none; }
 .wish-desk > * { position: relative; }
-.wish-desk > .gifting { padding-top: clamp(2rem, 4vw, 3rem); border-top: 1px dashed var(--line); }
+
 .wish-desk .card-title { font: 500 clamp(2rem, 1.6rem + 1.4vw, 2.7rem)/1.1 var(--font-serif); }
 .guestbook-compose { grid-template-columns: minmax(0, 1fr); text-align: left; }
 .guestbook-compose > .card-title { margin: 0; text-align: center; }
 .guestbook-compose > .btn { justify-self: center; min-width: 15rem; }
 .wish-compose-message textarea { min-height: 7rem; }
-@media (min-width: 901px) {
-  .wish-desk:has(> .gifting) { grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); }
-  .wish-desk > .gifting { align-content: center; padding: 0 0 0 clamp(2rem, 4vw, 3.4rem); border-top: 0; border-left: 1px dashed var(--line); }
+.rsvp-stage.paired { align-items: start; gap: 1.5rem; max-width: 68rem; grid-template-columns: minmax(0, 1fr); }
+.paired .rsvp-blooms { display: none; }
+.paired .rsvp-heading { text-align: center; }
+.paired .lead.small { margin: 0 auto; font-size: .95rem; }
+.paired .rsvp-grid, .paired .wish-desk { gap: 1rem; padding: clamp(1.5rem, 3vw, 2.4rem) clamp(1.25rem, 3vw, 2.4rem); margin: 0 auto; }
+.paired .form { gap: 1rem; }
+.paired #rsvpTitle, .paired .guestbook-compose > .card-title { margin: 0 0 .45rem; font: 500 clamp(2rem, 3.35vw, 2.8rem)/1.1 var(--font-serif); }
+.invitation #so-loi-chuc.after-forms { padding-top: 0; }
+.guestbook > .gifting { margin-top: 1.5rem; }
+@media (min-width: 960px) {
+  .rsvp-stage.paired { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .paired .wish-compose-message textarea { min-height: 12rem; }
 }
 /* Gửi xong, một dấu sáp đóng xuống cùng lời nhắn rằng khách vẫn viết lại được. */
 .wish-again { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: .9rem 1.2rem; }
@@ -958,6 +1000,7 @@ a, button, label { -webkit-tap-highlight-color: transparent; touch-action: manip
    THÀNH PHẦN NỔI
    ========================================================== */
 .petal-layer {
+  transition: opacity 3s ease-in-out;
   position: fixed;
   inset: 0;
   height: 100vh;
@@ -1153,6 +1196,7 @@ a, button, label { -webkit-tap-highlight-color: transparent; touch-action: manip
     #heroTime:not(:empty) { display: inline; color: var(--rose); }
     #heroTime:not(:empty)::after { content: "·"; margin-left: .7rem; color: var(--line); }
     .invitation .hero { --photo-h: min(56 * var(--svh), 140vw); min-height: auto; padding-bottom: 1.8rem; }
+    .invitation .hero:has(.hero-invite) { --photo-h: min(49 * var(--svh), 125vw); }
     .invitation .hero-content { gap: clamp(.2rem, .8 * var(--svh), .6rem); }
     .invitation .hero-content > .eyebrow { display: none; }
     .invitation .hero-date { gap: .5rem; font-size: clamp(1.15rem, 5.2vw, 1.8rem); letter-spacing: .03em; }
@@ -1162,7 +1206,7 @@ a, button, label { -webkit-tap-highlight-color: transparent; touch-action: manip
   .invitation .venue-actions .btn { scroll-margin-block: 6rem; }
 
   /* Lời mời và chân dung: hai khung vòm so le nằm gọn trong một màn hình. */
-  .invitation #loi-moi { padding-block: 1.2rem 3.4rem; }
+  .invitation #loi-moi.section { padding-block: 1.2rem 3.4rem; }
   .invitation .letter-fold.is-top { padding-top: 2.6rem; }
   .invitation .couple-intro { margin-top: 0; }
   .invitation #loi-moi .couple-intro { margin-top: 3.4rem; }
@@ -1177,16 +1221,12 @@ a, button, label { -webkit-tap-highlight-color: transparent; touch-action: manip
   .invitation .countdown { width: min(100%, 30rem); margin-inline: auto; }
 
   /* Chương trình ba mốc nằm trên một sợi chỉ, mẫu vải xếp thành một hàng. */
-  .invitation .event-details { margin-top: 1.6rem; }
-  .invitation .event-agenda > .card-title, .invitation .dress-code .card-title { margin-bottom: 1.4rem; font-size: 2rem; text-align: center; }
-  .invitation .event-agenda { grid-template-columns: minmax(0, 1fr); }
-  .invitation .dress-code { grid-area: auto; margin-top: 3rem; text-align: center; }
   .invitation .schedule:has(> :nth-child(3):last-child) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .invitation .schedule:has(> :nth-child(3):last-child) .schedule-item { position: relative; display: block; padding: 1.3rem .25rem 0; border-width: 1px 0 0; border-color: var(--line); text-align: center; }
+  .invitation .schedule:has(> :nth-child(3):last-child) .schedule-item { position: relative; display: block; padding: .9rem .15rem 0; border-width: 1px 0 0; border-color: var(--line); text-align: center; }
   .invitation .schedule:has(> :nth-child(3):last-child) .schedule-item::before { content: ""; position: absolute; top: -5px; left: calc(50% - 5px); width: 9px; height: 9px; border: 1px solid var(--line); border-radius: 50%; background: #fffdfa; }
   .invitation .schedule:has(> :nth-child(3):last-child) :is(.schedule-time, .schedule-title, .schedule-desc) { display: block; }
-  .invitation .schedule-time { font-size: clamp(2rem, 9vw, 3.4rem); }
-  .invitation .schedule-title { margin-top: .35rem; font-size: clamp(1.18rem, 4.9vw, 1.6rem); }
+  .invitation .schedule-time { font-size: clamp(1.65rem, 7vw, 2.25rem); }
+  .invitation .schedule-title { margin-top: .35rem; font-size: clamp(1.05rem, 4.5vw, 1.35rem); }
   .invitation .schedule-desc { font-size: clamp(.8rem, 3.3vw, .92rem); text-wrap: balance; }
   .invitation .swatches { grid-template-columns: repeat(auto-fit, minmax(3rem, 1fr)); gap: 1rem .35rem; margin-bottom: 1.2rem; }
   .invitation .swatch-dot { --z: 5px; }

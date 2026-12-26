@@ -393,7 +393,7 @@
       node.append(paperArt('bloom-' + ['rose', 'anemone', 'peony', 'hydrangea'][i % 4], '', 300))
       const body = el('div', 'milestone-text')
       if (item.example) body.append(el('p', 'milestone-example', 'Mốc gợi ý'))
-      body.append(el('h3', 'milestone-title', text(item.title)), el('p', null, text(item.text)))
+      body.append(el('h3', 'milestone-title', text(item.title)))
       card.append(body)
       li.append(node, card)
 
@@ -1968,8 +1968,37 @@
   // ---------- Nhạc nền ----------
   const musicButton = $('#musicToggle')
   if (window.WeddingMusic) {
-    WeddingMusic.init(text(get('integrations.musicUrl')))
+    const glow = el('div', 'music-glow')
+    glow.setAttribute('aria-hidden', 'true')
+    for (let i = 0; i < 16; i++) {
+      const light = el('i')
+      const edge = 2 + (i * 7 % 17)
+      light.style.left = (i % 2 ? 100 - edge : edge) + '%'
+      light.style.top = (i * 31 % 97) + '%'
+      light.style.animationDelay = -i * 1.7 + 's'
+      light.style.animationDuration = 8 + (i % 5) + 's'
+      glow.append(light)
+    }
+    $('#backdrop').append(glow)
+    const cues = get('integrations.musicLight') || []
+    let level = 0
+    WeddingMusic.init(text(get('integrations.musicUrl')), seconds => {
+      let next = .45
+      for (const [time, intensity] of cues) {
+        if (time > seconds) break
+        next = intensity
+      }
+      if (level === next) return
+      level = next
+      glow.style.opacity = String(level)
+      Petals.setLight(level)
+    })
     WeddingMusic.onChange(playing => {
+      if (!playing) {
+        level = 0
+        glow.style.opacity = '0'
+        Petals.setLight(0)
+      }
       musicButton.classList.toggle('is-playing', playing)
       musicButton.setAttribute('aria-pressed', String(playing))
       musicButton.setAttribute('aria-label', playing ? 'Tắt nhạc nền' : 'Bật nhạc nền')
@@ -2038,7 +2067,10 @@
   async function openInvitation() {
     if (opened) return
     opened = true
-    if (window.WeddingMusic) WeddingMusic.play()
+    if (window.WeddingMusic) {
+      WeddingMusic.play()
+      if (!reducedMotion.matches) WeddingMusic.prepareLetter()
+    }
     if (reducedMotion.matches) {
       reveal()
       return
@@ -2048,6 +2080,7 @@
     screen.classList.add('is-calling')
     await Promise.race([letterLoaded, pause(3000)])
     screen.classList.remove('is-calling')
+    window.WeddingMusic?.openLetter()
     await Motion.playOpening(screen, () => reveal(true))
     screen.hidden = true
   }
@@ -2076,16 +2109,16 @@
     }
   }
 
+  function separate(content, sectionClass) {
+    const wrapper = el('section','section '+sectionClass)
+    wrapper.setAttribute('aria-labelledby',content.getAttribute('aria-labelledby'))
+    const container = el('div','container')
+    container.append(content)
+    wrapper.append(container)
+    return wrapper
+  }
+
   function applySectionLayout(parts) {
-    function separate(content, sectionClass) {
-      const wrapper = el('section','section '+sectionClass)
-      wrapper.setAttribute('aria-labelledby',content.getAttribute('aria-labelledby'))
-      const container = el('div','container')
-      container.append(content)
-      wrapper.append(container)
-      return wrapper
-    }
-    // Mừng cưới nằm cạnh sổ lời chúc thì hai phần dùng chung một tấm thẻ, vì khách thường gửi cả hai cùng lúc.
     const order = id => parts.findIndex(part => part.id === id)
     const joined = Math.abs(order('gift') - order('wishes')) === 1 && parts[order('gift')].visible && parts[order('wishes')].visible
     const joinedStory = Math.abs(order('story') - order('album')) === 1 && parts[order('story')].visible && parts[order('album')].visible
@@ -2159,7 +2192,33 @@
     applySectionLayout(publication.website)
     keepCompounds(screen)
   }
-  else applyWebsiteFields(publication)
+  else {
+    applyWebsiteFields(publication)
+    $('#loi-moi').after(separate($('#chung-minh'), 'section-blush'))
+  }
+
+  // Combine adjacent sections without overriding the editor's visibility or ordering.
+  const visibleSections = Array.from(main.children).filter(node => !node.hidden)
+  const follows = (first, second) => !first.hidden && visibleSections[visibleSections.indexOf(first) + 1] === second
+  const greeting = $('#loi-moi')
+  if (follows($('#hero'), greeting)) {
+    const eyebrow = $('.hero-content > .eyebrow')
+    if (['Lễ Tân hôn', 'We’re getting married'].includes(eyebrow.textContent.trim())) eyebrow.hidden = true
+    greeting.className = 'hero-invite'
+    greeting.replaceChildren($('.eyebrow', greeting), $('#inviteTitle'), $('#guestInvite'), $('.lead', greeting))
+    $('.hero-date').before(greeting)
+  }
+
+  const book = $('#so-loi-chuc')
+  const desk = $('.wish-desk')
+  if (follows($('#rsvp'), book)) {
+    const label = $('.rsvp-heading .eyebrow')
+    if (label.textContent.trim() === 'RSVP') label.hidden = true
+    $('.rsvp-stage').classList.add('paired')
+    $('#rsvpCard').prepend($('.rsvp-heading'))
+    $('.rsvp-stage').append(desk)
+    book.classList.add('after-forms')
+  }
   applyPublishedAlbum?.(publication)
   keepCompounds(main)
   if ($('#lich-trinh').hidden) $('#heroTime').hidden = true

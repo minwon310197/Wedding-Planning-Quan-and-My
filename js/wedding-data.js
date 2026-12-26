@@ -59,7 +59,7 @@ window.WEDDING_DATA = Object.freeze({
     mapsUrl: 'https://www.google.com/maps/dir/?api=1&destination=Tan+Son+Nhat+Pavillon+202+Hoang+Van+Thu',
     // Bản đồ địa danh do Pavillon cung cấp tại https://tansonnhatpavillon.com/lien-he
     embedUrl: 'https://www.google.com/maps/embed?pb=!1m14!1m8!1m3!1d15676.538954263278!2d106.670848!3d10.8009909!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x31752928b68fbc3f:0xc58bea5686708420!2zVHJ1bmcgdMOibSBo4buZaSBuZ2jhu4sgLSB0aeG7h2MgY8aw4bubaSBQYXZpbGxvbiBUw6JuIFPGoW4gTmjhuqV0!5e0!3m2!1svi!2s!4v1726199636004!5m2!1svi!2s',
-    image: { src: './assets/photos/thiep-cuoi/sanh-topaz-pavillon.webp', small: './assets/photos/thiep-cuoi/sanh-topaz-pavillon-800.webp', objectPosition: 'center' }
+    image: { src: './assets/photos/thiep-cuoi/pavillon-30.jpg', objectPosition: '50% 58%' }
   },
 
   dressCode: {
@@ -67,10 +67,7 @@ window.WEDDING_DATA = Object.freeze({
     colors: [
       { hex: '#242329', name: 'Đen' },
       { hex: '#87838B', name: 'Xám' },
-      { hex: '#FFF8F3', name: 'Trắng kem' },
-      { hex: '#EFE6DD', name: 'Be sữa' },
-      { hex: '#FADCE6', name: 'Hồng phấn' },
-      { hex: '#D8EEFA', name: 'Xanh da trời' }
+      { hex: '#FFF8F3', name: 'Trắng kem' }
     ]
   },
 
@@ -216,7 +213,10 @@ window.WEDDING_DATA = Object.freeze({
     rsvpEndpoint: '',
     wishesEndpoint: '',
     // Nhạc nền. Nếu file lỗi hoặc để trống, trang tự phát giai điệu hộp nhạc dự phòng.
-    musicUrl: './assets/audio/lo-thuong-nhau.mp3',
+    musicUrl: './assets/audio/nothings-gonna-change-my-love-for-you.mp3',
+    // Các đoạn chuyển cường độ của bản thu, tính bằng giây.
+    musicLight: [[0,.38],[12,.48],[32,.62],[48,.8],[56,.96],[88,.64],[92,.43],
+      [108,.58],[124,.78],[136,.94],[168,.83],[196,1],[220,.68],[224,.4],[232,.12]],
     // Khi Cloud của Trợ lý đám cưới đã cấu hình, tôn trọng công tắc Mở/Đóng thiệp.
     cloudGate: true
   },

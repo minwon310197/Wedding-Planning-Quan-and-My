@@ -105,7 +105,12 @@ window.InvitationModel = (() => {
           if (matches(part.title)) part.title = siteSections[part.id][1]
         } else if (matches(part.fields[key])) part.fields[key] = siteSections[part.id][2][key][1]
       }
-      if (part.id === 'event' && formerDressNotes.includes(part.fields.dressNote)) part.fields.dressNote = site.dressCode.note
+      if (part.id === 'event') {
+        if (formerDressNotes.includes(part.fields.dressNote)) part.fields.dressNote = site.dressCode.note
+        // Retire only the former defaults, preserving custom swatches.
+        if (part.fields.dressColors) part.fields.dressColors = part.fields.dressColors.split('\n')
+          .filter(line => !/^#(?:EFE6DD\s+Be sữa|FADCE6\s+Hồng phấn|D8EEFA\s+Xanh da trời)$/iu.test(line.trim())).join('\n')
+      }
     }
     for (const item of data.story ?? []) {
       formerStory.forEach(([title,words],i) => {

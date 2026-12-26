@@ -257,11 +257,12 @@ async function verifyGreeting(wedding, expected, openFromPreview){
   else await wedding.locator('#openInvitation').click()
   await envelope.waitFor({state:'hidden'})
   await main.waitFor()
-  // The folded letter opens with the scroll; its three panels are readable once the greeting is centred.
+  // The greeting can be part of the cover or a standalone letter.
   const greeting=wedding.locator('#loi-moi [data-bind=greeting]')
   await greeting.filter({hasText:expected}).waitFor({state:'visible'})
   await greeting.evaluate(node=>node.scrollIntoView({block:'center',behavior:'instant'}))
   await greeting.evaluate(async node=>{
+    if(node.closest('.hero-invite'))return
     const panels=[...node.closest('.letter').querySelectorAll('.letter-ink')]
     const open=()=>panels.every(panel=>getComputedStyle(panel).opacity==='1')
     for(let frame=0;frame<120&&!open();frame++)await new Promise(requestAnimationFrame)

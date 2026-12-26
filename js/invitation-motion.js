@@ -356,6 +356,7 @@ window.InvitationMotion = (() => {
     const until = ms => hurried ? Promise.resolve() : Promise.race([wait(ms), rush])
     function hurry() {
       hurried = true
+      window.WeddingMusic?.stopLetter()
       for (const motion of running) motion.finish()
       rushNow()
     }

@@ -121,9 +121,17 @@ void main() {
     sampled = slowFrames = 0
   }
 
+  let lightTarget = 0
+  let swell = 0
+  function setLight(value) {
+    lightTarget = value
+    if (light) light.style.opacity = String(.68 + value * .32)
+  }
+
   function stepDrift(dt, scrolled) {
+    swell += (lightTarget - swell) * dt * .65
     thickness += (density - thickness) * Math.min(1, dt * 1.6)
-    const breeze = Math.sin(clock / 4.2) * 10
+    const breeze = Math.sin(clock / 4.2) * (7 + swell * 12)
     const seen = thickness * drifting.length
     const margin = 90
     drifting.forEach((petal, i) => {
@@ -132,7 +140,7 @@ void main() {
       petal.vx *= Math.pow(.12, dt)
       petal.x += (Math.sin(petal.phase) * petal.sway + breeze * near + petal.vx) * dt
       // Cánh hoa neo theo trang giấy: cánh gần trôi nhanh hơn cánh xa khi cuộn.
-      petal.y += (petal.fall + wind * near * .5) * dt - scrolled * near * .34
+      petal.y += (petal.fall * (.88 - .22 * swell) + wind * near * .5) * dt - scrolled * near * .34
       const stir = 1 + Math.min(3, Math.abs(wind) / 260)
       petal.a += petal.da * dt * stir
       petal.b += petal.db * dt * stir
@@ -234,7 +242,7 @@ void main() {
     const lanes = [2, 9, 18, 80, 88, 95]
     lanes.forEach((x, i) => {
       const petal = lightPetal(i % 3 === 0 ? 19 : 14)
-      const period = random(9, 14)
+      const period = random(13, 19)
       petal.className = 'drift'
       petal.style.left = x + '%'
       petal.style.setProperty('--sway', (x > 50 ? -1 : 1) * random(16, 35) + 'px')
@@ -458,5 +466,5 @@ void main() {
   }
   function setDensity(value) { density = value }
 
-  return Object.freeze({ init, initLight, burst, burstFrom, shower, setDensity, setPaused })
+  return Object.freeze({ init, initLight, burst, burstFrom, shower, setDensity, setPaused, setLight })
 })()

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src https://*.supabase.co https://script.google.com https://script.googleusercontent.com; img-src 'self' blob: data:; media-src 'self' blob:; frame-src https://www.google.com https://maps.google.com; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://*.supabase.co https://script.google.com https://script.googleusercontent.com; img-src 'self' blob: data:; media-src 'self' blob:; frame-src https://www.google.com https://maps.google.com; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>Thiệp cưới · Quân &amp; My · 11.07.2027</title>
 <meta name="description" content="Nguyễn Minh Quân &amp; Nguyễn Châu Trà My · Chủ nhật, 11.07.2027 · Tân Sơn Nhất Pavillon, TP. Hồ Chí Minh.">
 <meta name="theme-color" content="#F9ECEA">
@@ -194,7 +194,12 @@
         <span class="name" data-bind="couple.bride"></span>
       </h1>
       <p class="hero-date"><span id="heroTime"></span><span data-bind="event.weekday"></span><span class="dot" aria-hidden="true">·</span><span data-bind="event.displayDate"></span></p>
+      <p class="hero-place" id="heroPlace"></p>
       <p class="hero-lunar">Âm lịch: <span data-bind="event.lunarDate"></span></p>
+      <div class="hero-actions">
+        <a class="btn btn-primary" href="#rsvp">Xác nhận tham dự</a>
+        <a class="btn btn-outline" href="#lich-trinh">Xem địa điểm</a>
+      </div>
       <button type="button" class="hero-cue" id="heroCue">Xem tiếp<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
     </div>
   </section>
@@ -231,7 +236,10 @@
 
   <section id="ngay-cuoi" class="section" aria-labelledby="dateTitle">
     <div class="date-scene">
-      <img class="date-garden" src="./assets/generated/scene-garden.webp" alt="" width="1400" height="434" loading="lazy" decoding="async">
+      <picture class="date-garden">
+        <source media="(max-width: 720px)" srcset="./assets/generated/garden-dusk-tall.webp">
+        <img src="./assets/generated/garden-dusk-wide.webp" alt="" width="1920" height="1280" loading="lazy" decoding="async">
+      </picture>
       <div class="container">
         <div class="date-grid">
           <div class="date-heading">
@@ -253,6 +261,7 @@
   <section id="lich-trinh" class="section event-section" aria-labelledby="scheduleTitle">
     <h2 class="section-title theatre-title" id="scheduleTitle">Thời gian &amp; Địa điểm</h2>
     <div class="theatre container" id="theatre">
+      <img class="theatre-swag" src="./assets/generated/floral-swag.webp" alt="" width="1100" height="221" loading="lazy" decoding="async">
       <article class="venue-card" id="dia-diem" aria-labelledby="venueTitle">
         <div class="theatre-view">
           <figure class="venue-photo">
@@ -408,6 +417,7 @@
         <section id="mung-cuoi" class="gifting" aria-labelledby="giftTitle">
           <h3 class="card-title" id="giftTitle">Mừng cưới</h3>
           <p id="giftIntro" class="gift-note" hidden>Nếu muốn gửi quà mừng, bạn mở phong bì để lấy mã QR nhé.</p>
+          <img class="gift-art" id="giftArt" src="./assets/generated/gift-box.webp" alt="" width="560" height="603" loading="lazy" decoding="async">
           <p id="giftPending" class="gift-note">Thông tin sẽ được cập nhật sau.</p>
           <button type="button" class="gift-envelope" id="giftOpen" aria-expanded="false" aria-controls="giftCards">
             <i class="gift-back" aria-hidden="true"></i><i class="gift-lining" aria-hidden="true"></i><i class="gift-slip" aria-hidden="true"></i><i class="gift-pocket" aria-hidden="true"></i><i class="gift-flap" aria-hidden="true"></i><i class="gift-seal" aria-hidden="true"></i>
@@ -505,7 +515,7 @@
 <div class="page-veil" id="pageVeil" aria-hidden="true"></div>
 
 <button type="button" class="vinyl" id="musicToggle" aria-pressed="false" aria-label="Bật nhạc nền" hidden>
-  <span class="vinyl-disc" aria-hidden="true"><span class="vinyl-label" data-bind="couple.monogram"></span></span>
+  <span class="vinyl-disc" aria-hidden="true"></span>
   <span class="vinyl-waves" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
 </button>
 
@@ -517,6 +527,7 @@
   <a href="#lich-trinh"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22S4 14 4 9a8 8 0 1 1 16 0c0 5-8 13-8 13Z"/><circle cx="12" cy="9" r="2.7"/></svg>Địa điểm</a>
   <a href="#rsvp"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 10h18m-13 5 3 3 5-5"/></svg>Tham dự</a>
   <a href="#wishForm"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 10.5c0 5-4 8.5-9 8.5a12 12 0 0 1-4-.7L3 21l1.2-5.5A8 8 0 0 1 3 10.5C3 6 7 2 12 2s9 4 9 8.5Z"/><path d="M12 14.5 8.6 11C6 8 10 6 12 8.5 14 6 18 8 15.4 11Z"/></svg>Lời chúc</a>
+  <a href="#album"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="8.5" cy="9.5" r="1.8"/><path d="m4 18 5.5-5 3.5 3 3-2.5 4.5 4"/></svg>Album</a>
   <a href="#mung-cuoi"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11v10h16V11M2 7h20v4H2zM12 7v14M12 7C11-1 1 2 7 7m5 0c1-8 11-5 5 0"/></svg>Mừng cưới</a>
   <button type="button" class="next-scene" id="nextScene" aria-label="Xem phần tiếp theo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9.5 6 6 6-6"/></svg></button>
 </nav>

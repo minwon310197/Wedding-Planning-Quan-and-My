@@ -213,10 +213,17 @@ window.WEDDING_DATA = Object.freeze({
     rsvpEndpoint: '',
     wishesEndpoint: '',
     // Nhạc nền. Nếu file lỗi hoặc để trống, trang tự phát giai điệu hộp nhạc dự phòng.
-    musicUrl: './assets/audio/nothings-gonna-change-my-love-for-you.mp3',
-    // Các đoạn chuyển cường độ của bản thu, tính bằng giây.
-    musicLight: [[0,.38],[12,.48],[32,.62],[48,.8],[56,.96],[88,.64],[92,.43],
-      [108,.58],[124,.78],[136,.94],[168,.83],[196,1],[220,.68],[224,.4],[232,.12]],
+    musicUrl: './assets/audio/nothings-gonna-change-my-love-lofi.mp3',
+    // Bản lofi giọng Rê trưởng, khoảng 72 nhịp mỗi phút. Mỗi cặp là [giây, độ sáng] theo độ dày của từng đoạn nhạc.
+    musicLight: [[0, .34], [12, .5], [24, .6], [40, .72], [60, .86], [80, .62], [88, .82], [140, .92], [168, 1],
+      [179, .38], [188, .7], [192, 1], [219, .5], [228, .34], [238, .12]],
+    // Hiệu ứng âm thanh, chỉ kêu khi khách đang bật nhạc.
+    sounds: {
+      needle: './assets/audio/sfx-needle.mp3',
+      letter: './assets/audio/sfx-letter.mp3',
+      page: './assets/audio/sfx-page.mp3',
+      chime: './assets/audio/sfx-chime.mp3'
+    },
     // Khi Cloud của Trợ lý đám cưới đã cấu hình, tôn trọng công tắc Mở/Đóng thiệp.
     cloudGate: true
   },

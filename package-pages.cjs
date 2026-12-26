@@ -43,7 +43,11 @@ const allowlist = [
   'js/silk.js',
   'js/scenes.js',
   'js/invitation-motion.js',
-  'assets/audio/nothings-gonna-change-my-love-for-you.mp3',
+  'assets/audio/nothings-gonna-change-my-love-lofi.mp3',
+  'assets/audio/sfx-needle.mp3',
+  'assets/audio/sfx-letter.mp3',
+  'assets/audio/sfx-page.mp3',
+  'assets/audio/sfx-chime.mp3',
   'assets/videos/dinh-hon.mp4',
   'assets/videos/dinh-hon.mp4',
   'assets/fonts/pinyon-script-latin-400-normal.woff2',
@@ -78,8 +82,14 @@ const allowlist = [
   'assets/generated/scene-letter-top.webp',
   'assets/generated/scene-letter-mid.webp',
   'assets/generated/scene-letter-end.webp',
-  'assets/generated/scene-garden.webp',
-  'assets/generated/scene-tear-sky.webp',
+  'assets/generated/garden-dusk-wide.webp',
+  'assets/generated/garden-dusk-tall.webp',
+  'assets/generated/floral-swag.webp',
+  'assets/generated/gift-box.webp',
+  'assets/generated/scene-icon-welcome.webp',
+  'assets/generated/scene-icon-rings.webp',
+  'assets/generated/scene-icon-toast.webp',
+  'assets/generated/vinyl.webp',
   'assets/generated/scene-tear-cream.webp',
   'assets/generated/scene-cafe.webp',
   'assets/generated/scene-trip.webp',
@@ -423,7 +433,7 @@ function packagePages() {
         // Pin the Cloud project on release; drop the wildcard elsewhere without mixing 'none' into a source list.
         const page = documentHtml
           .replace(/connect-src ([^;"]*)/,(_,sources)=>{
-            const rest=sources.split(/\s+/).filter(source=>source&&source!=='https://*.supabase.co')
+            const rest=sources.split(/\s+/).filter(source=>source&&source!=='https://*.supabase.co'&&!(release&&source==="'self'"))
             const all=[...(release?[url,"'self'"]:[]),...rest]
             return 'connect-src '+(all.length?all.join(' '):"'none'")
           })

@@ -76,7 +76,7 @@ window.InvitationScenes = (() => {
   }
 
   // ---------- Hiện lên khi cuộn tới ----------
-  const RISING = '.letter, .section-title, .section .eyebrow, .portrait, .big-date, .countdown-wrap, .calendar-card, .venue-card, ' +
+  const RISING = '.letter, .section-title, .section .eyebrow, .portrait, .big-date, .countdown-wrap, .calendar-card, .theatre-swag, .venue-card, ' +
     '.event-agenda > .card-title, .schedule-item, .dress-code .card-title, .swatches, .dress-note, .rsvp-heading .lead, .rsvp-grid, ' +
     '.guestbook-spread, .wish-desk, .gifting, .milestone, .media-collections, .gallery-item, .media-more, #filmTitle, .film-card, ' +
     '.photo-details-film, .finale .eyebrow, .finale .lead'
@@ -92,10 +92,10 @@ window.InvitationScenes = (() => {
   /* Dựng sẵn khung hình đầu khi phần tử còn ở dưới màn hình, để lúc lọt vào không phải vẽ gấp. */
   function arm(node) {
     if (done.has(node) || waiting.has(node)) return
-    const motions = [node.animate([{ opacity: 0, transform: 'translateY(30px)' }, {}], { duration: 820, easing: OUT, fill: 'backwards' })]
+    const motions = [node.animate([{ opacity: 0, transform: 'translateY(24px)' }, {}], { duration: 1050, easing: OUT, fill: 'backwards' })]
     for (const photo of $$(FRAMED, node)) {
       const size = parseFloat(getComputedStyle(photo).scale) || 1
-      motions.push(photo.animate([{ scale: String(size * 1.14) }, { scale: String(size) }], { duration: 1500, easing: OUT, fill: 'backwards' }))
+      motions.push(photo.animate([{ scale: String(size * 1.08) }, { scale: String(size) }], { duration: 1900, easing: OUT, fill: 'backwards' }))
     }
     for (const motion of motions) motion.pause()
     waiting.set(node, motions)
@@ -133,7 +133,7 @@ window.InvitationScenes = (() => {
       for (const { target, isIntersecting } of entries) {
         if (!isIntersecting || done.has(target)) continue
         if (hurried) skip(target)
-        else show(target, Math.min(turn++, 5) * 85)
+        else show(target, Math.min(turn++, 5) * 110)
       }
     }, { rootMargin: '0px 0px -8% 0px' })
     // Đo hết rồi mới dựng, để trình duyệt chỉ tính bố cục một lần.
@@ -203,7 +203,9 @@ window.InvitationScenes = (() => {
 
   // ---------- Nhảy tới một mục ----------
   function landing(target) {
-    return Math.max(0, target.getBoundingClientRect().top + window.scrollY)
+    // Chừa chỗ cho thanh điều hướng và nút nhạc ở mép trên, để tiêu đề mục không bị che.
+    const room = target.id === 'main' ? 0 : Math.max(0, 76 - parseFloat(getComputedStyle(target).paddingTop))
+    return Math.max(0, target.getBoundingClientRect().top + window.scrollY - room)
   }
   let travelling = false
   /* Gần thì trượt tới; xa thì phủ một lớp voan mỏng rồi mở ra ở mục mới, không bắt khách nhìn cả trang chạy qua. */
@@ -264,6 +266,12 @@ window.InvitationScenes = (() => {
   }
 
   // ---------- Gửi thư ----------
+  let festive
+  function celebrate() {
+    document.body.classList.add('is-festive')
+    clearTimeout(festive)
+    festive = setTimeout(() => document.body.classList.remove('is-festive'), 6500)
+  }
   /* Thẻ hồi đáp chui vào phong bì, nắp gập xuống, dấu sáp đóng lên rồi thư bay đi cùng cánh hoa. */
   async function mailReply(card, cheer) {
     if (!on) return
@@ -275,6 +283,7 @@ window.InvitationScenes = (() => {
     const play = (node, frames, duration, delay = 0, easing = SOFT) => node.animate(frames, { duration, delay, easing, fill: 'both' })
     const hinge = { duration: 620, delay: 980, easing: 'cubic-bezier(.4,0,.3,1)', fill: 'both' }
     card.classList.add('is-mailing')
+    if (cheer) celebrate()
     play(flight, [{ opacity: 0, transform: 'translateY(40px) scale(.92)' }, { opacity: 1, transform: 'none' }], 460, 0, OUT)
     play(part('card'), [{ transform: 'translateY(-84%)' }, { transform: 'translateY(-90%)', offset: .25 }, { transform: 'none' }], 940, 160)
     // Đổi mặt nắp thư lúc nắp dựng thẳng đứng, giống lúc mở phong bì.
@@ -306,6 +315,7 @@ window.InvitationScenes = (() => {
     plane.style.left = start.left + start.width / 2 + 'px'
     plane.style.top = start.top + 'px'
     document.body.append(plane)
+    celebrate()
     const x = end.left + end.width * .5 - start.left - start.width / 2
     const y = Math.max(-window.innerHeight * .8, end.top + end.height * .5 - start.top)
     const at = (share, side, angle, size, extra) => ({

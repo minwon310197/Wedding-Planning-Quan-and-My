@@ -107,6 +107,9 @@ window.InvitationMotion = (() => {
     // Đánh dấu mục đang xem trên thanh điều hướng nhanh.
     const links = $$('a[href^="#"]', nav).filter(link => !link.hidden)
     const inside = new Set()
+    // Trên màn hình rộng, hai biểu mẫu đứng cạnh nhau nên chỉ sáng mục chung là Tham dự.
+    const wide = window.matchMedia('(min-width: 960px)')
+    const beside = id => wide.matches && Boolean($(id).closest('.paired'))
     const spy = new IntersectionObserver(entries => {
       for (const { target, isIntersecting } of entries) {
         if (isIntersecting) inside.add('#' + target.id)
@@ -115,7 +118,7 @@ window.InvitationMotion = (() => {
       for (const link of links) {
         // Mục nằm trong một mục khác thì chỉ sáng mục bên trong.
         const id = link.getAttribute('href')
-        const on = inside.has(id) && !Array.from(inside).some(other => other !== id && $(id).contains($(other)))
+        const on = inside.has(id) && !beside(id) && !Array.from(inside).some(other => other !== id && !beside(other) && $(id).contains($(other)))
         link.classList.toggle('is-active', on)
         if (on) link.setAttribute('aria-current', 'location')
         else link.removeAttribute('aria-current')
@@ -356,7 +359,7 @@ window.InvitationMotion = (() => {
     const until = ms => hurried ? Promise.resolve() : Promise.race([wait(ms), rush])
     function hurry() {
       hurried = true
-      window.WeddingMusic?.stopLetter()
+      window.WeddingMusic?.silence()
       for (const motion of running) motion.finish()
       rushNow()
     }

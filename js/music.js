@@ -1,11 +1,13 @@
 /*
  * Nhạc nền thiệp cưới.
- * - Phát file MP3 trong cấu hình, tăng âm lượng mượt 0 → 0.45.
+ * - Phát file MP3 trong cấu hình, tăng âm lượng mượt từ 0.
+ * - Hiệu ứng âm thanh (kim đĩa, mở thư, lật trang, chuông) đi theo nút nhạc: tắt nhạc là im hẳn.
  * - Nếu file trống/lỗi: tự chuyển sang giai điệu hộp nhạc tổng hợp bằng Web Audio API.
  */
 'use strict';
 window.WeddingMusic = (() => {
-  const TARGET = 0.45
+  const TARGET = 0.7
+  const BOX_LEVEL = 0.45
   const BPM = 76
   const BEAT = 60 / BPM
   const BAR = BEAT * 3
@@ -130,7 +132,7 @@ window.WeddingMusic = (() => {
       const now = ctx.currentTime
       master.gain.cancelScheduledValues(now)
       master.gain.setValueAtTime(Math.max(master.gain.value, 0.0001), now)
-      master.gain.linearRampToValueAtTime(TARGET, now + 2.5)
+      master.gain.linearRampToValueAtTime(BOX_LEVEL, now + 2.5)
     }
     if (ctx.state === 'suspended') {
       ctx.resume().then(() => { if (wantPlay) begin() }, () => {
@@ -195,7 +197,7 @@ window.WeddingMusic = (() => {
     for (const fn of listeners) fn(playing)
   }
 
-  function init(url, onTime) {
+  function init(url, onTime, effects = {}) {
     if (audio || fallback) return
     if (typeof url !== 'string' || !/^\.\/[\w\-./]+\.(mp3|m4a|ogg|wav)$/i.test(url)) {
       fallback = true
@@ -210,47 +212,66 @@ window.WeddingMusic = (() => {
       if (playing && !fallback) onTime(audio.currentTime)
     })
     audio.src = url
+    loadSounds(effects)
   }
 
-  // Soft filtered air follows the ribbon, then the paper sliding out.
-  let rustle
-  function prepareLetter() {
+  // ---------- Hiệu ứng âm thanh ----------
+  let fx = null
+  const bytes = {}
+  const buffers = {}
+  const sounding = new Map()
+  let hush = 0
+
+  /* Vài chục KB, tải sẵn khi khách còn ngắm phong bì để tiếng đầu tiên kịp đúng lúc chạm. */
+  function loadSounds(sounds) {
+    if (!window.AudioContext && !window.webkitAudioContext) return
+    for (const [name, url] of Object.entries(sounds)) {
+      bytes[name] = fetch(url).then(reply => reply.ok ? reply.arrayBuffer() : null).catch(() => null)
+    }
+  }
+
+  /* Phải gọi trong lúc khách chạm thì iOS mới cho phát. Lỗi ở đây chỉ làm mất hiệu ứng, không ảnh hưởng nhạc. */
+  function wakeSounds() {
     const AC = window.AudioContext || window.webkitAudioContext
-    if (!AC || rustle || !playing || fallback) return
+    if (!AC || fallback || !Object.keys(bytes).length) return
     try {
-      rustle = new AC()
-      rustle.resume().catch(stopLetter)
-    } catch { stopLetter() }
-  }
-
-  function openLetter() {
-    const fx = rustle
-    if (!fx) return
-    try {
-      const noise = fx.createBuffer(1, Math.ceil(fx.sampleRate * 2.3), fx.sampleRate)
-      const samples = noise.getChannelData(0)
-      for (let i = 0; i < samples.length; i++) samples[i] = Math.random() * 2 - 1
-      const source = fx.createBufferSource()
-      source.buffer = noise
-      const silk = fx.createBiquadFilter()
-      silk.type = 'bandpass'
-      silk.Q.value = .85
-      const volume = fx.createGain()
-      const now = fx.currentTime
-      silk.frequency.setValueAtTime(2400, now)
-      silk.frequency.exponentialRampToValueAtTime(680, now + 2.2)
-      for (const [at, gain] of [[0,0],[.22,0],[.56,.034],[.96,.002],[1.32,.045],[2.24,0]]) {
-        volume.gain.linearRampToValueAtTime(gain, now + at)
+      fx ??= new AC()
+      fx.resume().catch(() => {})
+      for (const [name, loading] of Object.entries(bytes)) {
+        buffers[name] ??= loading
+          .then(data => data && new Promise((resolve, reject) => fx.decodeAudioData(data, resolve, reject)))
+          .catch(() => null)
       }
-      source.connect(silk).connect(volume).connect(fx.destination)
-      source.onended = () => { if (rustle === fx) stopLetter() }
-      source.start()
-    } catch { stopLetter() }
+    } catch { fx = null }
   }
 
-  function stopLetter() {
-    rustle?.close().catch(() => {})
-    rustle = null
+  async function cue(name, delay = 0) {
+    if (!fx || !playing || !buffers[name]) return
+    const turn = hush
+    if (delay) await new Promise(resolve => window.setTimeout(resolve, delay))
+    const asked = performance.now()
+    const buffer = await buffers[name]
+    // Tải về quá trễ so với cử chỉ của khách thì bỏ, tiếng lệch hình còn khó chịu hơn không có tiếng.
+    if (!buffer || !playing || turn !== hush || performance.now() - asked > 450) return
+    silence(name)
+    const source = fx.createBufferSource()
+    const gain = fx.createGain()
+    source.buffer = buffer
+    source.connect(gain).connect(fx.destination)
+    source.onended = () => { if (sounding.get(name)?.source === source) sounding.delete(name) }
+    sounding.set(name, { source, gain })
+    source.start()
+  }
+
+  /* Không kèm tên là dừng hết, kể cả tiếng còn đang hẹn giờ. */
+  function silence(name) {
+    if (!name) hush++
+    for (const [key, { source, gain }] of sounding) {
+      if (name && key !== name) continue
+      gain.gain.setTargetAtTime(0, fx.currentTime, .04)
+      source.stop(fx.currentTime + .2)
+      sounding.delete(key)
+    }
   }
 
   function play() {
@@ -261,6 +282,7 @@ window.WeddingMusic = (() => {
       setPlaying(startBox())
       return
     }
+    wakeSounds()
     // Trên iOS Safari, audio.volume luôn là 1 (chỉ đọc).
     audio.volume = 0
     canAdjustVolume = audio.volume === 0
@@ -269,18 +291,18 @@ window.WeddingMusic = (() => {
     if (attempt && typeof attempt.then === 'function') {
       attempt.then(() => {
         if (!wantPlay) audio.pause()
-        else if (canAdjustVolume) fadeTo(TARGET, 2500)
+        else if (canAdjustVolume) fadeTo(TARGET, 4200)
       }, error => {
         if (error && error.name === 'NotAllowedError') {
           wantPlay = false
           setPlaying(false)
         } else useFallback()
       })
-    } else if (canAdjustVolume) fadeTo(TARGET, 2500)
+    } else if (canAdjustVolume) fadeTo(TARGET, 4200)
   }
 
   function pause(immediate = false) {
-    stopLetter()
+    silence()
     wantPlay = false
     setPlaying(false)
     if (fallback) stopBox(immediate)
@@ -303,9 +325,8 @@ window.WeddingMusic = (() => {
 
   return Object.freeze({
     init,
-    prepareLetter,
-    openLetter,
-    stopLetter,
+    cue,
+    silence,
     play,
     pause,
     toggle() { playing ? pause() : play() },

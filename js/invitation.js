@@ -1045,8 +1045,16 @@
   ;(function renderSchedule() {
     const host = $('#schedule')
     const timeline = Array.isArray(get('event.timeline')) ? get('event.timeline') : []
-    for (const item of timeline) {
+    // Tên mốc do chủ thiệp đặt nên tranh được chọn theo chữ; một mốc không khớp thì cả hàng không dùng tranh.
+    const drawings = [['welcome', /đón khách|check/i], ['toast', /khai tiệc|nâng ly|dùng tiệc/i], ['rings', /lễ|tân hôn|nhẫn/i]]
+    const art = timeline.map(item => drawings.find(([, words]) => words.test(text(item.title)))?.[0])
+    const drawn = art.length > 0 && art.every(Boolean)
+    host.classList.toggle('is-drawn', drawn)
+    for (const [i, item] of timeline.entries()) {
       const li = el('li', 'schedule-item')
+      if (drawn) {
+        li.append(paperArt('icon-' + art[i], 'schedule-art', 220))
+      }
       const time = el('time', 'schedule-time', text(item.time))
       if (eventDate && /^\d{2}:\d{2}$/.test(text(item.time))) {
         time.dateTime = text(get('event.dateISO')).slice(0, 10) + 'T' + text(item.time)
@@ -1102,6 +1110,7 @@
     }
     const place = text(venue.name).replace(/^Trung tâm hội nghị & tiệc cưới\s+/i, '')
     $('.venue-name').textContent = place
+    $('#heroPlace').textContent = [$('#venueTitle').textContent, place].filter(Boolean).join(' · ')
     const directions = $('#directionsLink')
     directions.href = httpsUrl(venue.mapsUrl, GOOGLE_HOSTS) ||
       'https://www.google.com/maps/dir/?api=1&destination=' + encodeURIComponent(text(venue.mapsQuery) || text(venue.address))
@@ -1236,6 +1245,8 @@
       if (fresh) {
         present(done)
         Scenes.mailReply($('#rsvpCard'), yes)
+        // Chuông ngân đúng lúc dấu sáp đóng lên thư.
+        window.WeddingMusic?.cue('chime', reducedMotion.matches ? 0 : 1800)
       }
     }
 
@@ -1615,6 +1626,7 @@
         paintPage(leafFront, unfolding ? after[0] : before[flipping])
         paintPage(leafBack, mobile ? [] : after[1 - flipping])
         leaf.classList.add('is-turning')
+        if (!automatic) window.WeddingMusic?.cue('page')
         leafFront.scrollTop = unfolding ? 0 : scrollTop
         // The next page is underneath the turning leaf before it moves.
         if (!unfolding) paintPage(staticPage, after[flipping])
@@ -1863,6 +1875,7 @@
         again.scrollIntoView({ block: 'nearest', behavior: reducedMotion.matches ? 'auto' : 'smooth' })
         Petals.burstFrom(submit, 28)
         Scenes.mailWish(submit, spread)
+        window.WeddingMusic?.cue('chime', reducedMotion.matches ? 0 : 1300)
       } catch (err) {
         error.textContent = (err && err.message) || 'Chưa gửi được. Bạn kiểm tra mạng rồi thử lại nhé.'
         keepCompounds(error)
@@ -1949,7 +1962,8 @@
     $('#giftPending').hidden = ready
     $('#giftIntro').hidden = !ready
     host.hidden = true
-    cover.disabled = !ready
+    cover.hidden = !ready
+    $('#giftArt').hidden = ready
     cover.addEventListener('click', () => {
       const open = host.hidden
       host.hidden = !open
@@ -1992,7 +2006,7 @@
       level = next
       glow.style.opacity = String(level)
       Petals.setLight(level)
-    })
+    }, get('integrations.sounds') || {})
     WeddingMusic.onChange(playing => {
       if (!playing) {
         level = 0
@@ -2069,7 +2083,7 @@
     opened = true
     if (window.WeddingMusic) {
       WeddingMusic.play()
-      if (!reducedMotion.matches) WeddingMusic.prepareLetter()
+      WeddingMusic.cue('needle')
     }
     if (reducedMotion.matches) {
       reveal()
@@ -2080,7 +2094,8 @@
     screen.classList.add('is-calling')
     await Promise.race([letterLoaded, pause(3000)])
     screen.classList.remove('is-calling')
-    window.WeddingMusic?.openLetter()
+    // Đợi kim đĩa chạm xong, tiếng lụa và giấy đi cùng lúc nắp thư nâng lên.
+    window.WeddingMusic?.cue('letter', 900)
     await Motion.playOpening(screen, () => reveal(true))
     screen.hidden = true
   }
@@ -2221,7 +2236,11 @@
   }
   applyPublishedAlbum?.(publication)
   keepCompounds(main)
-  if ($('#lich-trinh').hidden) $('#heroTime').hidden = true
+  if ($('#lich-trinh').hidden) $('#heroTime').hidden = $('#heroPlace').hidden = true
+  if ($('#rsvp').hidden) $('.hero-actions [href="#rsvp"]').hidden = true
+  if ($('#lich-trinh').hidden) $('.hero-actions [href="#lich-trinh"]').hidden = true
+  // Tờ lịch ở mục Ngày cưới đã ghi ngày âm, ảnh bìa không cần nhắc lại.
+  if (!$('#ngay-cuoi').hidden && !$('#calendar').hidden) $('.hero-lunar').hidden = true
   Motion.prepare(main)
   for (const button of openButtons) button.disabled = false
   contentReady()

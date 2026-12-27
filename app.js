@@ -398,8 +398,22 @@ function openResponses(){
   page=-5
   responsesOpen=true
   InvitationResponses.mount($('#content'),{
-    queue,setWishCount,celebrate,undoToast,match:canLinkRsvp()?showRsvpMatch:undefined
+    queue,setWishCount,celebrate,undoToast,match:canLinkRsvp()?showRsvpMatch:undefined,
+    locateGuest:sync.allowed('seating')&&sync.status().access.role!=='viewer'?locateResponseGuest:undefined
   })
+}
+async function locateResponseGuest(row){
+  if(!responsesOpen||!sync.allowed('seating')||!sync.allowed('invitation-responses')||
+    sync.status().access.role==='viewer'||!row.linked_guest_id||rsvpMatchSaving)return
+  // A link can outlive the corresponding guest. Never match by name or put an ID in the URL.
+  const owner=sync.status().owner
+  const generation=viewGeneration+1
+  planSnapshot=undefined
+  await openPage('seating')
+  if(viewGeneration!==generation||!room||guestSeating()||sync.status().owner!==owner)return
+  const guest=state.guests.find(item=>item.id===row.linked_guest_id)
+  if(!guest)return toast('Không tìm thấy mã khách đã liên kết trong danh sách hiện tại.')
+  revealGuest(guest)
 }
 async function openPage(key,tableId,guestFilter){
   if(!ready())return
@@ -761,7 +775,9 @@ function render(){
       <button id="showGuests" type="button"></button>
       <button id="togglePanel" type="button" aria-label="Ẩn chi tiết" aria-expanded="true" aria-controls="seatingDetails">${icon('panel')}<span>Ẩn chi tiết</span></button>
     </div>
-    <div class="hall-filters"><div id="seatChips"></div>${showNames?'<div id="hallCount"></div>':''}</div>
+    <div class="hall-filters"><div id="seatChips"></div>${showNames?`
+      <div id="hallCount"></div>
+      <button type="button" id="reviewSeats">Rà soát ghế <b></b></button>`:''}</div>
     ${editableLayout?`<div class="room-edit-tools" hidden>
       <div class="layout-message"><strong id="layoutNumber"></strong><p id="layoutStatus" role="status"></p></div>
       <div class="room-direction" role="group" aria-label="Di chuyển bàn đang chọn">
@@ -773,6 +789,7 @@ function render(){
     <div class="room-scroll" data-scroll-position="room" tabindex="0" role="region" aria-label="Sơ đồ bàn tiệc"><div id="room"></div></div>
     <div id="roomLegend" class="legend"></div></div>
     <aside id="seatingDetails" class="card" tabindex="-1" aria-label="Chi tiết bàn"></aside></div>`
+    if(showNames)$('#reviewSeats').onclick=reviewSeats
     $('#showGuests').onclick=()=>{
       tab=showNames&&!$('#showGuests').classList.contains('matches')?1:0
       resultsFirst=!tab
@@ -801,15 +818,23 @@ function canPrintSeating(){
 function previewSeating(){
   if(!canPrintSeating()||!state.tables.length)return
   if($('#room.editing-layout'))return toast('Lưu hoặc hủy bố trí trước khi in.')
+  const {unseated,declined}=seatReviewGroups()
   modal('In sơ đồ bàn tiệc',`<div class="print-options">
-    <p>In toàn sảnh theo vị trí đã lưu, kể cả các bàn đang lọc. Khổ A4 dọc.</p>
+    <p>In toàn sảnh theo vị trí đã lưu trên giấy A4 dọc. Danh sách chỉ gồm khách đã có ghế.</p>
+    ${unseated.length||declined.length?`<p class="seat-warning">${[
+      unseated.length&&unseated.length+' khách nhận lời chưa có ghế',
+      declined.length&&declined.length+' khách từ chối vẫn giữ ghế'
+    ].filter(Boolean).join(' · ')}.</p>`:''}
     <label><input id="printNotes" type="checkbox">Hiện nhóm khách và ghi chú bàn</label>
     <label><input id="printNames" type="checkbox">Kèm danh sách tên và số ghế (nội bộ)</label>
+    <label><input id="printIndex" type="checkbox">Kèm bảng tra cứu theo tên A–Z cho lễ tân (nội bộ)</label>
     <div class="buttons"><span id="pageCount" role="status"></span><button class="primary" id="printNow">${icon('print')}In / Lưu PDF</button></div>
   </div><div id="printPreview" tabindex="0" aria-label="Xem trước bản in"></div>`,true)
   const preview=$('#printPreview')
   function draw(){
-    const pages=buildSeatingPrint(state.tables,state.guests,{includeNames:$('#printNames').checked,includeNotes:$('#printNotes').checked})
+    const pages=buildSeatingPrint(state.tables,state.guests,{
+      includeNames:$('#printNames').checked,includeNotes:$('#printNotes').checked,includeIndex:$('#printIndex').checked
+    })
     preview.replaceChildren(pages)
     $('#pageCount').textContent=pages.childElementCount+' trang'
   }
@@ -836,6 +861,31 @@ function revealTable(id){
   const card=$('#room .banquet[data-id="'+id+'"]')
   card.querySelector('.seat').click()
   card.scrollIntoView({block:'center',inline:'nearest'})
+}
+function revealGuest(guest){
+  if(guestSeating()||!guest||!room)return
+  if(!stats.length)return toast('Chưa có bàn tiệc để xếp khách.')
+  if(guest.table)revealTable(guest.table)
+  else{
+    tab=1
+    if($('.layout.panel-hidden'))$('#togglePanel').click()
+    refresh()
+    openSeatPanel()
+  }
+  const index=state.guests.indexOf(guest)
+  const person=$('#seatingDetails [data-person="'+index+'"]')
+  if(!person)return
+  person.classList.add('located')
+  const chair=$('#seatingDetails .chair[data-seat="'+guest.seat+'"]')
+  if(chair){
+    chair.classList.add('located')
+    $('.seat-preview-hint').textContent=guest.name+' · '+seatLocation(guest)
+    chair.focus({preventScroll:true})
+  }else{
+    person.tabIndex=-1
+    person.focus({preventScroll:true})
+    person.scrollIntoView({block:'nearest'})
+  }
 }
 function canLeaveSeating(){
   return !room||room.canLeave()
@@ -962,10 +1012,10 @@ function panel(active,free){
     const place=tab?[g.side,g.group].filter(Boolean).join(' · '):
       [results&&(g.table?'Bàn '+tableLabel(g.table):'Chưa xếp'),g.seat&&'Ghế '+g.seat,g.group].filter(Boolean).join(' · ')
     const identity=`<span class="avatar" style="background:${color(g.side)};color:#142e52">${esc(initials(g.name))}</span>
-    <span class="identity"><strong>${esc(g.name)}</strong><small>${esc(place)}</small>${g.table&&g.rsvp==='Từ chối'?'<small class="need">Từ chối · vẫn giữ ghế</small>':''}${Model.hasSpecialNeeds(g.needs)?'<small class="need">'+esc(g.needs)+'</small>':''}</span>`
-    const locate=results&&g.table?`<button class="action seat-here" data-act="locate" data-i="${g.table}" aria-label="Xem bàn ${tableLabel(g.table)} của ${esc(g.name)}">${icon('map')}${tableLabel(g.table)}</button>`:''
+    <span class="identity"><strong>${esc(g.name)}</strong><small>${esc(place)}</small>${declinedRsvp(g)?'<small class="need">'+(g.table?'Từ chối · vẫn giữ ghế':'Đã từ chối')+'</small>':!g.table?'<small>'+esc(g.rsvp||'Chưa phản hồi')+'</small>':''}${Model.hasSpecialNeeds(g.needs)?'<small class="need">'+esc(g.needs)+'</small>':''}</span>`
+    const locate=results&&g.table?`<button class="action seat-here" data-act="locate" data-i="${i}" aria-label="Xem bàn ${tableLabel(g.table)} của ${esc(g.name)}">${icon('map')}${tableLabel(g.table)}</button>`:''
     const seatHere=tab&&!full?`<button class="action seat-here" data-act="assign" data-i="${i}" aria-label="Xếp ${esc(g.name)} vào bàn ${tableLabel(selected)}">Xếp bàn ${tableLabel(selected)}</button>`:''
-    return `<div class="person" ${canMove?'data-guest="'+i+'"':''}>${canMove
+    return `<div class="person" data-person="${i}" ${canMove?'data-guest="'+i+'"':''}>${canMove
       ?`<button class="person-identity" data-act="${fullPlan()?'edit':'move'}" data-i="${i}">${identity}</button>${locate}${seatHere}
         <button class="action" data-act="move" data-i="${i}" aria-label="Chuyển ghế cho ${esc(g.name)}" title="Chuyển hoặc đổi ghế">${icon('move')}</button>`
       :'<div class="person-identity">'+identity+'</div>'+locate}</div>`
@@ -1099,6 +1149,8 @@ function focusOrderControl(number){
 }
 function drawSeatChips(free,active,capacity){
   if(!guestSeating()){
+    const {unseated,declined}=seatReviewGroups()
+    $('#reviewSeats b').textContent=unseated.length+declined.length
     const seated=state.guests.length-free
     $('#hallCount').innerHTML=`<strong>${seated}/${capacity}</strong> ghế đã xếp <span>· Còn ${capacity-seated} ghế</span>`
     const find=$('#findTable')
@@ -1107,11 +1159,56 @@ function drawSeatChips(free,active,capacity){
     find.disabled=!stats.length
   }
   $('#seatChips').hidden=guestSeating()
-  const chips=[['','Tất cả bàn',stats.length],...tableStatuses.map(key=>[key,key==='Trống'?'Bàn trống':key,stats.filter(t=>t.status===key).length])]
-  $('#seatChips').replaceChildren(filterChips('Lọc bàn',chips,seatStatus,key=>{seatStatus=key;refresh()}))
+  const chips=[['','Tất cả bàn',stats.length],...tableStatuses.map((key,i)=>[key,['Trống','Xếp một phần','Đầy'][i],stats.filter(t=>t.status===key).length])]
+  const compact=viewSelect('Lọc bàn',chips.map(([key,label,total])=>[key,label+' ('+total+')']),seatStatus,key=>{
+    seatStatus=key
+    refresh()
+    $('#seatChips select').focus({preventScroll:true})
+  })
+  $('#seatChips').replaceChildren(filterChips('Lọc bàn',chips,seatStatus,key=>{seatStatus=key;refresh()}),compact)
   const button=$('#showGuests')
   button.classList.toggle('matches',active)
   button.innerHTML=icon(active?'search':guestSeating()?'seat':'users')+'<span>'+(active?'Kết quả <b>'+matched.length+'</b>':!guestSeating()?'Chưa xếp <b>'+free+'</b>':'Ghế theo bàn')+'</span>'
+}
+const attendingRsvp=/^(tham du|se tham du|co tham du|xac nhan tham du|da xac nhan tham du|xac nhan|da xac nhan|co|dong y|di)$/
+const declinedRsvp=guest=>/^(tu choi|khong|khong tham du|khong di|cao loi)$/.test(norm(guest.rsvp))
+function seatReviewGroups(){
+  return {
+    unseated:state.guests.filter(g=>!g.table&&attendingRsvp.test(norm(g.rsvp))),
+    declined:state.guests.filter(g=>g.table&&declinedRsvp(g))
+  }
+}
+function reviewSeats(){
+  if(page!==2||guestSeating()||!ready())return
+  const {unseated,declined}=seatReviewGroups()
+  const remaining=stats.reduce((n,t)=>n+t.capacity-t.used,0)
+  const section=(title,guests)=>`<section><h3>${title} <b>${guests.length}</b></h3>
+    ${guests.map(g=>`<div class="review-person">
+      <span><strong>${esc(g.name)}</strong><small>${esc([g.id,g.side,g.party||g.group].filter(Boolean).join(' · '))}</small></span>
+      ${g.table?`<button type="button" data-view="${esc(g.id)}">${seatLocation(g)}</button>`:''}
+      ${editable()?`<button type="button" data-change="${esc(g.id)}" ${!g.table&&!remaining?'disabled':''}>${g.table?'Bỏ xếp ghế':'Xếp ghế'}</button>`:''}
+    </div>`).join('')||'<p>Không có khách trong nhóm này.</p>'}
+  </section>`
+  modal('Rà soát ghế',`<div id="seatReview">
+    <p>Toàn sảnh còn <strong>${remaining} ghế trống</strong>. Kiểm tra theo trạng thái của từng khách trong danh sách mời.</p>
+    ${unseated.length>remaining?`<p class="seat-warning">Cần thêm ${unseated.length-remaining} ghế cho khách đã nhận lời.</p>`:''}
+    ${section('Đã nhận lời, chưa có ghế',unseated)}
+    ${section('Đã từ chối, vẫn giữ ghế',declined)}
+  </div>`)
+  $('#seatReview').onclick=event=>{
+    const button=event.target.closest('button')
+    if(!button||!ready()||page!==2||guestSeating())return
+    const guest=state.guests.find(g=>g.id===(button.dataset.view??button.dataset.change))
+    if(!guest)return
+    if(button.dataset.view){
+      dialog.close()
+      revealGuest(guest)
+    }else if(editable()){
+      const available=stats.filter(t=>t.used<t.capacity)
+      const suggested=available.find(t=>seatFamily(guest.side)&&seatFamily(t.side)===seatFamily(guest.side))||available[0]
+      if(guest.table||suggested)moveGuest(guest,guest.table?null:suggested.id)
+    }
+  }
 }
 const noGuestResponse=guest=>/^(cho|chua|dang cho|$)/.test(norm(guest.rsvp))
 const sentAndWaiting=guest=>noGuestResponse(guest)&&currentInvite(guest.invite)!=='Chưa mời'
@@ -1159,7 +1256,7 @@ function overview(guests,capacity,free){
   const metrics=[
     card('Khách mời',guests.length),
     card('Đã mời',count('invite',/^(da moi|da gui|da gui thiep|da trao|da phat|da phat thiep|da trao thiep|da moi truc tiep)$/)),
-    card('Tham dự',count('rsvp',/^(tham du|se tham du|co tham du|xac nhan tham du|da xac nhan tham du|xac nhan|da xac nhan|co|dong y|di)$/)),
+    card('Tham dự',count('rsvp',attendingRsvp)),
     `<div class="card guest-response-metrics">${waitingMetrics}</div>`,
     card('Chưa xếp bàn',free),
     card('Ghế còn trống',capacity-guests.length+free)
@@ -1260,10 +1357,30 @@ function edit(i,move=false){
 }
 function pick(seat=null){
   pickSeat=seat
-  modal('Xếp khách vào bàn '+tableLabel(selected)+(seat?' · Ghế '+seat:''),'<label class="search">'+icon('search')+'<input type="search" placeholder="Tìm khách để chuyển bàn" aria-label="Tìm khách để chuyển bàn"></label><p>Khách chưa xếp hiện trước.</p><div id="pick"></div>')
+  modal('Xếp khách vào bàn '+tableLabel(selected)+(seat?' · Ghế '+seat:''),`
+    <label class="search">${icon('search')}<input type="search" placeholder="Tìm tên, mã khách, nhóm hoặc bàn" aria-label="Tìm khách để chuyển bàn"></label>
+    <div class="pick-filter"><select id="pickFilter" aria-label="Lọc khách để xếp ghế">
+      <option value="all">Tất cả khách</option><option value="yes">Đã nhận lời, chưa xếp</option>
+      <option value="free">Tất cả khách chưa xếp</option><option value="seated">Khách đã có ghế</option>
+    </select><small id="pickCount" role="status"></small></div><div id="pick"></div>`)
   const input=$('dialog input')
-  input.oninput=()=>{
-    $('#pick').innerHTML=state.guests.map((g,i)=>({g,i})).filter(({g})=>(seat===null?g.table!==selected:!g.table||g.table!==selected||g.seat!==seat)&&norm([g.name,g.id,g.party].join(' ')).includes(norm(input.value))).sort((a,b)=>(statsById.get(a.g.table)?.number??0)-(statsById.get(b.g.table)?.number??0)).map(({g,i})=>`<button class="between" data-act="assign" data-i="${i}">${esc(g.name)} · ${esc(g.id)} <small>${g.table?'Bàn '+tableLabel(g.table):'Chưa xếp'}</small></button>`).join('')||'Không tìm thấy khách.'
+  const filter=$('#pickFilter')
+  const rank=g=>declinedRsvp(g)?3:g.table?2:attendingRsvp.test(norm(g.rsvp))?0:1
+  const candidates=state.guests.map((g,i)=>({g,i})).filter(({g})=>
+    g.table!==selected||seat!==null&&g.seat!==seat
+  ).sort((a,b)=>rank(a.g)-rank(b.g)||(statsById.get(a.g.table)?.number??0)-(statsById.get(b.g.table)?.number??0))
+  input.oninput=filter.onchange=()=>{
+    const q=norm(input.value)
+    const rows=candidates.filter(({g})=>{
+      if(filter.value==='yes'&&rank(g)!==0||filter.value==='free'&&g.table||filter.value==='seated'&&!g.table)return false
+      return norm([g.name,g.id,g.party,g.group,g.side,seatLocation(g)].join(' ')).includes(q)
+    })
+    $('#pickCount').textContent=rows.length+' khách'
+    $('#pick').innerHTML=rows.map(({g,i})=>`<button class="between" data-act="assign" data-i="${i}">
+      <span><strong>${esc(g.name)}</strong><small>${esc([g.id,g.side,g.party||g.group].filter(Boolean).join(' · '))}</small></span>
+      <span>${seatLocation(g)}<small class="${declinedRsvp(g)?'need':''}">${esc(g.rsvp||'Chưa phản hồi')}</small></span>
+    </button>`).join('')||'<p class="empty">Không tìm thấy khách.</p>'
+    $('#pick').scrollTop=0
   }
   input.oninput();input.focus()
 }
@@ -1277,13 +1394,13 @@ function saveTransfer(ids,table,seat,message){
   tab=table===null?1:0
   save({...state,guests},message)
 }
-function moveGuest(guest){
+function moveGuest(guest,initialTable=guest.table||selected){
   const party=guest.party.trim()
   const group=party?state.guests.filter(g=>g.party.trim()===party):[]
   modal('Chuyển hoặc đổi ghế',`<form id="moveSeat">
-  <p><strong>${esc(guest.name)}</strong> · ${seatLocation(guest)}</p>
+  <p><strong>${esc(guest.name)}</strong> · ${seatLocation(guest)}<br>${esc([guest.id,guest.side,guest.rsvp].filter(Boolean).join(' · '))}</p>
   <label>Bàn đến<select name="destination"><option value="">Bỏ xếp ghế</option>${stats.map(t=>
-    `<option value="${t.id}" ${t.id===(guest.table||selected)?'selected':''}>${esc(moveTableLabel(t))} (${t.used}/${t.capacity})</option>`).join('')}</select></label>
+    `<option value="${t.id}" ${t.id===initialTable?'selected':''}>${esc(moveTableLabel(t))} (${t.used}/${t.capacity})</option>`).join('')}</select></label>
   <label id="moveSeatLabel">Ghế đến<select name="destinationSeat"></select></label>
   <p id="moveSeatDetail" role="status"></p>
   ${group.length>1?'<button type="button" id="moveParty">'+icon('users')+'Chuyển nhóm '+esc(party)+' ('+group.length+' khách)</button>':''}
@@ -1298,9 +1415,11 @@ function moveGuest(guest){
     const other=seat&&occupant(table,seat)
     const swap=other&&other!==guest
     submit.disabled=(table===guest.table&&(seat===null||seat===guest.seat))||(!!table&&seats.value==='choose')
-    submit.textContent=swap?'Đổi chỗ':table?'Chuyển ghế':'Bỏ xếp ghế'
+    submit.textContent=swap?'Đổi chỗ':table?(guest.table?'Chuyển ghế':'Xếp ghế'):'Bỏ xếp ghế'
     $('#moveSeatDetail').textContent=swap?other.name+' sẽ chuyển về '+seatLocation(guest)+'.':
-      table&&seats.value==='choose'?(guest.table?'Chọn khách ở bàn này để đổi chỗ.':'Bàn này đã đầy. Hãy chọn bàn còn ghế trống.'):''
+      table&&seats.value==='choose'?(guest.table?'Chọn khách ở bàn này để đổi chỗ.':'Bàn này đã đầy. Hãy chọn bàn còn ghế trống.'):
+      !table&&guest.table?'Ghế sẽ được giải phóng. Khách vẫn có trong danh sách mời.':
+      table&&declinedRsvp(guest)?'Khách đã từ chối tham dự. Hãy kiểm tra trước khi giữ ghế.':''
     $('#error').textContent=''
   }
   function updateSeats(){
@@ -1581,7 +1700,7 @@ document.addEventListener('click',e=>{
       break
     case 'clear':filters={};seatStatus='';filtersBar();refresh();break
     case 'showMap':closeSeatPanel();break
-    case 'locate':if(page===2)revealTable(i);break
+    case 'locate':if(page===2)revealGuest(g);break
     case 'tab':
       resultsFirst=i===2
       tab=i===1?1:0

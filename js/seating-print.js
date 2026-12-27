@@ -1,4 +1,4 @@
-function buildSeatingPrint(tables, guests, { includeNames = false, includeNotes = false } = {}) {
+function buildSeatingPrint(tables, guests, { includeNames = false, includeNotes = false, includeIndex = false } = {}) {
   const element = (tag, className, content) => {
     const node = document.createElement(tag);
     node.className = className;
@@ -17,14 +17,14 @@ function buildSeatingPrint(tables, guests, { includeNames = false, includeNotes 
   const occupantCount = printTables.reduce((sum, table) => sum + table.guests.length, 0);
   const seatCount = printTables.reduce((sum, table) => sum + table.capacity, 0);
 
-  function createPage(title, detail) {
+  function createPage(title, detail, root = documentRoot) {
     const page = element('section', 'seating-print-page');
     const header = element('header', 'seating-print-header');
     const heading = element('div', 'seating-print-heading');
     heading.append(element('p', 'seating-print-couple', 'Quân & My'), element('h2', 'seating-print-title', title));
     header.append(heading, element('p', 'seating-print-summary', detail));
     page.append(header);
-    documentRoot.append(page);
+    root.append(page);
     return page;
   }
 
@@ -130,6 +130,83 @@ function buildSeatingPrint(tables, guests, { includeNames = false, includeNotes 
       grid.append(...group);
       if (!occupiedTables.length) grid.append(element('p', '', 'Chưa có khách được xếp bàn.'));
       page.append(grid);
+    });
+  }
+
+  if (includeIndex === true) {
+    const collator = new Intl.Collator('vi');
+    const entries = printTables.flatMap(table => table.guests
+      .filter(guest => Number.isInteger(guest.seat) && guest.seat >= 1 && guest.seat <= table.capacity)
+      .map(guest => {
+        const name = guest.name.trim();
+        const side = guest.side?.trim();
+        return {
+          name, givenName: name.split(/\s+/).at(-1), seat: guest.seat, table: table.number,
+          side: Model.sides.includes(side) ? side : '—',
+        };
+      })
+    );
+    entries.sort((a, b) => collator.compare(a.givenName, b.givenName) ||
+      collator.compare(a.name, b.name) || Number(a.table) - Number(b.table) || a.seat - b.seat);
+
+    const rows = entries.map(guest => {
+      const row = element('tr', 'seating-print-index-row');
+      row.append(
+        element('td', 'seating-print-index-name', guest.name),
+        element('td', 'seating-print-index-side', guest.side),
+        element('td', 'seating-print-index-number', guest.table),
+        element('td', 'seating-print-index-number', String(guest.seat).padStart(2, '0')),
+      );
+      return row;
+    });
+
+    function createIndexPage(detail, root) {
+      const page = createPage('Tra chỗ ngồi theo tên', detail, root);
+      page.classList.add('seating-print-index-page');
+      if (!rows.length) {
+        page.append(element('p', 'seating-print-index-hint', 'Chưa có khách được xếp ghế.'));
+        return;
+      }
+
+      const directory = element('table', 'seating-print-index');
+      const head = directory.createTHead().insertRow();
+      for (const label of ['Họ và tên', 'Bên gia đình', 'Bàn', 'Ghế']) {
+        const cell = element('th', '', label);
+        cell.scope = 'col';
+        head.append(cell);
+      }
+      page.append(element('p', 'seating-print-index-hint', 'Xếp theo tiếng cuối của họ tên.'), directory);
+      return directory.createTBody();
+    }
+
+    const groups = [[]];
+    if (rows.length) {
+      // Use the same header, width and row styles as the preview and print sheets.
+      const measure = element('div', 'seating-print seating-print-index-measure');
+      const sheetRows = createIndexPage('Nội bộ · Trang 1/1', measure);
+      const sheet = measure.firstElementChild;
+      for (const row of rows) sheetRows.append(row);
+      document.body.append(measure);
+      try {
+        const bottom = sheet.getBoundingClientRect().bottom - parseFloat(getComputedStyle(sheet).paddingBottom);
+        const available = bottom - sheetRows.getBoundingClientRect().top;
+        let used = 0;
+        for (const row of rows) {
+          const height = row.getBoundingClientRect().height;
+          if (used && used + height > available) {
+            groups.push([]);
+            used = 0;
+          }
+          groups.at(-1).push(row);
+          used += height;
+        }
+      } finally {
+        measure.remove();
+      }
+    }
+    groups.forEach((group, index) => {
+      const sheetRows = createIndexPage(`Nội bộ · Trang ${index + 1}/${groups.length}`);
+      sheetRows?.append(...group);
     });
   }
 

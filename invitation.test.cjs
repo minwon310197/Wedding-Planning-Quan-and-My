@@ -72,6 +72,7 @@ class Element {
   setAttribute() {}
   addEventListener(name, handler) { this.events[name] = handler }
   querySelector() { return null }
+  focus() {}
   remove() {}
   find(predicate) {
     if (predicate(this)) return this
@@ -333,23 +334,26 @@ test('InvitationResponses computes stats and filters RSVPs and wishes accurately
   const mod = ctx.window.InvitationResponses
   const rsvps = [
     { id: '1', guest_name: 'An', attending: true, guest_count: 2, side: 'groom', note: 'ăn chay' },
-    { id: '2', guest_name: 'Bình', attending: true, guest_count: 4, side: 'bride', note: '' },
-    { id: '3', guest_name: 'Chi', attending: false, guest_count: 0, side: 'bride', note: 'bận công tác' }
+    { id: '2', guest_name: 'Bình', attending: true, guest_count: 4, side: 'bride', linked_guest_id: 'K02' },
+    { id: '3', guest_name: 'Chi', attending: false, guest_count: 0, side: 'bride', note: 'bận công tác' },
+    { id: '4', guest_name: 'Bình', attending: true, guest_count: 1, side: 'bride', linked_guest_id: 'K02' }
   ]
   const stats = mod._computeRsvpStats(rsvps)
   assert.deepEqual({ ...stats }, {
-    totalResponses: 3,
-    attendingCount: 2,
+    totalResponses: 4,
+    attendingCount: 3,
     declinedCount: 1,
-    totalGuests: 6,
+    totalGuests: 7,
     groomGuests: 2,
-    brideGuests: 4
+    brideGuests: 5
   })
-  assert.equal(mod._filterRsvps(rsvps, 'yes', '').length, 2)
-  assert.equal(mod._filterRsvps(rsvps, 'no', '').length, 1)
-  assert.equal(mod._filterRsvps(rsvps, 'groom', '').length, 1)
-  assert.equal(mod._filterRsvps(rsvps, 'bride', '').length, 2)
-  assert.equal(mod._filterRsvps(rsvps, 'all', 'chay').length, 1)
+  function ids(filters) {
+    return Array.from(mod._filterRsvps(rsvps, filters), row => row.id)
+  }
+  assert.deepEqual(ids({ attendance: 'yes', side: 'bride', linkage: 'linked', search: 'k02' }), ['2', '4'])
+  assert.deepEqual(ids({ attendance: 'no', side: 'bride', linkage: 'unlinked' }), ['3'])
+  assert.deepEqual(ids({ side: 'groom', search: 'chay' }), ['1'])
+  assert.deepEqual(ids({ side: 'bride', search: 'chay' }), [])
 
   const wishes = [
     { id: 'w1', is_approved: false },
@@ -365,11 +369,12 @@ test('RSVP admin shows every matching submission newest first in Vietnam time an
   const container = new Element('div')
   const ctx = vm.createContext({ window: {}, document: { createElement: tag => new Element(tag) } })
   vm.runInContext(fs.readFileSync('invitation/responses.js', 'utf8'), ctx)
-  const older = { id: 'previous', guest_name: 'Đặng Mỹ', attending: false, created_at: '2026-12-28T22:00:00+07:00' }
-  const newer = { id: 'recent', guest_name: 'Đặng Mỹ', attending: true, guest_count: 2, created_at: '2026-12-28T17:01:09Z' }
-  const another = { id: 'different', guest_name: 'Bình', attending: true, guest_count: 1, created_at: '2026-12-28T16:00:00Z' }
+  const older = { id: 'previous', guest_name: 'Đặng Mỹ', attending: false, side: 'bride', created_at: '2026-12-28T22:00:00+07:00' }
+  const newer = { id: 'recent', guest_name: 'Đặng Mỹ', attending: true, side: 'bride', linked_guest_id: 'K02', linked_guest_name: 'Đặng Mỹ', guest_count: 2, created_at: '2026-12-28T17:01:09Z' }
+  const another = { id: 'different', guest_name: 'Bình', attending: true, side: 'groom', guest_count: 1, created_at: '2026-12-28T16:00:00Z' }
   let removed
   let undo
+  const located = []
   ctx.window.InvitationResponses.mount(container, {
     api: {
       async adminListRsvps() { return [older, another, newer] },
@@ -383,15 +388,24 @@ test('RSVP admin shows every matching submission newest first in Vietnam time an
       },
       cancel(id) { return id === 4 }
     },
-    undoToast(message, callback) { undo = callback }
+    undoToast(message, callback) { undo = callback },
+    locateGuest(row) { located.push(row.id) }
   })
   await new Promise(resolve => setImmediate(resolve))
 
   const findTag = tag => node => node.tagName === tag
   const time = row => row.find(findTag('TIME'))
+  const action = label => node => node.tagName === 'BUTTON' && node.textContent === label
+  const results = () => container.find(node => node.className === 'wr-rsvp-results').textContent
+  function select(name, value) {
+    const field = container.find(node => node.tagName === 'SELECT' && node.name === name)
+    field.value = value
+    field.events.change()
+  }
   const mobileRows = () => container.find(node => node.className === 'wr-mobile-list').children
   const desktopRows = () => container.find(findTag('TBODY')).children
   assert.equal(mobileRows().length, 3)
+  assert.equal(results(), '3 lượt gửi · 3 người xác nhận tham dự')
   const search = container.find(findTag('INPUT'))
   search.value = '  dang   my  '
   search.events.input()
@@ -401,12 +415,30 @@ test('RSVP admin shows every matching submission newest first in Vietnam time an
     assert.deepEqual(rows.map(row => time(row).dateTime), [newer.created_at, older.created_at])
     assert.match(time(rows[0]).textContent, /00:01:09/)
     assert.match(time(rows[0]).textContent, /29\/12\/2026/)
+    rows[0].find(action('Xem chỗ')).events.click()
+    assert.equal(rows[1].find(action('Xem chỗ')), undefined)
   }
-  mobileRows()[0].find(findTag('BUTTON')).events.click()
+  assert.deepEqual(located, [newer.id, newer.id])
+  assert.equal(results(), '2 lượt gửi · 2 người xác nhận tham dự')
+  select('attendance', 'yes')
+  select('side', 'bride')
+  select('linkage', 'linked')
+  assert.deepEqual(mobileRows().map(row => time(row).dateTime), [newer.created_at])
+  assert.equal(results(), '1 lượt gửi · 2 người xác nhận tham dự')
+  select('linkage', 'unlinked')
+  assert.equal(results(), '0 lượt gửi · 0 người xác nhận tham dự')
+  container.find(action('Xóa bộ lọc')).events.click()
+  assert.equal(search.value, '')
+  assert.equal(results(), '3 lượt gửi · 3 người xác nhận tham dự')
+  search.value = 'dang my'
+  search.events.input()
+  mobileRows()[0].find(action('Xóa')).events.click()
   assert.deepEqual(removed, { key: 'rsvp:recent', id: newer.id, remove: true })
   assert.deepEqual(mobileRows().map(row => time(row).dateTime), [older.created_at])
+  assert.equal(results(), '1 lượt gửi · 0 người xác nhận tham dự')
   assert.equal(undo(), true)
   assert.deepEqual(mobileRows().map(row => time(row).dateTime), [newer.created_at, older.created_at])
+  assert.equal(results(), '2 lượt gửi · 2 người xác nhận tham dự')
 })
 
 test('RSVP and wishes migration enforces RLS policies and default unapproved wishes', () => {

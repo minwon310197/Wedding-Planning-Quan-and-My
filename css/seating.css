@@ -20,15 +20,49 @@
 .hall-filters { justify-content:space-between; margin-bottom:8px; }
 .hall-filters:has(#seatChips[hidden]) { display:none; }
 #seatChips { min-width:0; }
+#seatChips .view-select { display:none; }
+#reviewSeats {
+  display:inline-flex; flex:none; align-items:center; min-height:36px; gap:6px; padding:5px 10px;
+  color:var(--wine); font-size:13px; background:white; border:1px solid var(--app-border); border-radius:10px;
+}
+#reviewSeats b { padding:1px 6px; background:var(--app-blush); border-radius:99px; }
+#reviewSeats:hover, .review-person button:hover { background:var(--app-blush); }
+#seatReview h3 { margin:18px 0 4px; font:600 15px var(--app-ui); }
+#seatReview h3 b { color:var(--wine); }
+#seatReview p { font-size:14px; color:var(--muted); }
+#seatReview .seat-warning, .print-options .seat-warning {
+  padding:8px 10px; border-left:3px solid #e0861a; background:#fff8eb; color:#784606; font-size:13px;
+}
+.review-person, .pick-filter { display:flex; align-items:center; gap:8px; }
+.review-person { padding:10px 0; border-bottom:1px solid var(--app-border); flex-wrap:wrap; }
+.review-person > span { flex:1 1 155px; }
+.review-person small, #pick small { display:block; font-size:12px; font-weight:400; white-space:normal; }
+.review-person button { min-height:38px; font-size:13px; padding:6px 9px; background:var(--app-sky); }
+.review-person [data-change] { color:var(--wine); background:var(--app-blush); }
+.pick-filter { justify-content:space-between; margin-block:10px; }
+#pickFilter { width:auto; max-width:75%; min-height:40px; }
+#pick { max-height:46dvh; overflow:auto; overscroll-behavior:contain; }
+#pick button { gap:10px; padding:10px 4px; font-size:14px; }
+#pick button span:last-child { text-align:right; flex:0 0 40%; font-weight:500; font-size:13px; }
+#pick .need { color:#8b4f06; }
+#seatingDetails .located { outline:2px solid var(--wine); outline-offset:2px; }
+#seatingDetails .person.located { border-radius:8px; background:var(--app-blush); scroll-margin:8px; }
 #hallCount { flex:none; font-size:13px; color:var(--muted); }
 #hallCount strong { color:var(--ink); font-variant-numeric:tabular-nums; }
 #findTable, #swapTable { width:116px; color:var(--ink); cursor:pointer; }
 #swapTable { width:140px; }
+@container (max-width:870px) {
+  #hallCount span { display:none; }
+}
 @container (max-width:750px) {
-  #hallCount span, .nameTools #togglePanel span, .nameTools .app-menu summary span { display:none; }
+  #hallCount, .nameTools #togglePanel span, .nameTools .app-menu summary span { display:none; }
 }
 @container (max-width:620px) {
-  #hallCount, .nameTools #editLayout span { display:none; }
+  .nameTools #editLayout span, #seatChips .view-chips, #seatChips .view-select span { display:none; }
+  #seatChips { flex:1; }
+  #seatChips .view-select { display:flex; }
+  #seatChips .view-select select { width:100%; }
+  #reviewSeats { min-height:38px; }
 }
 .nameTools { display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin-bottom:8px; }
 .nameTools > button, .nameTools .app-menu > summary {

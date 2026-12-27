@@ -95,13 +95,14 @@
       .replace(/đ/g, 'd').trim().replace(/\s+/g, ' ')
   }
 
-  function filterRsvps(rsvps, filterKey, searchText) {
+  function filterRsvps(rsvps, { attendance, side, linkage, search: searchText } = {}) {
     const query = normalizeRsvpSearch(searchText)
     return rsvps.filter(row => {
-      if (filterKey === 'yes' && !row.attending) return false
-      if (filterKey === 'no' && row.attending) return false
-      if (filterKey === 'groom' && row.side !== 'groom') return false
-      if (filterKey === 'bride' && row.side !== 'bride') return false
+      if (attendance === 'yes' && !row.attending) return false
+      if (attendance === 'no' && row.attending) return false
+      if (side && side !== 'all' && row.side !== side) return false
+      if (linkage === 'linked' && !row.linked_guest_id) return false
+      if (linkage === 'unlinked' && row.linked_guest_id) return false
       if (query) {
         const fields = [row.guest_name, row.note, row.invited_as, row.linked_guest_name, row.linked_guest_id]
         if (!fields.some(field => normalizeRsvpSearch(field).includes(query))) return false
@@ -127,8 +128,7 @@
     let active = true
     let loading = false
     let tab = 'rsvp'
-    let rsvpFilter = 'all'
-    let rsvpSearch = ''
+    const rsvpFilters = { attendance: 'all', side: 'all', linkage: 'all', search: '' }
     let wishFilter = 'pending'
     let initializedWishFilter = false
     let rsvps = []
@@ -138,10 +138,7 @@
 
     const heading = el('div', 'wr-heading')
     const titleWrap = el('div', 'wr-title-wrap')
-    titleWrap.append(
-      el('h1', '', 'RSVP & Lời chúc từ thiệp'),
-      el('p', 'wr-subtitle', 'Theo dõi phản hồi tham dự, liên kết với danh sách khách mời và duyệt lời chúc trên thiệp.')
-    )
+    titleWrap.append(el('h1', '', 'RSVP & Lời chúc'))
     const refreshBtn = button('Làm mới', 'wr-refresh', () => load())
     heading.append(titleWrap, refreshBtn)
 
@@ -172,7 +169,7 @@
     function updateTabLabels() {
       const pendingWishes = wishes.filter(w => !w.is_approved).length
       rsvpTabBtn.replaceChildren(
-        el('span', '', 'Xác nhận tham dự (RSVP)'),
+        el('span', '', 'Phản hồi'),
         el('b', 'wr-pill', String(rsvps.length))
       )
       rsvpTabBtn.setAttribute('aria-selected', String(tab === 'rsvp'))
@@ -211,7 +208,7 @@
       const cards = [
         ['Tổng lượt gửi', String(stats.totalResponses), ''],
         ['Lượt đồng ý', String(stats.attendingCount), ''],
-        ['Số người theo lượt gửi', String(stats.totalGuests), `Nhà Trai: ${stats.groomGuests} · Nhà Gái: ${stats.brideGuests}`],
+        ['Số người dự', String(stats.totalGuests), `Nhà trai ${stats.groomGuests} · Nhà gái ${stats.brideGuests}`],
         ['Lượt cáo lỗi', String(stats.declinedCount), '']
       ]
       for (const [label, value, sub] of cards) {
@@ -222,36 +219,61 @@
       }
 
       const toolbar = el('div', 'wr-toolbar')
-      const filterGroup = el('div', 'wr-filters')
+      const filterGroup = el('div', 'wr-rsvp-filters')
       filterGroup.setAttribute('role', 'group')
       filterGroup.setAttribute('aria-label', 'Lọc phản hồi RSVP')
       const filters = [
-        ['all', 'Tất cả'],
-        ['yes', 'Tham dự'],
-        ['no', 'Không tham dự'],
-        ['groom', 'Nhà Trai'],
-        ['bride', 'Nhà Gái']
+        ['attendance', 'Trạng thái tham dự', [['all', 'Tất cả'], ['yes', 'Tham dự'], ['no', 'Không tham dự']]],
+        ['side', 'Phía khách mời', [['all', 'Cả hai nhà'], ['groom', 'Nhà Trai'], ['bride', 'Nhà Gái']]],
+        ['linkage', 'Liên kết khách mời', [['all', 'Tất cả'], ['linked', 'Đã liên kết'], ['unlinked', 'Chưa liên kết']]]
       ]
-      for (const [key, label] of filters) {
-        const pill = button(label, 'wr-filter', () => { rsvpFilter = key; render() })
-        pill.setAttribute('aria-pressed', String(rsvpFilter === key))
-        filterGroup.append(pill)
+      const selects = []
+      for (const [key, label, choices] of filters) {
+        const field = el('label', 'wr-filter-field')
+        const select = el('select')
+        select.name = key
+        select.setAttribute('aria-label', label)
+        for (const [value, name] of choices) {
+          const option = el('option', '', name)
+          option.value = value
+          select.append(option)
+        }
+        select.value = rsvpFilters[key]
+        select.addEventListener('change', () => {
+          rsvpFilters[key] = select.value
+          renderList()
+        })
+        selects.push(select)
+        field.append(el('span', '', label), select)
+        filterGroup.append(field)
       }
 
       const search = el('input', 'wr-search')
       search.type = 'search'
       search.placeholder = 'Tìm theo tên, mã khách hoặc ghi chú…'
       search.setAttribute('aria-label', 'Tìm RSVP theo tên, mã khách hoặc ghi chú')
-      search.value = rsvpSearch
+      search.value = rsvpFilters.search
       search.addEventListener('input', () => {
-        rsvpSearch = search.value
+        rsvpFilters.search = search.value
         renderList()
       })
-      toolbar.append(filterGroup, search)
+      const clear = button('Xóa bộ lọc', 'wr-btn-outline wr-filter-clear', () => {
+        for (const select of selects) {
+          rsvpFilters[select.name] = select.value = 'all'
+        }
+        rsvpFilters.search = search.value = ''
+        search.focus({ preventScroll: true })
+        renderList()
+      })
+      const searchGroup = el('div', 'wr-search-group')
+      searchGroup.append(search, clear)
+      toolbar.append(filterGroup, searchGroup)
 
       const listHost = el('div', 'wr-rsvp-host')
-      const listInfo = el('p', 'wr-rsvp-info', 'Mỗi lượt gửi được hiển thị và tính riêng. Danh sách xếp từ mới đến cũ theo giờ Việt Nam (UTC+7).')
-      panel.append(metrics, toolbar, listInfo, listHost)
+      const results = el('p', 'wr-rsvp-results')
+      results.setAttribute('role', 'status')
+      const listInfo = el('p', 'wr-rsvp-info', 'Tính riêng từng lượt gửi, kể cả khách gửi lại. Mới nhất trước, giờ Việt Nam.')
+      panel.append(metrics, toolbar, results, listInfo, listHost)
 
       function sideLabel(side) {
         return side === 'bride' ? 'Nhà Gái' : 'Nhà Trai'
@@ -285,14 +307,23 @@
             if (!active) return
             rsvps = rsvps.map(item => item.id === row.id ? {...item, ...linked} : item)
             setStatus('Đã liên kết RSVP với ' + linked.linked_guest_name + '.')
-            renderList()
+            render()
             statusBar.focus({preventScroll: true})
           })
         })
       }
 
+      function locateButton(row) {
+        return button('Xem chỗ', 'wr-btn-outline wr-locate', () => options.locateGuest(row))
+      }
+
       function renderList() {
-        const items = filterRsvps(rsvps, rsvpFilter, rsvpSearch)
+        const items = filterRsvps(rsvps, rsvpFilters)
+        const filteredStats = computeRsvpStats(items)
+        const summary = `${filteredStats.totalResponses} lượt gửi · ${filteredStats.totalGuests} người xác nhận tham dự`
+        if (results.textContent !== summary) results.textContent = summary
+        clear.disabled = rsvpFilters.attendance === 'all' && rsvpFilters.side === 'all' &&
+          rsvpFilters.linkage === 'all' && !rsvpFilters.search
         if (!items.length) {
           listHost.replaceChildren(el('p', 'wr-empty', rsvps.length ? 'Không có phản hồi phù hợp bộ lọc.' : 'Chưa có phản hồi RSVP nào từ thiệp cưới.'))
           return
@@ -331,6 +362,7 @@
           const actionCell = el('td', 'wr-action-cell')
           const delBtn = button('Xóa', 'wr-btn-danger', () => removeRsvp(row, delBtn))
           if (options.match && !loading && !row.linked_guest_id) actionCell.append(matchButton(row))
+          if (typeof options.locateGuest === 'function' && row.linked_guest_id) actionCell.append(locateButton(row))
           actionCell.append(delBtn)
 
           tr.append(
@@ -359,6 +391,7 @@
           const mDel = button('Xóa', 'wr-btn-danger', () => removeRsvp(row, mDel))
           const mActions = el('div', 'wr-card-actions')
           if (options.match && !loading && !row.linked_guest_id) mActions.append(matchButton(row))
+          if (typeof options.locateGuest === 'function' && row.linked_guest_id) mActions.append(locateButton(row))
           mActions.append(mDel)
           mCard.append(mActions)
           mobileList.append(mCard)

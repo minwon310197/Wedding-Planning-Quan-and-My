@@ -64,7 +64,9 @@ a, button, label { -webkit-tap-highlight-color: transparent; touch-action: manip
   99% { opacity: 0; transform: translate(-4px, -13vh) scale(1.06); }
 }
 .is-calm .music-glow { display: none; }
-.page-veil { position: fixed; inset: 0; z-index: 64; background: linear-gradient(160deg, var(--blush-100), var(--pearl) 46%, var(--sky-100)); opacity: 0; pointer-events: none; }
+.page-veil { position: fixed; inset: 0; z-index: 64; overflow: hidden; visibility: hidden; pointer-events: none; }
+.page-veil i { position: absolute; inset: -10% 0; background: var(--pearl) url(../assets/generated/envelope-silk-wide.webp) center / cover; -webkit-mask: linear-gradient(transparent, #000 8%, #000 92%, transparent); mask: linear-gradient(transparent, #000 8%, #000 92%, transparent); }
+@media (orientation: portrait) { .page-veil i { background-image: url(../assets/generated/envelope-silk-tall.webp); } }
 
 /* ---------- Kiểu chữ chung ---------- */
 .eyebrow { color: var(--rose); font: 500 var(--fs-label)/1.45 var(--font-body); }
@@ -85,20 +87,20 @@ a, button, label { -webkit-tap-highlight-color: transparent; touch-action: manip
 }
 .lead.small { margin-bottom: clamp(1.8rem, 4vw, 2.6rem); }
 .section-title:has(+ .lead) { margin-bottom: .8rem; }
-/* Mọi tiêu đề mục cùng một cỡ, cùng một nét chỉ vàng bên dưới. */
+/* Mọi tiêu đề mục cùng một cỡ, cùng một nhành hồng vàng bên dưới. */
 .section > .section-title::after, .container > .section-title::after, .couple-intro > .section-title::after, .date-heading > .section-title::after, #filmTitle::after {
   content: "";
   display: block;
-  width: 8.5rem;
-  height: 9px;
-  margin: .95rem auto 0;
-  background:
-    radial-gradient(circle, var(--rose) 0 2.4px, transparent 3px) center / 9px 9px no-repeat,
-    linear-gradient(90deg, transparent, var(--line)) 0 50% / calc(50% - 10px) 1px no-repeat,
-    linear-gradient(90deg, var(--line), transparent) 100% 50% / calc(50% - 10px) 1px no-repeat;
+  width: 11.5rem;
+  max-width: 80%;
+  aspect-ratio: 520 / 56;
+  margin: .8rem auto 0;
+  background: url(../assets/generated/scene-ornament.webp) center / contain no-repeat;
 }
 .card-title { margin-bottom: .9rem; font: 500 var(--fs-h3)/1.15 var(--font-serif); }
 .nw { white-space: nowrap; }
+/* Một phần của địa chỉ ("Phường Đức Nhuận") luôn nằm trọn một hàng, chỉ xuống hàng ở dấu phẩy. Phần nào dài hơn cả khung mới được ngắt. */
+.nw-part { display: inline-block; max-width: 100%; }
 .bow { display: block; fill: none; stroke: currentColor; stroke-width: 1.3; stroke-linecap: round; stroke-linejoin: round; color: var(--rose); }
 
 /*
@@ -198,12 +200,12 @@ a, button, label { -webkit-tap-highlight-color: transparent; touch-action: manip
 .invitation { position: relative; display: block; overflow-x: hidden; overflow-x: clip; outline: none; }
 .is-waiting { display: none; }
 .hero {
-  --photo-w: min(33vw, 58 * var(--svh), 34rem);
+  --photo-w: min(33vw, 60 * var(--svh), 34rem);
   position: relative;
   display: grid;
   place-items: center;
-  min-height: max(100 * var(--svh), 38rem);
-  padding: 2.4rem 3vw;
+  min-height: calc(100 * var(--svh));
+  padding: min(2.4rem, 3 * var(--svh)) 3vw;
   isolation: isolate;
 }
 /* Lớp che phong bì trong lúc giao cảnh, sau đó tan vào nền lụa cùng màu. */
@@ -216,33 +218,39 @@ a, button, label { -webkit-tap-highlight-color: transparent; touch-action: manip
 .hero-scenery img { position: absolute; max-width: none; height: auto; }
 .hero-bough { top: -6%; left: -3vw; width: min(41vw, 41rem); transform-origin: 0 40%; translate: calc(var(--px, 0) * -16px) calc(var(--py, 0) * -10px); }
 .hero-foliage { right: -7vw; bottom: -22%; width: min(16vw, 16rem); transform-origin: 50% 100%; rotate: y 180deg; translate: calc(var(--px, 0) * -24px) calc(var(--py, 0) * -14px); }
-.hero-swallow { top: 4%; right: 3%; width: clamp(4.6rem, 7vw, 7rem); translate: calc(var(--px, 0) * 20px) calc(var(--py, 0) * 14px); }
-.hero-swallow.is-ivory { top: 74%; right: auto; left: 47%; width: clamp(3.4rem, 5vw, 5rem); }
+.hero-dove { top: 4%; right: 3%; width: clamp(4.6rem, 7vw, 7rem); translate: calc(var(--px, 0) * 20px) calc(var(--py, 0) * 14px); }
+.hero-dove.is-first { top: 74%; right: auto; left: 47%; width: clamp(3.4rem, 5vw, 5rem); }
 
 .hero { grid-template-columns: auto minmax(0, 1fr); column-gap: 5vw; padding-inline: max(5vw, (100vw - 92rem) / 2); }
-.hero-content { position: relative; z-index: 2; display: grid; justify-items: center; gap: 1rem; text-align: center; }
-.hero-title { display: grid; justify-items: center; color: var(--ink); font-size: min(7.6vw, 7.4rem); }
+.hero-content { position: relative; z-index: 2; display: grid; justify-items: center; gap: min(1rem, 1.7 * var(--svh)); text-align: center; }
+.hero-title { display: grid; justify-items: center; color: var(--ink); font-size: min(7.6vw, 7.4rem, 13.4 * var(--svh)); }
 .hero-title .name { margin-inline: 0; }
 .hero-title .amp { font-size: .42em; }
 /* Thứ tự đọc trên bìa: hai bạn là người mời nên tên đứng trước, rồi lời kính mời và tên khách, một câu mời, ngày giờ, nơi, nút. */
 .hero-invite { display: contents; }
-.hero-invite #inviteTitle { margin: .5rem 0 0; color: var(--rose); font: 500 1rem/1.4 var(--font-body); letter-spacing: 0; }
+.hero-invite #inviteTitle { margin: min(.5rem, .7 * var(--svh)) 0 0; color: var(--rose); font: 500 1rem/1.4 var(--font-body); letter-spacing: 0; }
 .hero-invite .guest-invite { margin: .1rem 0 0; color: var(--ink); }
 .hero-invite .lead { max-width: 24rem; text-wrap: balance; }
 /* Thứ, ngày, giờ chia ba ô cân nhau, ngày nằm giữa hai nét chỉ. */
-.hero-date { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; width: min(100%, 25rem); margin-top: .5rem; font: 500 1rem/1.3 var(--font-body); font-variant-numeric: lining-nums; }
+.hero-date { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; width: min(100%, 25rem); margin-top: min(.5rem, .7 * var(--svh)); font: 500 1rem/1.3 var(--font-body); font-variant-numeric: lining-nums; }
 .hero-date > :first-child { padding-right: 1.1rem; text-align: right; }
 .hero-date > :last-child { padding-left: 1.1rem; text-align: left; }
 .hero-day { grid-column: 2; padding: .3rem 1.1rem .36rem; border: solid var(--line); border-width: 0 1px; font: 600 2.1rem/1 var(--font-serif); font-variant-numeric: lining-nums; }
 .hero-place { color: var(--ink-soft); font: 400 1rem/1.5 var(--font-body); text-wrap: balance; }
-.hero-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: .7rem; margin-top: .7rem; }
+.hero-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: .7rem; margin-top: min(.7rem, 1 * var(--svh)); }
 .hero-actions:not(:has(> :not([hidden]))) { display: none; }
 .hero-lunar { color: var(--ink-soft); font: 400 1rem/1.5 var(--font-body); }
 .demo-badge { position: absolute; top: 1rem; left: 50%; padding: .3rem .9rem; border-radius: 999px; background: rgba(255, 255, 255, .8); font-size: .76rem; font-weight: 600; translate: -50% 0; }
 
+/*
+ * Điện thoại và máy bảng dựng đứng: cả bìa vừa khít một màn hình (--svh do js/invitation-motion.js đo).
+ * Chữ, hai nút và dòng "Kéo xuống để xem thêm" lấy đủ chỗ trước, tấm ảnh nhận toàn bộ phần còn lại.
+ */
 @media (max-width: 720px), (max-width: 1024px) and (orientation: portrait) {
-  .hero { --photo-h: min(66 * var(--svh), 156vw); display: block; min-height: calc(100 * var(--svh)); padding: 0 0 2.2rem; }
-  .hero-media { width: 100%; height: var(--photo-h); aspect-ratio: auto; }
+  .hero { grid-template: minmax(9rem, 1fr) auto / minmax(0, 1fr); place-items: stretch; min-height: calc(100 * var(--svh)); padding: 0; }
+  .hero-media, .hero-scenery { grid-area: 1 / 1; width: 100%; height: auto; aspect-ratio: auto; }
+  /* Khung hoa lá trùng khít tấm ảnh và là thước đo của chúng: ảnh cao bao nhiêu thì hoa lớn bấy nhiêu. */
+  .hero-scenery { position: relative; container-type: size; }
   .hero-frame {
     border-radius: 0;
     background: none;
@@ -251,23 +259,45 @@ a, button, label { -webkit-tap-highlight-color: transparent; touch-action: manip
     mask: linear-gradient(180deg, #000 66%, rgba(0, 0, 0, .5) 80%, rgba(0, 0, 0, .14) 91%, transparent);
   }
   .hero-frame picture { inset: 0; translate: none; }
-  /* Ảnh cao bao nhiêu thì hoa lớn bấy nhiêu, để cành luôn nằm trên đầu hai người ở cả máy màn ngắn. */
   .hero-frame img { object-position: 50% 44%; }
-  .hero-bough { top: calc(var(--photo-h) * -.16); left: calc(var(--photo-h) * -.215); width: calc(var(--photo-h) * .73); }
-  .hero-foliage { right: calc(var(--photo-h) * -.078); bottom: auto; top: calc(var(--photo-h) * .354); width: calc(var(--photo-h) * .172); }
-  .hero-swallow { top: calc(var(--photo-h) * .165); right: 5%; width: calc(var(--photo-h) * .12); }
-  .hero-swallow.is-ivory { top: calc(var(--photo-h) * .74); left: 6%; width: 3.2rem; }
-  .hero-content { position: relative; inset: auto; display: grid; justify-items: center; gap: clamp(.35rem, 1.2 * var(--svh), .8rem); margin-top: 0; padding-inline: 1rem; }
+  /* Nghiêng lên để nhánh hoa dài chạy dọc mép trên, không chạm vào hai gương mặt. */
+  .hero-bough { top: -5cqw; left: -7cqw; width: min(66cqw, 74cqh); rotate: -19deg; }
+  .hero-foliage { right: -7.8cqh; bottom: auto; top: 35.4cqh; width: 17.2cqh; }
+  .hero-dove { top: max(17cqh, 4.7rem); right: 4%; width: 12cqh; }
+  .hero-dove.is-first { top: 74cqh; left: 6%; width: 3.2rem; }
+  .hero-content { grid-area: 2 / 1; grid-template-columns: minmax(0, 1fr); gap: clamp(.2rem, .95 * var(--svh), .7rem); margin-top: calc(-3 * var(--svh)); padding: 0 1rem max(.5rem, 1.1 * var(--svh)); }
   .hero-title { font-size: min(11.6vw, 7.4 * var(--svh)); }
   .hero-title .name { margin-inline: -.3em; }
+  .hero-invite #inviteTitle, .hero-date { margin-top: 0; }
+  .hero-actions { flex-wrap: nowrap; gap: .5rem; width: min(100%, 26rem); margin-top: .15rem; }
+  .hero-actions .btn { flex: 1 1 auto; min-height: 48px; padding: .5rem .8rem; }
 }
 @media (max-width: 720px) {
-  .hero-title { font-size: min(14.6vw, 8.4 * var(--svh)); line-height: 1.04; }
-  .hero-invite .lead { max-width: 19rem; font-size: .98rem; line-height: 1.55; }
-  .hero-day { font-size: 1.85rem; }
+  /* Hai tên cùng một hàng quanh dấu &, nhường chiều cao cho tấm ảnh. */
+  .hero-title { display: flex; align-items: baseline; justify-content: center; gap: .26em; width: 100%; font-size: min(11.8vw, 7.2 * var(--svh)); line-height: 1.04; white-space: nowrap; }
+  .hero-title .amp { display: block; font-size: .62em; }
+  .hero-title .amp::before, .hero-title .amp::after { content: none; }
+  .hero-invite .lead { max-width: 19rem; font-size: .96rem; line-height: 1.5; }
+  .hero-day { font-size: 1.75rem; }
 }
-@media (max-height: 560px) and (min-width: 721px) {
-  .hero-swallow { top: 1%; width: 4rem; }
+@media (max-width: 345px) {
+  .hero-date > :first-child { padding-right: .7rem; }
+  .hero-date > :last-child { padding-left: .7rem; }
+  .hero-day { padding-inline: .7rem; }
+}
+/* Màn rất thấp: bớt câu mời để ảnh vẫn đủ lớn, phần "Trân trọng kính mời" vẫn còn. */
+@media (max-width: 720px) and (max-height: 600px) {
+  .hero-invite .lead { display: none; }
+}
+/* Điện thoại xoay ngang: hai tên một hàng, bỏ câu mời, để hai nút và lời nhắc vẫn nằm trong màn hình. */
+@media (max-height: 480px) and (orientation: landscape) {
+  .hero { min-height: calc(100 * var(--svh)); padding-block: .6rem; }
+  .hero-title { display: flex; align-items: baseline; justify-content: center; gap: .26em; width: 100%; font-size: min(5.4vw, 13 * var(--svh)); white-space: nowrap; }
+  .hero-title .amp { display: block; font-size: .62em; }
+  .hero-title .amp::before, .hero-title .amp::after { content: none; }
+  .hero-invite .lead { display: none; }
+  .hero-day { font-size: 1.6rem; }
+  .hero-dove { top: 1%; width: 4rem; }
 }
 
 /*
@@ -283,15 +313,15 @@ a, button, label { -webkit-tap-highlight-color: transparent; touch-action: manip
 .is-arriving .hero-title .amp { animation: rise-in .9s 1.05s var(--ease-out) both; }
 .is-arriving .hero-content > :not(.hero-title), .is-arriving .hero-invite > * { animation: rise-in 1s calc(1.25s + var(--n, 0) * .1s) var(--ease-out) both; }
 .is-arriving .hero-content > .eyebrow { animation-delay: .7s; }
-/* Hoa lá và đôi én vào chỗ rồi đung đưa mãi khi bìa còn được nhìn thấy (.is-live đặt trong js/effects.js). */
+/* Hoa lá và đôi chim câu vào chỗ rồi đung đưa mãi khi bìa còn được nhìn thấy (.is-live đặt trong js/effects.js). */
 .hero.is-live .hero-bough { animation: sway 5.2s ease-in-out infinite alternate; }
 .hero.is-live .hero-foliage { animation: sway 6.4s ease-in-out infinite alternate-reverse; }
-.hero.is-live .hero-swallow { animation: hover 4.4s ease-in-out infinite alternate; }
-.hero.is-live .hero-swallow.is-ivory { animation: hover 5.6s ease-in-out infinite alternate-reverse; }
+.hero.is-live .hero-dove { animation: hover 4.4s ease-in-out infinite alternate; }
+.hero.is-live .hero-dove.is-first { animation: hover 5.6s ease-in-out infinite alternate-reverse; }
 .is-arriving .hero .hero-bough { animation: sway 5.2s ease-in-out infinite alternate, sway-in 1.9s .8s var(--ease-out) both; --from-x: -34%; --from-turn: -22deg; }
 .is-arriving .hero .hero-foliage { animation: sway 6.4s ease-in-out infinite alternate-reverse, grow-in 1.9s 1s var(--ease-out) both; }
-.is-arriving .hero .hero-swallow { animation: hover 4.4s ease-in-out infinite alternate, glide-in 2.1s 1.15s var(--ease-out) both; --from-x: 46vw; }
-.is-arriving .hero .hero-swallow.is-ivory { animation: hover 5.6s ease-in-out infinite alternate-reverse, glide-in 2.1s 1.4s var(--ease-out) both; --from-x: -40vw; }
+.is-arriving .hero .hero-dove { animation: hover 4.4s ease-in-out infinite alternate, glide-in 2.1s 1.15s var(--ease-out) both; --from-x: 46vw; }
+.is-arriving .hero .hero-dove.is-first { animation: hover 5.6s ease-in-out infinite alternate-reverse, glide-in 2.1s 1.4s var(--ease-out) both; --from-x: -40vw; }
 @keyframes sway { from { transform: rotate(-2.4deg); } to { transform: rotate(2.6deg); } }
 @keyframes hover { from { transform: translate(-7px, 9px) rotate(-7deg); } to { transform: translate(9px, -13px) rotate(8deg); } }
 @keyframes sway-in { from { opacity: 0; rotate: var(--from-turn); translate: var(--from-x) -20%; } }
@@ -826,9 +856,9 @@ a, button, label { -webkit-tap-highlight-color: transparent; touch-action: manip
 .milestone-photo { position: relative; display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); align-items: end; height: calc(var(--card) * 1.1); rotate: -1.6deg; }
 .milestone:nth-child(even) .milestone-photo { rotate: 1.4deg; }
 .milestone-photo:not(.is-drawn) img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 26%; border: 7px solid #fffdfa; box-shadow: 0 22px 34px -18px rgba(52, 80, 122, .6); }
-/* Chỉ cắt gần ảnh chuyến đi mặc định, giữ nguyên ảnh do chủ thiệp thay. */
+/* Ảnh chuyến đi mặc định chụp từ xa: cắt từ trên đầu hai bạn tới chiếc máy ảnh hồng. Ảnh do chủ thiệp thay thì giữ nguyên. */
 .milestone-photo.is-close-portrait { overflow: hidden; border: 7px solid #fffdfa; box-shadow: 0 22px 34px -18px rgba(52, 80, 122, .6); }
-.milestone-photo.is-close-portrait:not(.is-drawn) img { position: absolute; inset: 0; border: none; box-shadow: none; transform: scale(2.9); transform-origin: 58% 56%; }
+.milestone-photo.is-close-portrait:not(.is-drawn) img { position: absolute; inset: 0; border: none; box-shadow: none; transform: scale(1.92); transform-origin: 66% 76%; }
 .milestone-photo.is-drawn img { width: 100%; height: 100%; object-fit: contain; }
 .milestone-node { position: absolute; top: calc(var(--line) - 1.75rem); left: -.85rem; z-index: 2; width: 3.3rem; filter: drop-shadow(0 8px 7px rgba(62, 82, 122, .28)); }
 .milestone-node img { width: 100%; height: auto; }
@@ -988,8 +1018,8 @@ a, button, label { -webkit-tap-highlight-color: transparent; touch-action: manip
   }
 }
 .finale-scenery img { position: absolute; height: auto; }
-.finale-swallow { top: 9%; left: 50%; width: clamp(5rem, 9vw, 9rem); }
-.finale-swallow.is-ivory { top: 26%; right: 8%; left: auto; width: clamp(4rem, 6.6vw, 6.4rem); }
+.finale-dove { top: 9%; left: 50%; width: clamp(5rem, 9vw, 9rem); }
+.finale-dove:not(.is-first) { top: 26%; right: 8%; left: auto; width: clamp(4rem, 6.6vw, 6.4rem); }
 .finale-foliage { right: -4vw; bottom: -14vh; width: min(17vw, 17rem); rotate: y 180deg; transform-origin: 50% 100%; }
 .finale-content { position: relative; z-index: 2; display: grid; justify-items: center; gap: .8rem; width: min(100%, 34rem, 40vw); min-width: 0; }
 .finale .eyebrow { color: var(--rose); font: 400 clamp(4.6rem, 8.6vw, 9rem)/1.1 var(--font-script); white-space: nowrap; letter-spacing: 0; text-indent: 0; text-transform: none; }
@@ -1016,8 +1046,8 @@ a, button, label { -webkit-tap-highlight-color: transparent; touch-action: manip
   .finale::before { background: linear-gradient(180deg, rgba(255, 250, 247, .5), rgba(255, 250, 247, .72) 30%, rgba(255, 250, 247, .1) 62%, transparent); }
   .finale-image { object-position: 48% 100%; }
   .finale-content { width: min(100%, 31rem); margin-inline: auto; }
-  .finale-swallow { top: 53%; left: 6%; }
-  .finale-swallow.is-ivory { top: 47%; right: 9%; }
+  .finale-dove { top: 53%; left: 6%; }
+  .finale-dove:not(.is-first) { top: 47%; right: 9%; }
   .finale-foliage { right: -2rem; bottom: -5rem; width: 6.6rem; }
 }
 
@@ -1040,7 +1070,7 @@ a, button, label { -webkit-tap-highlight-color: transparent; touch-action: manip
   left: 0;
   width: var(--size);
   height: var(--size);
-  background: url(../assets/generated/scene-petals.webp) center var(--row) / 100% 800% no-repeat;
+  background: url(../assets/generated/scene-petals.webp) center var(--row) / 100% 1200% no-repeat;
 }
 .petal-layer .tap-halo {
   position: absolute;
@@ -1064,7 +1094,7 @@ a, button, label { -webkit-tap-highlight-color: transparent; touch-action: manip
   100% { transform: translate(var(--sway), 102vh) rotate(320deg) scaleX(.7); opacity: 0; }
 }
 /* Thiệp mở xong, cánh hoa lùi xuống sau chữ, thẻ và nút. Chỉ bay lên trước khi mừng khách vừa gửi thư. */
-.is-revealed:not(.is-arriving, .is-festive) .petal-layer, .is-revealed:not(.is-arriving, .is-festive) .petals-canvas { z-index: 1; }
+.is-revealed:not(.is-arriving, .is-festive, .is-passing) :is(.petal-layer, .petals-canvas) { z-index: 1; }
 .petals-canvas { position: fixed; inset: 0; z-index: 65; width: 100%; height: 100%; pointer-events: none; }
 .scroll-thread { display: none; }
 .vinyl, .to-top {
@@ -1102,7 +1132,8 @@ a, button, label { -webkit-tap-highlight-color: transparent; touch-action: manip
 .to-top.is-shown { opacity: 1; translate: 0 0; pointer-events: auto; }
 .to-top svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .next-scene { display: none; }
-.hero-cue { display: inline-grid; justify-items: center; gap: .1rem; min-height: var(--tap-size); margin-top: clamp(.2rem, 1vw, 1rem); padding: .3rem 1.2rem; border: 0; background: none; color: var(--rose); font-size: .92rem; }
+/* Lời nhắc còn nội dung bên dưới: chữ và mũi tên nhún xuống, luôn nằm trong màn hình đầu tiên. */
+.hero-cue { display: inline-grid; justify-items: center; gap: 0; min-height: var(--tap-size); padding: .1rem 1.2rem 0; border: 0; background: none; color: var(--rose); font: 500 .95rem/1.35 var(--font-body); }
 .hero-cue svg, .next-scene svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 .hero-cue.is-live svg { animation: cue 2.2s ease-in-out infinite; }
 @keyframes cue { 0%, 100% { transform: none; } 50% { transform: translateY(5px); } }
@@ -1219,20 +1250,6 @@ a, button, label { -webkit-tap-highlight-color: transparent; touch-action: manip
   .invitation .section { padding-block: 2.7rem; }
   .invitation .section-title:not(.theatre-title) { margin-bottom: 1.6rem; }
 
-  @media (max-width: 720px), (max-width: 1024px) and (orientation: portrait) {
-    .invitation .hero { --photo-h: min(56 * var(--svh), 140vw); min-height: auto; padding-bottom: 1.8rem; }
-    .invitation .hero:has(.hero-invite) { --photo-h: min(46 * var(--svh), 118vw); }
-    @media (min-width: 721px) {
-      .invitation .hero:has(.hero-invite) { --photo-h: 51vh; }
-      .invitation .hero-frame img { object-position: 50% 30%; }
-    }
-    @media (max-height: 720px) { .invitation .hero:has(.hero-invite) { --photo-h: 39vh; } }
-    .invitation .hero-actions { gap: .5rem; width: min(100%, 26rem); margin-top: .5rem; }
-    .invitation .hero-actions .btn { flex: 1 1 auto; min-height: 48px; padding: .6rem .9rem; }
-    /* Hai nút đã chỉ đường, ở đây chỉ cần một mũi tên nhỏ. */
-    .invitation .hero-cue { min-height: 0; margin: 0; padding: .1rem 1.4rem; font-size: 0; }
-    .invitation .hero-content { gap: clamp(.2rem, .8 * var(--svh), .6rem); }
-  }
   .invitation .venue-map { animation: none; }
   .invitation .venue-actions .btn { scroll-margin-block: 6rem; }
 
@@ -1257,19 +1274,25 @@ a, button, label { -webkit-tap-highlight-color: transparent; touch-action: manip
 
   @media (max-width: 820px) {
     .invitation .finale { min-height: max(100vh, 53rem); margin-top: 2rem; padding-top: 3.4rem; }
-    .invitation .finale-swallow.is-ivory { top: 51%; }
+    .invitation .finale-dove:not(.is-first) { top: 51%; }
   }
 }
 /* ==========================================================
    HIỆU ỨNG (js/effects.js)
    Chỉ dùng transform, opacity và clip-path. Hiệu ứng lặp chỉ chạy khi phần đó đang được nhìn thấy (.is-live).
    ========================================================== */
-/* ---------- Cánh hoa và làn sáng khi gió đưa sang phần mới ---------- */
+/* ---------- Cánh hoa khi gió đưa sang phần mới ---------- */
 .fx-air { position: fixed; inset: 0; z-index: 66; overflow: hidden; pointer-events: none; contain: strict; }
-.fx-petal { position: absolute; left: 0; top: 0; background: url(../assets/generated/scene-petals.webp) center var(--row) / 100% 800% no-repeat; will-change: transform; }
-.fx-light { position: absolute; top: -30%; left: 0; width: 70vmax; height: 160%; background: linear-gradient(90deg, transparent, rgba(255, 250, 238, .62) 45%, rgba(255, 236, 214, .5) 55%, transparent); will-change: transform; }
+.fx-petal { position: absolute; left: 0; top: 0; background: url(../assets/generated/scene-petals.webp) center var(--row) / 100% 1200% no-repeat; will-change: transform; }
 
-/* ---------- Đôi bướm giấy ---------- */
+/* Lọn voan, vụn vàng lá và luồng cánh hoa bay ngang tầm tiêu đề lúc sang chương mới. is-grand: tấm voan phủ kín màn hình khi mở thư. */
+.fx-sweep { --w: clamp(12.5rem, 9rem + 16vw, 24rem); --h: calc(var(--w) * 1.5); --y: 36%; position: absolute; left: calc(50% - var(--w) / 2); top: calc(var(--y) - var(--h) / 2); width: var(--w); height: var(--h); background: center / 100% 100% no-repeat; will-change: transform; }
+.fx-sweep.is-veil { --w: clamp(19rem, 11rem + 28vw, 36rem); --h: calc(var(--w) * .4); --y: 30%; background-image: url(../assets/generated/scene-veil.webp); -webkit-mask: radial-gradient(closest-side, #000 45%, transparent); mask: radial-gradient(closest-side, #000 45%, transparent); }
+.fx-sweep.is-gold { background-image: url(../assets/generated/scene-gold.webp); }
+.fx-sweep.is-drift { background-image: url(../assets/generated/scene-drift.webp); }
+.fx-sweep.is-grand { --w: max(150vw, 104vh); --h: calc(var(--w) * 1.5); --y: 50%; -webkit-mask: none; mask: none; }
+
+/* ---------- Đôi bướm ---------- */
 .fx-sky { position: absolute; inset: 0; z-index: 6; pointer-events: none; }
 body > .fx-sky { z-index: 70; height: 100vh; }
 .fx-fly { position: absolute; left: 0; top: 0; width: 38px; height: 38px; margin: -19px; opacity: 0; will-change: transform; }
@@ -1300,10 +1323,9 @@ body > .fx-sky { z-index: 70; height: 100vh; }
 .fx-drape.is-right { right: 0; transform-origin: 100% 0; box-shadow: -8px 0 18px -6px rgba(70, 40, 56, .5); }
 .gift-art.is-live { animation: gift 3.6s ease-in-out infinite; }
 @keyframes gift { 0%, 62%, 100% { transform: none; } 68% { transform: rotate(-3.5deg) translateY(-6px); } 75% { transform: rotate(3deg) translateY(-7px); } 82% { transform: rotate(-2deg) translateY(-2px); } 90% { transform: rotate(1deg); } }
-.finale.is-live .finale-swallow { animation: hover 4.4s ease-in-out infinite alternate; }
+.finale.is-live .finale-dove { animation: hover 4.4s ease-in-out infinite alternate; }
 
-/* ---------- Khách chọn giảm chuyển động (js/motion-choice.js) ---------- */
-.motion-choice { min-height: var(--tap-size); padding: .4rem 1.2rem; border: 0; border-radius: 999px; background: rgba(255, 253, 250, .78); color: var(--ink-soft); font: 400 .9rem/1.4 var(--font-body); }
+/* ---------- Bản đứng yên, chỉ khi liên kết có ?calm=1 (js/motion-choice.js) ---------- */
 .is-calm *, .is-calm *::before, .is-calm *::after {
   animation-duration: .01ms !important;
   animation-delay: 0s !important;

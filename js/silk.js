@@ -3,7 +3,7 @@
  * - Vẽ bằng WebGL ở độ phân giải thấp rồi để trình duyệt phóng mượt, nên gần như không tốn máy.
  * - Màu trung bình trùng với nền CSS cùng chỗ: máy không có WebGL chỉ thấy nền tĩnh, không thiếu gì.
  * - tint() chuyển dần sang sắc nền của cảnh kế tiếp, nên cả trang là một dải lụa liền mạch.
- * - Tự nghỉ khi khuất màn hình, khi tab ẩn, khi khách chọn "Giảm chuyển động" hoặc tiết kiệm dữ liệu.
+ * - Tự nghỉ khi khuất màn hình, khi tab ẩn, khi liên kết có ?calm=1 hoặc tiết kiệm dữ liệu.
  */
 'use strict';
 window.SilkCanvas = (() => {
@@ -87,7 +87,6 @@ void main() {
     }).observe(canvas)
     new ResizeObserver(fit).observe(canvas)
     document.addEventListener('visibilitychange', wake)
-    reduced.addEventListener('change', wake)
     return true
   }
   function fit() {

@@ -42,7 +42,10 @@ window.InvitationMotion = (() => {
       }
       // Đo riêng từng tên: lúc chờ hiện, khung và chữ trượt ngược chiều nhau nên đo cả cụm sẽ ra số quá lớn.
       const texts = $$('.name-text', title)
-      const width = texts.length ? Math.max(...texts.map(measure)) : measure(title)
+      let width = texts.length ? Math.max(...texts.map(measure)) : measure(title)
+      // Bìa trên điện thoại đặt hai tên cùng một hàng quanh dấu &.
+      const style = getComputedStyle(title)
+      if (style.display === 'flex') width = texts.reduce((sum, node) => sum + measure(node), $('.amp', title).offsetWidth + 2 * parseFloat(style.columnGap))
       let room = title.clientWidth
       // Ảnh bìa trên máy tính đặt hai tên ở hai bên ảnh, mỗi tên có bề rộng riêng.
       if (title.matches('.hero-title') && $('.name', title) && getComputedStyle(title).position === 'absolute') {
@@ -102,7 +105,6 @@ window.InvitationMotion = (() => {
     }
     new ResizeObserver(() => { heroHeight = hero.offsetHeight }).observe(hero)
     window.addEventListener('scroll', onScroll, { passive: true })
-    reduced.addEventListener('change', onScroll)
     onScroll()
     toTop.addEventListener('click', () => Scenes.travel($('#main')))
 
@@ -139,16 +141,26 @@ window.InvitationMotion = (() => {
   }
 
   // ---------- Phần nội dung ----------
-  /* Dựng sẵn khi phong bì còn đóng, để lúc thiệp mở ra không còn việc nặng nào. */
-  // Khi thanh trình duyệt co giãn, giữ nguyên chiều cao bìa và vị trí các mục bên dưới.
-  function sizeCover(main) {
-    const hero = $('#hero', main)
-    if (Scenes.compact.matches) hero.style.setProperty('--svh', window.innerHeight / 100 + 'px')
-    else hero.style.removeProperty('--svh')
+  /*
+   * Phần màn hình khách thật sự nhìn thấy lúc vừa mở thiệp. Trình duyệt trong Messenger, Facebook, Zalo trên iPhone
+   * đặt thanh nút đè lên đáy trang mà vẫn báo trang cao như không có gì, nên phải tự trừ thanh trên và thanh dưới.
+   */
+  function visibleHeight() {
+    const { userAgent } = navigator
+    const inApp = /iPhone|iPod/.test(userAgent) && (/FBAN|FBAV|FB_IAB|Instagram|Zalo/i.test(userAgent) || !/Safari\//.test(userAgent))
+    if (!inApp || window.innerHeight < window.innerWidth) return window.innerHeight
+    return Math.min(window.innerHeight, window.screen.height - (window.screen.height > 780 ? 166 : 110))
   }
+  // Khi thanh trình duyệt co giãn, giữ nguyên chiều cao bìa và vị trí các mục bên dưới.
+  function sizeScreen() {
+    const { style } = document.documentElement
+    if (Scenes.compact.matches) style.setProperty('--svh', (visibleHeight() / 100).toFixed(3) + 'px')
+    else style.removeProperty('--svh')
+  }
+  sizeScreen()
 
+  /* Dựng sẵn khi phong bì còn đóng, để lúc thiệp mở ra không còn việc nặng nào. */
   function prepare(main) {
-    sizeCover(main)
     dressNames(main)
     $$('.hero-title .name', main).forEach((node, i) => node.style.setProperty('--n', i))
     $$('.hero-content > *', main).forEach((node, i) => { if (!node.matches('.hero-title')) node.style.setProperty('--n', i) })
@@ -162,18 +174,18 @@ window.InvitationMotion = (() => {
     if (measured) return
     measured = true
     fitNames(main)
-    let fittedWidth = window.innerWidth
-    let fitTimer = 0
-    window.addEventListener('resize', () => {
-      // Thanh địa chỉ và bàn phím chỉ thay đổi chiều cao.
-      if (fittedWidth === window.innerWidth) return
-      fittedWidth = window.innerWidth
-      sizeCover(main)
-      clearTimeout(fitTimer)
-      fitTimer = setTimeout(() => fitNames(main), 160)
-    }, { passive: true })
     followScroll()
   }
+  let fittedWidth = window.innerWidth
+  let fitTimer = 0
+  window.addEventListener('resize', () => {
+    // Thiệp đã mở thì thanh địa chỉ và bàn phím chỉ thay đổi chiều cao, không dàn lại. Phong bì thì luôn dàn theo chỗ đang có.
+    if ($('#envelopeScreen').hidden && fittedWidth === window.innerWidth) return
+    fittedWidth = window.innerWidth
+    sizeScreen()
+    clearTimeout(fitTimer)
+    fitTimer = setTimeout(() => { for (const root of $$('#envelopeScreen, #main')) if (!root.hidden) fitNames(root) }, 160)
+  }, { passive: true })
 
   function enter(main, arriving) {
     if (arriving && !reduced.matches) {
@@ -227,12 +239,9 @@ window.InvitationMotion = (() => {
     await photo.decode().catch(() => {})
   }
 
-  // ---------- Nền lụa ----------
-  /* Góc, mốc màu và quầng sáng chép từ nền CSS cùng chỗ trong css/envelope.css. */
-  const SILK = { angle: 152, glow: [.5, .6, .5, 1], stops: [['#f6e0e0', 0], ['#fcf1ee', .3], ['#fffbf8', .5], ['#e6eff8', .72], ['#cadeee', 1]] }
-
+  // ---------- Ảnh bìa ----------
   /*
-   * Chiều sâu của ảnh bìa: ảnh, cành hoa và đôi én dịch nhẹ theo con trỏ.
+   * Chiều sâu của ảnh bìa: ảnh, cành hoa và đôi chim câu dịch nhẹ theo con trỏ.
    */
   function floatHero(main) {
     const scene = $('#hero', main)
@@ -261,6 +270,7 @@ window.InvitationMotion = (() => {
   // ---------- Phong bì ----------
   function tiltEnvelope(screen) {
     const body = $('.envelope-body', screen)
+    const flowers = $$('.envelope-bouquet', screen)
     if (!finePointer.matches || reduced.matches) return
     // Phong bì nghiêng theo con trỏ; điện thoại giữ nhịp trôi nhẹ của CSS.
     let queued = false
@@ -275,6 +285,7 @@ window.InvitationMotion = (() => {
         queued = false
         if (screen.classList.contains('is-opening')) return
         body.style.transform = 'perspective(1300px) rotateX(' + (-y * 8).toFixed(2) + 'deg) rotateY(' + (x * 10).toFixed(2) + 'deg)'
+        for (const node of flowers) node.style.translate = (-x * 26).toFixed(1) + 'px ' + (-y * 20).toFixed(1) + 'px'
       })
     }, { passive: true })
   }
@@ -288,7 +299,7 @@ window.InvitationMotion = (() => {
     fitNames(screen)
     // Gọi sẵn phần ruột thư trong lúc phong bì đang hiện ra.
     decode($$('[data-late], [data-late] *', screen).flatMap(paperUrls))
-    window.SilkCanvas?.lay($('.envelope-scenery', screen), SILK)
+    decode([Effects.VEIL])
     if (splash.hidden) return
     splash.classList.add('is-done')
     splash.style.background = 'none'
@@ -320,7 +331,14 @@ window.InvitationMotion = (() => {
     show('.envelope', { translate: '0 40px', scale: '.94' }, 1050, 140)
     show('.bow-loop', { transform: 'scale(.24, .5)' }, 900, 560, 'cubic-bezier(.3,1.35,.5,1)').forEach(motion => motion.effect.updateTiming({ delay: 560 }))
     show('.bow-tail', { transform: 'rotate(16deg) scale(.5)' }, 950, 600, 'cubic-bezier(.3,1.35,.5,1)').forEach(motion => motion.effect.updateTiming({ delay: 600 }))
-    show('.leaf-shadow, .sunbeam', { opacity: 0 }, 1500, 200, 'ease-out')
+    // Lụa dâng lên từ nền màn chờ, hai cụm hoa vươn vào từ hai góc, khung chỉ vàng khép lại.
+    show('.envelope-silk', { opacity: 0 }, 1500, 60, 'ease-out')
+    for (const node of $$('.leaf-shadow, .sunbeam', screen)) node.animate([{ opacity: 0 }, {}], { duration: 1600, delay: 300, easing: 'ease-out', fill: 'backwards' })
+    show('.envelope-frame', { opacity: 0, scale: '1.05' }, 1500, 420)
+    for (const [selector, x] of [['.is-top', -1], ['.is-bottom', 1]]) {
+      show('.envelope-bouquet' + selector, { opacity: 0, translate: x * 34 + '% ' + x * 22 + '%', rotate: x * -9 + 'deg' }, 1900, 260)
+    }
+    show('.envelope-sprig', { opacity: 0, scale: '.4', rotate: '-24deg' }, 1000, 640, 'cubic-bezier(.3,1.35,.5,1)')
     show('.guest-line, .eyebrow', { opacity: 0, translate: '0 14px' }, 800, 220)
     title.classList.add('is-writing')
     show('.envelope-title .name', { transform: 'translateX(-100%)' }, 1050, 320, SOFT)
@@ -336,12 +354,14 @@ window.InvitationMotion = (() => {
   }
 
   /*
-   * Màn mở thư, khoảng 4 giây, mọi nhịp gối lên nhau:
-   * dấu sáp ấn nhẹ, tỏa vòng nhũ → nơ lụa tuột → nắp thư nâng lên, dấu sáp còn nguyên trên chóp nắp
-   * → thiệp trượt ra trong ánh sáng → tấm ảnh trên thiệp bay về đúng chỗ ảnh bìa.
-   * Cả chuỗi được hẹn giờ một lần rồi giao cho trình duyệt chạy, không có đoạn nào chờ JavaScript.
+   * Màn mở thư, khoảng 5 giây, mọi nhịp gối lên nhau và khớp với assets/audio/sfx-opening.mp3:
+   * dấu sáp nhận cú chạm, tỏa hai vòng nhũ và vụn vàng → ống kính tiến vào giữa hai cụm hoa → nơ lụa tuột, nhành hoa rời ra
+   * → nắp thư nâng lên cùng dấu sáp nguyên vẹn, lộ lớp lót hoa văn, tia sáng tỏa ra → tấm thiệp viền vàng trượt lên giữa cánh hoa
+   * → tấm ảnh trên thiệp lớn dần thành ảnh bìa trong lúc dải voan bay chéo qua màn hình.
+   * Mốc giờ nằm trong BEAT. Cả chuỗi được hẹn một lần rồi giao cho trình duyệt chạy, không có đoạn nào chờ JavaScript.
    * Chạm lần nữa để xem ngay nội dung.
    */
+  const BEAT = { loosen: 340, ribbon: 760, flap: 1450, card: 2300, bloom: 3700 }
   async function playOpening(screen, handOver) {
     const part = selector => $(selector, screen)
     const body = part('.envelope-body')
@@ -357,7 +377,9 @@ window.InvitationMotion = (() => {
       running.push(...motions)
       return motions[0]
     }
-    const until = ms => hurried ? Promise.resolve() : Promise.race([wait(ms), rush])
+    const opened = performance.now()
+    // Hẹn theo giờ của màn mở, nên các nhịp không cộng dồn sai số.
+    const at = ms => hurried ? Promise.resolve() : Promise.race([wait(ms - (performance.now() - opened)), rush])
     function hurry() {
       hurried = true
       window.WeddingMusic?.silence()
@@ -369,28 +391,41 @@ window.InvitationMotion = (() => {
     // Vị trí theo bố cục, không tính nhịp trôi, để khách chạm sớm thì phong bì vẫn về đúng giữa.
     let top = -screen.scrollTop
     for (let node = body; node && node !== screen; node = node.offsetParent) top += node.offsetTop
-    // Thiệp nhô lên nửa bề rộng phong bì; canh để cả cụm thư và thiệp nằm giữa màn hình.
+    // Thiệp nhô lên nửa bề rộng phong bì; canh để cả cụm thư và thiệp nằm giữa phần màn hình khách nhìn thấy.
+    const middle = visibleHeight() / 2
     const rise = -.5 * width
-    const drop = window.innerHeight / 2 - .0875 * width - top
+    const drop = middle - .0875 * width - top
+    const mouth = top + drop + width * .06
+    const pose = (y, turn, size) => 'perspective(1300px) translateY(' + y.toFixed(1) + 'px) rotateX(' + turn + 'deg) scale(' + size + ')'
     const tilt = getComputedStyle(body).transform
+    const now = node => { const { transform } = getComputedStyle(node); return transform === 'none' ? 'scale(1)' : transform }
     screen.classList.add('is-opening')
     navigator.vibrate?.(12)
 
-    // Dấu sáp nhận cú chạm
-    play('.seal-ring', 60, 900, 'cubic-bezier(.2,.6,.3,1)', { opacity: 1, transform: 'scale(.98)' }, { opacity: 0, transform: 'scale(2.5)' })
-    play('.seal-glow', 0, 820, 'ease-out', { opacity: .9, transform: 'scale(1.2)' }, { opacity: 0, transform: 'scale(2.7)' })
-    // Chữ lùi đi, phong bì hạ xuống giữa màn hình
-    play('.envelope-heading', 80, 620, 'ease-in-out', { opacity: 1, translate: '0 0' }, { opacity: 0, translate: '0 -26px' })
+    // Dấu sáp nhận cú chạm: lún xuống, bật lên, tỏa hai vòng nhũ.
+    running.push(part('.wax-seal').animate([{ transform: 'none' }, { transform: 'scale(.92)', offset: .28 }, { transform: 'scale(1.09)', offset: .62 }, { transform: 'none' }],
+      { duration: 900, easing: 'ease-in-out', pseudoElement: '::after' }))
+    play('.seal-ring', 60, 1050, 'cubic-bezier(.2,.6,.3,1)', { opacity: 1, transform: 'scale(.98)' }, { opacity: 0, transform: 'scale(3.1)' })
+    play('.seal-glow', 0, 1200, 'ease-out', { opacity: .9, transform: 'scale(1.1)' }, { opacity: 1, transform: 'scale(1.9)', offset: .4 }, { opacity: 0, transform: 'scale(3.2)' })
+    // Chữ lùi đi, ống kính tiến vào: lụa lớn dần, hoa lướt qua hai bên, phong bì ngả nhẹ rồi về giữa màn hình.
+    play('.envelope-heading', 120, 680, 'ease-in-out', { opacity: 1, translate: '0 0' }, { opacity: 0, translate: '0 -34px' })
     play('.envelope-actions', 0, 460, 'ease-in-out', { opacity: 1, translate: '0 0' }, { opacity: 0, translate: '0 22px' })
-    play(body, 220, 1500, SOFT, { transform: tilt === 'none' ? 'translateY(0)' : tilt }, { transform: 'translateY(' + drop.toFixed(1) + 'px)' })
-    // Nơ lụa tuột khỏi nút, dải lụa rút về hai mép
-    play('.bow-loop', 200, 640, 'cubic-bezier(.5,0,.3,1)', { transform: 'none' }, { transform: 'scale(.06,.34)' })
-    play('.bow-tail', 200, 760, 'cubic-bezier(.45,0,.4,1)', { transform: 'none', opacity: 1 }, { transform: 'rotate(-9deg) scale(.86,1.12)', opacity: 1, offset: .5 }, { transform: 'translateY(26%) rotate(6deg) scale(.7,1.1)', opacity: 0 })
-    play('.bow-loop', 700, 160, 'linear', { opacity: 1 }, { opacity: 0 })
-    play('.ribbon-band', 520, 860, 'cubic-bezier(.6,0,.25,1)', { transform: 'none' }, { transform: 'translateX(-102%)' })
-    // Nắp thư nâng lên cùng dấu sáp
-    const lift = 1000
-    const lifting = 1300
+    play('.envelope-silk', 150, 4300, 'cubic-bezier(.4,0,.3,1)', { transform: now(part('.envelope-silk')) }, { transform: 'scale(1.22)' })
+    play('.envelope-frame', 150, 1500, 'ease-in', { opacity: 1, scale: '1' }, { opacity: 0, scale: '1.16' })
+    for (const [selector, x, y] of [['.is-top', -52, -40], ['.is-bottom', 54, 46]]) {
+      const flowers = part('.envelope-bouquet' + selector)
+      play(flowers, 200, 3300, 'cubic-bezier(.5,0,.35,1)', { transform: now(flowers) }, { transform: 'translate(' + x + '%,' + y + '%) scale(1.75) rotate(' + (x > 0 ? 10 : -10) + 'deg)' })
+    }
+    play(body, 240, 2100, SOFT, { transform: tilt === 'none' ? pose(0, 0, 1) : tilt }, { transform: pose(drop * .7, 9, 1.05), offset: .5 }, { transform: pose(drop, 0, 1.06) })
+    // Nơ lụa tuột khỏi nút, nhành hoa rời ra, dải lụa rút về hai mép.
+    const { ribbon, flap: lift } = BEAT
+    play('.envelope-sprig', ribbon - 120, 1050, 'cubic-bezier(.5,0,.7,.5)', { transform: 'none', opacity: 1 }, { transform: 'translate(7%, -9%) rotate(7deg) scale(1.08)', opacity: 1, offset: .4 }, { transform: 'translate(46%, 64%) rotate(48deg) scale(1.02)', opacity: 0 })
+    play('.bow-loop', ribbon, 820, 'cubic-bezier(.5,0,.3,1)', { transform: 'none' }, { transform: 'scale(1.06,.94)', offset: .22 }, { transform: 'scale(.06,.34)' })
+    play('.bow-tail', ribbon, 980, 'cubic-bezier(.45,0,.4,1)', { transform: 'none', opacity: 1 }, { transform: 'rotate(-11deg) scale(.88,1.16)', opacity: 1, offset: .5 }, { transform: 'translateY(34%) rotate(8deg) scale(.7,1.12)', opacity: 0 })
+    play('.bow-loop', ribbon + 640, 180, 'linear', { opacity: 1 }, { opacity: 0 })
+    play('.ribbon-band', ribbon + 300, 980, 'cubic-bezier(.6,0,.25,1)', { transform: 'none' }, { transform: 'translateX(-102%)' })
+    // Nắp thư nâng lên cùng dấu sáp.
+    const lifting = 1400
     const hinge = 'cubic-bezier(.48,.02,.2,1)'
     // Đổi mặt giấy đúng lúc nắp dựng thẳng đứng (giữa nhịp), khi cả hai mặt chỉ còn là một đường mảnh.
     // Không dùng backface-visibility vì Safari không ẩn mặt sau trong lúc đang chuyển động.
@@ -398,39 +433,50 @@ window.InvitationMotion = (() => {
       { transform: 'rotateX(90deg)', opacity: 1, offset: .5 }, { transform: 'rotateX(90deg)', opacity: 0, offset: .5 }, { transform: 'rotateX(180deg)', opacity: 0 })
     play('.flap-inside', lift, lifting, hinge, { transform: 'rotateX(-180deg)', opacity: 0 },
       { transform: 'rotateX(-90deg)', opacity: 0, offset: .5 }, { transform: 'rotateX(-90deg)', opacity: 1, offset: .5 }, { transform: 'rotateX(0deg)', opacity: 1 })
-    play('.envelope-shade', lift, 620, 'ease-out', { opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateY(5%) scale(1.04)' })
-    play('.envelope-glow', lift + 380, 1000, 'ease-in-out', { opacity: 0 }, { opacity: 1 })
-    // Thiệp trượt ra
-    const slide = play(card, lift + 720, 1300, 'cubic-bezier(.4,0,.1,1)', { transform: 'translateY(0)' }, { transform: 'translateY(' + rise.toFixed(1) + 'px)' })
+    play('.envelope-shade', lift, 660, 'ease-out', { opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateY(5%) scale(1.04)' })
+    play('.flap-sheen i', lift + 760, 1300, 'ease-in-out', { transform: 'translateX(-140%) skewX(-16deg)' }, { transform: 'translateX(330%) skewX(-16deg)' })
+    // Ánh sáng ấm dâng lên từ miệng thư.
+    part('.envelope-rays').style.top = mouth.toFixed(0) + 'px'
+    const reach = Math.max(window.innerWidth, window.innerHeight) / 360
+    play('.envelope-rays', lift + 420, 3000, 'ease-in-out', { opacity: 0, transform: 'scale(' + (reach * .6).toFixed(2) + ') rotate(-10deg)' },
+      { opacity: .85, offset: .38 }, { opacity: 0, transform: 'scale(' + (reach * 2).toFixed(2) + ') rotate(22deg)' })
+    play('.envelope-glow', lift + 420, 1000, 'ease-in-out', { opacity: 0 }, { opacity: 1 })
+    // Thiệp trượt ra, viền vàng bắt sáng.
+    const slide = play(card, BEAT.card, 1350, 'cubic-bezier(.4,0,.1,1)', { transform: 'translateY(0)' }, { transform: 'translateY(' + rise.toFixed(1) + 'px)' })
+    play('.card-sheen i', BEAT.card + 520, 1100, 'ease-in-out', { transform: 'translateX(-140%) skewX(-16deg)' }, { transform: 'translateX(330%) skewX(-16deg)' })
 
+    // Vụn vàng bật ra khỏi dấu sáp, rồi hoa và vàng dâng lên từ miệng thư theo tấm thiệp.
+    const seal = part('.wax-seal').getBoundingClientRect()
+    at(BEAT.loosen).then(() => { if (!hurried) petals?.burst(seal.left + seal.width / 2, seal.top + seal.height / 2, 22, { power: .5, spread: 1, reach: seal.width * .3, gold: 1 }) })
     // Bật chạm-để-lướt sau nhịp đầu, để cú chạm đúp không bỏ qua cả màn mở.
-    await until(420)
+    await at(420)
     screen.addEventListener('pointerdown', hurry)
-    await until(860)
+    await at(lift + 200)
     document.body.classList.add('is-primed')
-    const mouth = top + drop + width * .1
-    for (const [amount, gap] of [[8, 420], [10, 420], [8, 0]]) {
-      petals?.burst(window.innerWidth / 2, mouth, amount, { power: .62, spread: .36, reach: width * .3 })
-      await until(gap)
+    for (const [ms, amount] of [[lift + 520, 16], [BEAT.card + 180, 22], [BEAT.card + 620, 24], [BEAT.card + 1000, 18]]) {
+      await at(ms)
+      if (!hurried) petals?.burst(window.innerWidth / 2, mouth, amount, { power: .84, spread: .34, reach: width * .32, gold: .5 })
     }
     if (!hurried) Effects.hatch(body)
     await Promise.race([slide.finished.catch(() => {}), rush])
-    // ?? kh?ch ??c tr?n hai l? r?i m?i ph?ng ?nh b?a qua v?ng ch?.
+    // Để khách đọc trọn hai bên lề thiệp rồi mới phóng tấm ảnh qua vùng chữ.
     const captions = '.card-monogram, .card-copy'
     if (hurried) {
       for (const node of $$(captions, screen)) node.style.opacity = 0
     } else {
-      const fade = play(captions, 120, 170, 'ease-in', { opacity: 1 }, { opacity: 0 })
+      await at(BEAT.bloom + 60)
+      const fade = play(captions, 0, 170, 'ease-in', { opacity: 1 }, { opacity: 0 })
       await Promise.race([fade.finished.catch(() => {}), rush])
     }
     screen.removeEventListener('pointerdown', hurry)
 
-    // Tấm ảnh trong thư bay về chỗ ảnh bìa
+    // Tấm ảnh trong thư lớn dần thành ảnh bìa, dải voan bay chéo qua che đường nối giữa hai cảnh.
     const picture = part('.card-photo')
     const from = picture.getBoundingClientRect()
     const flies = handOver()
-    const leaving = hurried ? 380 : 760
-    play('.envelope', 0, leaving, 'ease-in-out', { opacity: 1, translate: '0 0' }, { opacity: 0, translate: '0 ' + (width * .12).toFixed(0) + 'px' })
+    const leaving = hurried ? 380 : 820
+    if (!hurried) Effects.sweep('veil', 1, 260, true)
+    play('.envelope', 0, leaving, 'ease-in-out', { opacity: 1, translate: '0 0', scale: '1' }, { opacity: 0, translate: '0 ' + (width * .16).toFixed(0) + 'px', scale: '1.12' })
     if (!flies) {
       await screen.animate([{ opacity: 1 }, { opacity: 0 }], { duration: leaving, easing: 'ease-in-out', fill: 'both' }).finished.catch(() => {})
       return
@@ -442,7 +488,7 @@ window.InvitationMotion = (() => {
       { transform: 'translate(' + (from.left + from.width / 2 - to.left - to.width / 2).toFixed(2) + 'px,' +
         (from.top + from.height / 2 - to.top - to.height / 2).toFixed(2) + 'px) scale(' + (from.width / to.width).toFixed(4) + ')' },
       { transform: 'none' }
-    ], { duration: hurried ? 620 : 1250, easing: 'cubic-bezier(.5,.02,.14,1)', fill: 'backwards' }).finished.catch(() => {})
+    ], { duration: hurried ? 620 : 1350, easing: 'cubic-bezier(.5,.02,.14,1)', fill: 'backwards' }).finished.catch(() => {})
   }
 
   return Object.freeze({ prepare, measure, enter, soften, dressNames, loadEnvelope, loadLetter, paperUrls,

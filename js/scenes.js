@@ -3,7 +3,7 @@
  * Hiệu ứng riêng của từng phần (tiêu đề, bướm, cánh hoa, rèm, đèn lồng) nằm trong js/effects.js.
  * - Mỗi phần chạy một lần. Không cảnh nào giữ màn hình hay chạy theo tay cuộn.
  * - Chỉ dùng transform và opacity nên trình duyệt tự chạy trên GPU; xong thì trả lại phần tử như chưa có gì.
- * - Khách vuốt thật nhanh hoặc chọn "Giảm chuyển động" thì nội dung hiện ngay, không phải chờ.
+ * - Khách vuốt thật nhanh hoặc liên kết có ?calm=1 thì nội dung hiện ngay, không phải chờ.
  * - File này chỉ thêm lớp trình bày. Nội dung và thứ tự mục do js/invitation.js quyết định.
  */
 'use strict';
@@ -208,7 +208,7 @@ window.InvitationScenes = (() => {
     return Math.max(0, target.getBoundingClientRect().top + window.scrollY - room)
   }
   let travelling = false
-  /* Gần thì trượt tới; xa thì phủ một lớp voan mỏng rồi mở ra ở mục mới, không bắt khách nhìn cả trang chạy qua. */
+  /* Gần thì trượt tới; xa thì một tấm lụa kéo ngang màn hình rồi mở ra ở mục mới, không bắt khách nhìn cả trang chạy qua. */
   async function travel(target) {
     const top = landing(target)
     const distance = Math.abs(top - window.scrollY)
@@ -218,15 +218,21 @@ window.InvitationScenes = (() => {
     }
     if (travelling) return
     travelling = true
-    const cover = veil.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 200, easing: 'ease-in', fill: 'both' })
+    const silk = $('i', veil), way = top > window.scrollY ? 1 : -1
+    const pull = (from, to, duration, easing) => silk.animate([{ transform: 'translateY(' + from * way + '%)' }, { transform: 'translateY(' + to * way + '%)' }], { duration, easing, fill: 'both' })
+    veil.style.visibility = 'visible'
+    window.WeddingMusic?.cue('veil')
+    const cover = pull(112, 0, 420, 'cubic-bezier(.5,.05,.3,1)')
     await cover.finished.catch(() => {})
+    window.InvitationEffects?.settled()
     window.scrollTo({ top, behavior: 'instant' })
-    // Đợi hai khung hình cho mục mới kịp bày ra dưới lớp voan.
+    // Đợi hai khung hình cho mục mới kịp bày ra dưới tấm lụa.
     await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))
-    const open = veil.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 420, easing: 'ease-out', fill: 'both' })
+    const open = pull(0, -112, 640, 'cubic-bezier(.6,0,.3,1)')
     cover.cancel()
     await open.finished.catch(() => {})
     open.cancel()
+    veil.style.visibility = ''
     travelling = false
   }
 
@@ -337,7 +343,6 @@ window.InvitationScenes = (() => {
     guide(main)
     leadOn(main)
     dress(main)
-    reduced.addEventListener('change', () => dress(main))
   }
 
   return Object.freeze({ compact, prepare, enter, travel, restack, landing, mailReply, mailWish })

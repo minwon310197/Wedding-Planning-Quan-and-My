@@ -220,8 +220,13 @@ window.WEDDING_DATA = Object.freeze({
       [179, .38], [188, .7], [192, 1], [219, .5], [228, .34], [238, .12]],
     // Hiệu ứng âm thanh, chỉ kêu khi khách đang bật nhạc.
     sounds: {
-      needle: './assets/audio/sfx-needle.mp3',
-      letter: './assets/audio/sfx-letter.mp3',
+      opening: './assets/audio/sfx-opening.mp3',
+      // Ba tiếng rất khẽ lúc sang chương mới, mỗi dải bay một tiếng (js/effects.js).
+      veil: './assets/audio/sfx-veil.mp3',
+      gold: './assets/audio/sfx-gold.mp3',
+      drift: './assets/audio/sfx-petal.mp3',
+      lights: './assets/audio/sfx-lights.mp3',
+      shimmer: './assets/audio/sfx-shimmer.mp3',
       page: './assets/audio/sfx-page.mp3',
       chime: './assets/audio/sfx-chime.mp3'
     },

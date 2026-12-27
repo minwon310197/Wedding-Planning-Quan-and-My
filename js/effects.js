@@ -4,7 +4,7 @@
  * - Mỗi hiệu ứng chạy một lần khi khách cuộn tới, giống nhau trên mọi thiết bị. Không giữ màn hình, không lái tay cuộn.
  * - Chỉ dùng transform, opacity và clip-path. Hoạt cảnh được dựng khi phần tử sắp vào màn hình, chạy xong thì trả lại
  *   phần tử như cũ, nên lúc đọc máy gần như không phải làm gì.
- * - Khách chọn "Giảm chuyển động" (js/motion-choice.js) thì mọi thứ đứng yên và hiện đủ.
+ * - Liên kết có ?calm=1 (js/motion-choice.js) thì mọi thứ đứng yên và hiện đủ.
  */
 'use strict';
 window.InvitationEffects = (() => {
@@ -74,40 +74,60 @@ window.InvitationEffects = (() => {
     eye.observe(node)
   }
 
-  // ---------- Cánh hoa và làn sáng ----------
+  // ---------- Cánh hoa ----------
   let air
   function petal(size, frames, options) {
     if (air.childElementCount > (phone.matches ? 70 : 110)) return
     const node = make('i', 'fx-petal', air)
-    node.style.cssText = 'width:' + size + 'px;height:' + size + 'px;--row:' + Math.floor(random(0, 8)) / 7 * 100 + '%'
+    node.style.cssText = 'width:' + size + 'px;height:' + size + 'px;--row:' + Math.floor(random(0, 8)) / 11 * 100 + '%'
     const motion = node.animate(frames, { fill: 'both', ...options })
     motion.onfinish = motion.oncancel = () => node.remove()
   }
   const at = (x, y, turn, scale = 1) => 'translate3d(' + x.toFixed(1) + 'px,' + y.toFixed(1) + 'px,0) rotate(' + turn.toFixed(0) + 'deg) scale(' + scale + ')'
   const still = () => calm.matches || document.hidden || Boolean($('dialog[open]'))
 
-  /* Cơn gió đưa sang phần mới: một làn sáng quét ngang, cánh hoa cuốn theo. */
-  let lastGust = 0
-  function gust(down) {
-    if (still() || performance.now() - lastGust < 1100) return
-    lastGust = performance.now()
-    const width = innerWidth, height = innerHeight, way = down ? 1 : -1
-    const light = make('div', 'fx-light', air)
-    const reach = Math.max(width, height) * .8 + width
-    const [start, end] = down ? [-reach, width] : [width, -reach]
-    light.animate([{ transform: 'translateX(' + start + 'px) rotate(16deg)', opacity: 0 }, { opacity: 1, offset: .35 },
-      { transform: 'translateX(' + end + 'px) rotate(16deg)', opacity: 0 }], { duration: 1500, easing: SOFT, fill: 'both' }).onfinish = () => light.remove()
-    for (let i = phone.matches ? 22 : 38; i > 0; i--) {
-      const y = random(.2, 1.02) * height, lift = random(.18, .5) * height, turn = random(0, 360)
-      const from = down ? -30 : width + 30, to = down ? width + 40 : -40
-      petal(random(13, phone.matches ? 24 : 30), [
-        { transform: at(from, y, turn, .7), opacity: 0 },
-        { transform: at(from + (to - from) * .3, y + lift * .16, turn + 160 * way), opacity: 1, offset: .3 },
-        { transform: at(from + (to - from) * .66, y - lift * .5, turn + 330 * way), opacity: 1, offset: .66 },
-        { transform: at(to, y - lift, turn + 520 * way, .8), opacity: 0 }
-      ], { duration: random(1300, 2300), delay: random(0, 420), easing: 'cubic-bezier(.35,.3,.45,.9)' })
-    }
+  /*
+   * Một dải nhỏ bay chéo qua rồi mất. veil: lọn voan, gold: vụn vàng lá, drift: luồng cánh hoa hồng.
+   * grand: tấm voan phủ kín màn hình, chỉ dùng một lần khi mở thư. Lúc cuộn, dải bay ngang tầm tiêu đề và nhỏ hơn nửa màn hình
+   * để không che chữ khách đang đọc. way: 1 từ trái sang, -1 từ phải sang. Chỉ một ảnh trượt bằng transform nên điện thoại chạy nhẹ.
+   */
+  const sheetUrl = kind => new URL('./assets/generated/scene-' + kind + '.webp', document.baseURI).href
+  const VEIL = sheetUrl('veil')
+  function sweep(kind, way = 1, delay = 0, grand = false) {
+    release()
+    const sheet = make('i', 'fx-sweep is-' + kind + (grand ? ' is-grand' : ''), air)
+    const side = grand ? innerWidth * 1.15 + sheet.offsetWidth / 2 : innerWidth / 2 + Math.max(sheet.offsetWidth, sheet.offsetHeight) * .6
+    const lift = innerHeight * (grand ? .42 : .14), full = kind === 'veil' && !grand ? .8 : 1
+    const pose = (x, y, turn, size) => 'translate3d(' + (way * x).toFixed(0) + 'px,' + y.toFixed(0) + 'px,0) rotate(' + way * turn + 'deg) scale(' + way * size + ',' + size + ')'
+    const motion = sheet.animate([
+      { transform: pose(-side, lift, 14, .86), opacity: .9 * full },
+      { transform: pose(0, 0, -2, 1), opacity: full, offset: .5 },
+      { transform: pose(side, -lift, -16, 1.18), opacity: .9 * full }
+    ], { duration: grand ? 1900 : 2400, delay, easing: 'cubic-bezier(.42,.12,.5,.92)', fill: 'both' })
+    motion.onfinish = motion.oncancel = () => sheet.remove()
   }
+
+  /*
+   * Sang chương mới: mỗi chương một kiểu (lọn voan, vụn vàng lá, luồng cánh hoa) và một tiếng rất khẽ của riêng nó khi khách đang bật nhạc.
+   * Dải bay và tiếng chỉ có ở lần đầu tới chương đó. Cuộn lại thì chỉ còn vài cánh hoa, không có tiếng.
+   */
+  let lastPass = 0, passing
+  function passage(kind, down, fresh) {
+    if (still() || performance.now() - lastPass < 1500) return false
+    lastPass = performance.now()
+    const way = down ? 1 : -1
+    // Trong lúc chuyển cảnh, hoa và vụn vàng bay trước nội dung; xong thì lùi lại sau chữ.
+    document.body.classList.add('is-passing')
+    clearTimeout(passing)
+    passing = setTimeout(() => document.body.classList.remove('is-passing'), 2300)
+    window.PetalsCanvas?.stream(way, phone.matches ? 12 : 22, kind === 'gold' ? .8 : .4)
+    if (!fresh) return false
+    window.WeddingMusic?.cue(kind)
+    sweep(kind, way)
+    return true
+  }
+  /* Vừa nhảy xa bằng thanh điều hướng thì tấm lụa đã là màn chuyển cảnh, không thêm một lượt nữa. */
+  function settled() { lastPass = performance.now() }
   /* Hoa nở bung từ một điểm rồi rơi. */
   function burst(node, amount, reach = 120) {
     if (still() || !node) return
@@ -199,6 +219,7 @@ window.InvitationEffects = (() => {
     const x = box.left + box.width / 2, y = box.top + box.height / 2, gap = phone.matches ? 104 : 150
     return [[x - gap, y], [x + gap, y]]
   }
+  const above = box => [[box.left + 14, box.top - 12], [box.right - 12, box.top - 18]]
   const onWord = box => [[box.left + 6, box.top - 4], [box.right + 4, box.bottom - 24]]
   let seat
   function perch(next, duration = 1900) {
@@ -308,6 +329,7 @@ window.InvitationEffects = (() => {
     scene.classList.add('is-dusk')
     sparks(scene, 13, phone.matches ? 26 : 40)
     const light = () => setTimeout(() => {
+      window.WeddingMusic?.cue('lights')
       scene.classList.replace('is-dusk', 'is-lit')
       setTimeout(() => { $('.date-garden.is-unlit', scene).hidden = true }, 2600)
     }, 900)
@@ -412,28 +434,38 @@ window.InvitationEffects = (() => {
   }
 
   // ---------- Nối vào thiệp ----------
-  /* Tới tiêu đề mới thì gió nổi lên và đôi bướm bay sang đậu cạnh. */
+  /* Tới tiêu đề mới thì chuyển cảnh và đôi bướm bay sang đậu cạnh. */
   function follow(main) {
     const home = layer('fx-sky', main)
     const hero = $('#hero', main), farewell = $('.finale-content', main)
     const stops = $$('.section-title', main).filter(title => !title.closest('.hero') && title.offsetHeight)
+    const met = new Set()
     let current = null
     let lastY = scrollY
     const go = (next, duration) => {
       for (const { node } of pair) if (current && node.parentNode !== home) home.append(node)
       perch(next, duration)
     }
-    const coverSeat = !hero.hidden && { node: $('.hero-title .amp', hero), spots: around }
+    // Hai tên cùng một hàng (điện thoại) thì bướm đậu trên hai đầu dòng chữ, không chen vào giữa tên.
+    const inRow = getComputedStyle($('.hero-title', hero)).display === 'flex'
+    const coverSeat = !hero.hidden && (inRow ? { node: $('.hero-title', hero), spots: above } : { node: $('.hero-title .amp', hero), spots: around })
     const arrive = new IntersectionObserver(entries => {
       const entry = entries.filter(item => item.isIntersecting).at(-1)
       if (!entry || entry.target === current) return
       current = entry.target
-      gust(scrollY >= lastY)
+      const kind = current === farewell ? 'drift' : ['veil', 'gold', 'drift'][stops.indexOf(current) % 3]
+      if (passage(kind, scrollY >= lastY, !met.has(current))) met.add(current)
       lastY = scrollY
+      // Chữ "Thank you" được viết ra cùng ba nốt chuông thủy tinh.
+      if (current === farewell) window.WeddingMusic?.cue('shimmer', 600)
       go(current === farewell ? { node: $('.eyebrow', farewell), spots: onWord } : { node: current, spots: beside })
     }, { rootMargin: '-4% 0px -48% 0px' })
     // Để khách ngắm bìa một nhịp rồi mới bắt đầu dõi theo.
-    setTimeout(() => { for (const stop of [...stops, farewell]) arrive.observe(stop) }, 2600)
+    setTimeout(() => {
+      // Gọi sẵn hai dải còn lại để lần chuyển cảnh đầu tiên không phải chờ ảnh.
+      for (const kind of ['gold', 'drift']) new Image().src = sheetUrl(kind)
+      for (const stop of [...stops, farewell]) arrive.observe(stop)
+    }, 2600)
     if (coverSeat) {
       new IntersectionObserver(([entry]) => {
         if (!entry.isIntersecting || !current) return
@@ -462,19 +494,6 @@ window.InvitationEffects = (() => {
     for (const node of $$('.hero, .date-scene, .gift-art, .finale', main)) loops.observe(node)
     for (const act of [titles, cover, portraits, date, venue, forms, story, album, thanks, follow]) act(main)
   }
-  /* Khách chọn giảm chuyển động giữa chừng: trả mọi thứ về trạng thái hiện đủ. */
-  function hush(main) {
-    for (const [node, list] of acts) {
-      drop(node)
-      for (const act of list) for (const motion of act.motions ?? []) motion.cancel()
-    }
-    air?.replaceChildren()
-    $('.date-scene', main).classList.remove('is-dusk')
-  }
-  function enter(main) {
-    dress(main)
-    calm.addEventListener('change', () => (calm.matches ? hush(main) : dress(main)))
-  }
 
-  return Object.freeze({ enter, hatch })
+  return Object.freeze({ enter: dress, hatch, sweep, settled, VEIL })
 })()

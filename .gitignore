@@ -20,3 +20,6 @@
 
 /assets/**/_raw/
 /supabase/.temp/
+
+# Python cache of the art build scripts
+__pycache__/

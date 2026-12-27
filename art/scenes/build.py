@@ -1,6 +1,7 @@
 """Tách nền và thu nhỏ vật liệu giấy, lụa, cánh hoa cho các cảnh trong thiệp.
 
-Ảnh gốc do ImageGen của Codex tạo theo art/scenes/prompts.md, nằm ở assets/generated/_raw/scenes/ (không đưa vào Git).
+Ảnh gốc do ImageGen của Codex tạo theo art/scenes/prompts.md, nằm ở assets/generated/_raw/scenes/ và _raw/luxe/ (không đưa vào Git).
+Bộ luxe là hoa thật, lụa, nhũ vàng và chim câu; bộ scenes là các món giấy còn dùng trong phần chuyện tình và sổ lời chúc.
 Chạy từ thư mục gốc:  python art/scenes/build.py [tên ...]
 Kết quả nằm trong assets/generated/scene-*.webp và được khai báo trong package-pages.cjs.
 """
@@ -10,7 +11,11 @@ import numpy as np
 from PIL import Image, ImageFilter
 from scipy import ndimage
 
+sys.path.insert(0, 'art')
+from cutout import lift
+
 RAW = Path('assets/generated/_raw/scenes')
+LUXE = Path('assets/generated/_raw/luxe')
 OUT = Path('assets/generated')
 
 
@@ -67,25 +72,168 @@ def square(image, size, pad):
     return canvas
 
 
+def real(name):
+    return lift(LUXE / f'{name}.png')
+
+
 def petals():
-    # Tám cánh hoa 160 × 160 xếp dọc: js/petals-canvas.js nạp mỗi ô thành một lớp của texture array.
+    # Mười hai ô 160 × 160 xếp dọc: tám cánh hoa rồi bốn vảy vàng lá. js/petals-canvas.js nạp mỗi ô thành một lớp của texture array.
     # Lề rộng để cánh ở gần ống kính có thể nhòe đi mà không bị xén.
-    cells = [square(p, 160, 18) for p in pieces(cut('petals'), 8)]
+    flakes = pieces(real('gold-leaf'), 8)
+    cells = [square(soften(p), 160, 18) for p in pieces(real('petals'), 8)] + [square(flakes[i], 160, 26) for i in FLAKES]
     sheet = Image.new('RGBA', (160, 160 * len(cells)))
     for i, cell in enumerate(cells):
         sheet.paste(cell, (0, 160 * i))
     save(sheet, 'petals', 84)
 
 
-def swallows():
-    blue, ivory = pieces(cut('swallows'), 2)
-    save(fit(blue, 460), 'swallow-blue')
-    save(fit(ivory, 460), 'swallow-ivory')
+FLAKES = (0, 2, 5, 7)
+
+
+def soften(image):
+    """Cánh hoa bay trên nền lụa sáng nên cần nhạt và trong hơn ảnh chụp cận."""
+    pixels = np.asarray(image).astype(np.float32)
+    gray = pixels[..., :3].mean(2, keepdims=True)
+    pixels[..., :3] = 255 - (255 - (gray + (pixels[..., :3] - gray) * .84)) * .78
+    return Image.fromarray(np.clip(pixels, 0, 255).round().astype(np.uint8), 'RGBA')
+
+
+def doves():
+    # Chim đầu bay sang phải, chim sau bay sang trái: đặt đối nhau thì hai con hướng về nhau.
+    for bird, name in zip(pieces(real('doves'), 2), ['dove', 'dove-mate']):
+        save(fit(bird, 400), name, 84)
 
 
 def blooms():
-    for piece, name in zip(pieces(cut('blooms'), 4), ['peony', 'anemone', 'rose', 'hydrangea']):
+    for piece, name in zip(pieces(real('blooms'), 4), ['peony', 'anemone', 'rose', 'hydrangea']):
         save(square(piece, 300, 2), f'bloom-{name}')
+
+
+def butterflies():
+    # Hai cánh gập quanh trục giữa ảnh, nên thân bướm phải nằm đúng giữa.
+    for name, source in [('blue', 'butterfly-blue'), ('pink', 'butterfly-blush')]:
+        image = trim(real(source))
+        body = np.asarray(image.getchannel('A')).astype(np.float32)[round(image.height * .82):]
+        middle = round(float((body.sum(0) * np.arange(image.width)).sum() / body.sum()))
+        half = max(middle, image.width - middle)
+        even = Image.new('RGBA', (half * 2, image.height))
+        even.paste(image, (half - middle, 0))
+        save(square(even, 288, 2), f'butterfly-{name}', 82)
+
+
+def gardens():
+    # Hai ảnh cùng khung hình, chỉ khác đèn: css cho ảnh chưa thắp mờ dần để lộ ảnh đã thắp.
+    for name, size in [('tall', (900, 1350)), ('wide', (1672, 941))]:
+        for state in ('', '-unlit'):
+            path = OUT / f'garden-dusk-{name}{state}.webp'
+            Image.open(LUXE / f'garden-{name}{state}.png').convert('RGB').resize(size, Image.LANCZOS).save(path, 'WEBP', quality=76, method=6)
+            print(f'{path} {size} {path.stat().st_size // 1024} KB')
+
+
+def drift():
+    """Luồng cánh hoa: bỏ những cánh to sát ống kính, chỉ giữ cánh nhỏ để dải bay mảnh và nhẹ."""
+    image = trim(real('petal-drift'))
+    pixels = np.asarray(image).copy()
+    labels, count = ndimage.label(ndimage.binary_dilation(pixels[..., 3] > 24, iterations=2))
+    limit = image.width * .14
+    big = [n for n, box in enumerate(ndimage.find_objects(labels), 1) if max(side.stop - side.start for side in box) > limit]
+    pixels[..., 3][np.isin(labels, big)] = 0
+    save(fit(trim(Image.fromarray(pixels, 'RGBA')), 620), 'drift', 80)
+
+
+def veil():
+    """Dải voan chụp trên nền đen: độ sáng chính là độ trong của voan."""
+    rgb = np.asarray(Image.open(LUXE / 'veil.png').convert('RGB')).astype(np.float32)
+    floor = np.percentile(rgb.max(2), 5)
+    alpha = np.clip((rgb.max(2) - floor - 4) / (np.percentile(rgb.max(2), 99.7) - floor - 4), 0, 1)
+    # Hai mép bên bị khung ảnh cắt thẳng: cho tan dần để dải voan không lộ cạnh khi bay ngang màn hình.
+    across = np.linspace(0, 1, alpha.shape[1])
+    down = np.linspace(0, 1, alpha.shape[0])[:, None]
+    ease = lambda v: np.clip(v, 0, 1) ** 2 * (3 - 2 * np.clip(v, 0, 1))
+    alpha = alpha ** .8 * ease(np.minimum(across, 1 - across) / .2) * ease(np.minimum(down, 1 - down) / .1)
+    # Trên nền sáng, voan trắng chỉ hiện ra nhờ bóng của nếp gấp: tách phần nếp khỏi ảnh rồi nhuộm xanh hồng rất nhạt.
+    light = rgb.max(2) / 255
+    fold = light - ndimage.gaussian_filter(light, 46)
+    shade = np.clip(.5 + fold * 3.4, 0, 1)[..., None]
+    tint = np.array([206, 214, 232.]) * (1 - shade) + np.array([255, 253, 250.]) * shade
+    alpha = np.clip(alpha * .94 + np.abs(fold) * .5 * (alpha > .05), 0, .96)
+    image = Image.fromarray(np.dstack([tint, alpha * 255]).round().astype(np.uint8), 'RGBA').resize((600, 900), Image.LANCZOS)
+    path = OUT / 'scene-veil.webp'
+    image.save(path, 'WEBP', quality=44, method=6, alpha_quality=70)
+    print(f'{path} {image.size} {path.stat().st_size // 1024} KB')
+
+
+def gold():
+    """Dải vàng lá uốn lượn: các vảy vàng thật rải dọc một đường cong, càng gần ống kính càng lớn và nhòe, kèm bụi vàng và đốm sáng."""
+    random = np.random.default_rng(711)
+    width, height = 760, 1150
+    flakes = pieces(real('gold-leaf'), 8)
+    sheet = Image.new('RGBA', (width, height))
+
+    def spot(t, spread):
+        x = .5 - .34 * np.cos(t * 5.2) * (1 - .25 * t) + .1 * (t - .5)
+        return x * width + random.normal(0, spread), (1.0 - .97 * t) * height + random.normal(0, spread)
+
+    glow = np.zeros((height, width), np.float32)
+    y, x = np.mgrid[0:height, 0:width]
+    for _ in range(34):
+        t = random.uniform(.02, .95)
+        cx, cy = spot(t, 78)
+        size = random.uniform(5, 26) * (1.25 - t * .8)
+        glow = np.maximum(glow, np.clip((size - np.hypot(x - cx, y - cy)) / 2.4, 0, 1) * random.uniform(.12, .4))
+    dust = np.zeros((height, width), np.float32)
+    for _ in range(4200):
+        cx, cy = spot(random.uniform(0, 1), random.choice([20, 44, 84]))
+        if 1 < cx < width - 2 and 1 < cy < height - 2:
+            dust[int(cy), int(cx)] = random.uniform(.4, 1)
+    dust = np.clip(ndimage.gaussian_filter(dust, .8) * 5.5, 0, 1)
+    light = np.clip(np.maximum(glow, dust), 0, 1)
+    warm = np.array([255, 226, 168.]) * (1 - dust[..., None]) + np.array([226, 180, 104.]) * dust[..., None]
+    sheet.alpha_composite(Image.fromarray(np.dstack([warm, light * 235]).round().astype(np.uint8), 'RGBA'))
+    for t in np.sort(random.beta(1.15, 1.0, 210))[::-1]:
+        cx, cy = spot(t, 30 + 46 * (1 - t))
+        size = max(5, (6 + 34 * (1 - t) ** 2.4) * random.uniform(.45, 1.25))
+        flake = flakes[random.integers(8)]
+        scale = size / max(flake.size)
+        flake = flake.resize((max(3, round(flake.width * scale)), max(3, round(flake.height * scale * random.uniform(.35, 1)))), Image.LANCZOS)
+        flake = flake.rotate(random.uniform(0, 360), Image.BICUBIC, expand=True)
+        pixels = np.asarray(flake).astype(np.float32)
+        pixels[..., :3] = np.clip(pixels[..., :3] * random.uniform(.92, 1.34) + 8, 0, 255)
+        flake = Image.fromarray(pixels.round().astype(np.uint8), 'RGBA')
+        if size > 32:
+            soft = Image.new('RGBA', (flake.width + 24, flake.height + 24))
+            soft.paste(flake, (12, 12))
+            soft = np.asarray(soft).astype(np.float32)
+            soft[..., :3] *= soft[..., 3:] / 255
+            soft = ndimage.gaussian_filter(soft, (float(size - 28) / 7,) * 2 + (0,))
+            soft[..., :3] /= np.maximum(soft[..., 3:], 1) / 255
+            flake = Image.fromarray(np.clip(soft, 0, 255).round().astype(np.uint8), 'RGBA')
+        layer = Image.new('RGBA', (width, height))
+        layer.paste(flake, (round(cx - flake.width / 2), round(cy - flake.height / 2)))
+        sheet.alpha_composite(layer)
+    # Mép khung tan dần để vảy vàng không bị xén.
+    pixels = np.asarray(sheet).astype(np.float32)
+    edge = lambda n: np.clip(np.minimum(np.arange(n), np.arange(n)[::-1]) / 26, 0, 1)
+    pixels[..., 3] *= edge(height)[:, None] * edge(width)[None]
+    path = OUT / 'scene-gold.webp'
+    Image.fromarray(pixels.round().astype(np.uint8), 'RGBA').save(path, 'WEBP', quality=56, method=6, alpha_quality=58)
+    print(f'{path} {sheet.size} {path.stat().st_size // 1024} KB')
+
+
+def ornament():
+    save(fit(trim(real('gold-ornament')), 520), 'ornament', 84)
+
+
+def swag():
+    path = OUT / 'floral-swag.webp'
+    image = fit(trim(real('swag')), 1100)
+    image.save(path, 'WEBP', quality=80, method=6, alpha_quality=90)
+    print(f'{path} {image.size} {path.stat().st_size // 1024} KB')
+
+
+def icons():
+    for name in ('welcome', 'rings', 'toast'):
+        save(square(trim(real(f'icon-{name}')), 264, 2), f'icon-{name}', 84)
 
 
 def satin():
@@ -204,16 +352,16 @@ def guestbook():
 
 
 JOBS = {
-    'petals': petals, 'swallows': swallows, 'blooms': blooms, 'satin': satin,
+    'petals': petals, 'doves': doves, 'blooms': blooms, 'butterflies': butterflies, 'gardens': gardens, 'veil': veil, 'gold': gold, 'drift': drift,
+    'ornament': ornament, 'swag': swag, 'icons': icons, 'satin': satin,
     'arch': lambda: save(feather(fit(cut('arch'), 900), bottom=False), 'arch'),
     'gate': lambda: save(feather(fit(cut('arch2'), 900)), 'gate'),
-    'bough': lambda: save(fit(trim(cut('bough')), 1000), 'bough'),
-    'foliage': lambda: save(fit(trim(cut('foliage')), 440), 'foliage', 74),
-    'ribbon': lambda: save(loop(fit(cut('ribbon'), 1300)).crop((0, 260, 1200, 600)), 'ribbon'),
+    'bough': lambda: save(fit(trim(real('bough')), 1000), 'bough', 78),
+    'foliage': lambda: save(fit(trim(real('foliage')), 440), 'foliage', 76),
+    'ribbon': lambda: save(loop(fit(real('ribbon'), 1300)).crop((0, 14, 1200, 354)), 'ribbon'),
     'deckle': letter,
     'guestbook': guestbook,
     'cover': lambda: save(fit(trim(cut('cover')), 760), 'cover', 80),
-    'garden': lambda: save(fit(trim(cut('garden')), 1400), 'garden'),
     'tear': tears,
     'cafe': lambda: save(square(trim(cut('story-cafe')), 520, 2), 'cafe'),
     'trip': lambda: save(square(trim(cut('story-trip')), 520, 2), 'trip'),

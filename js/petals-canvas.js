@@ -1,15 +1,17 @@
 /*
  * Cánh hoa bay khắp trang, vẽ bằng WebGL2 trên một canvas duy nhất.
- * - scene-petals.webp có 8 cánh 160 × 160 xếp dọc. Mỗi cánh là một tấm lưới cong, xoay ba chiều, có sáng tối.
+ * - scene-petals.webp có 12 ô 160 × 160 xếp dọc: 8 cánh hoa rồi 4 vụn lá vàng. Mỗi mảnh là một tấm lưới cong, xoay ba chiều, có sáng tối.
+ *   Vụn lá vàng lóe lên khi mặt giấy quay về phía ánh sáng.
  * - Cánh gần thì to và mờ, chỉ bay hai bên mép; cánh xa thì nhỏ. Cuộn trang làm chúng trôi theo như có gió.
  * - Tự giảm độ nét rồi số cánh khi máy không giữ được nhịp khung hình. Dừng khi tab ẩn, khi đang xem ảnh/phim;
- *   tắt hẳn khi khách chọn "Giảm chuyển động".
+ *   tắt hẳn khi liên kết có ?calm=1.
  * - Máy không có WebGL2 thì dùng vài cánh hoa CSS thay cho canvas.
  */
 'use strict';
 window.PetalsCanvas = (() => {
   const CELL = 160
-  const LAYERS = 8
+  const LAYERS = 12
+  const PETALS = 8
   const FIELDS = 12
   const LIMIT = 260
   const reduced = window.MotionChoice
@@ -35,7 +37,8 @@ void main() {
   gl_Position = vec4(at / view * vec2(2., -2.) + vec2(-1., 1.), 0., 1.);
   spot = vec3(corner * .5 + .5, place.w);
   float light = abs(dot(n, normalize(vec3(-.42, -.62, .66))));
-  tone = vec3(look.x, look.y, mix(.8, 1.1, light));
+  // look.z = 1 là kim loại: tối hẳn khi quay nghiêng, lóe sáng khi đối diện ánh sáng.
+  tone = vec3(look.x, look.y, mix(mix(.86, 1.1, light), .86 + 1.35 * light * light * light, look.z));
 }`
   const FRAGMENT = `#version 300 es
 precision mediump float;
@@ -66,6 +69,7 @@ void main() {
   // Cánh nhìn nghiêng (ô 6) và cánh xanh (ô 7) chỉ điểm xuyết.
   const LEAVES = [0, 0, 1, 2, 2, 3, 3, 4, 5, 5, 6, 7]
   const leaf = () => LEAVES[Math.floor(Math.random() * LEAVES.length)]
+  const flake = () => PETALS + Math.floor(Math.random() * (LAYERS - PETALS))
   const crowd = () => phone.matches ? 15 : 28
 
   /* Cánh ở gần chỉ bay sát hai mép để không che chữ. */
@@ -74,8 +78,10 @@ void main() {
   }
   function drift(i) {
     const depth = i % 7 === 3 ? random(1.6, 2.5) : random(.42, 1.12)
+    // Cứ mười mảnh thì một mảnh là vụn vàng, nhỏ và thưa.
+    const gold = i % 10 === 6
     const petal = {
-      depth, layer: leaf(), size: random(11, 17) * depth, alpha: depth > 1.3 ? .62 : .5 + depth * .42,
+      depth, layer: gold ? flake() : leaf(), size: random(11, 17) * depth * (gold ? .42 : 1), alpha: depth > 1.3 ? .62 : .5 + depth * .42,
       blur: depth > 1.3 ? depth + .7 : 0, fall: random(15, 30) * depth, sway: random(14, 38), phase: random(0, 6.3), pace: random(.35, .9),
       a: random(0, 6.3), b: random(0, 6.3), c: random(0, 6.3), da: random(-1, 1), db: random(.4, 1.3), dc: random(-.5, .5),
       curl: random(.5, 1.1), x: 0, y: random(-.1, 1.1) * height, vx: 0
@@ -86,7 +92,7 @@ void main() {
 
   function put(x, y, size, layer, a, b, c, curl, alpha, blur) {
     if (count >= LIMIT || alpha <= .004) return
-    data.set([x, y, size, layer, a, b, c, curl, alpha, blur, 0, 0], count * FIELDS)
+    data.set([x, y, size, layer, a, b, c, curl, alpha, blur, layer >= PETALS ? 1 : 0, 0], count * FIELDS)
     count += 1
   }
 
@@ -256,7 +262,6 @@ void main() {
     light.setAttribute('aria-hidden', 'true')
     canvas.after(light)
     const sync = () => { light.hidden = paused || reduced.matches || document.hidden }
-    reduced.addEventListener('change', sync)
     document.addEventListener('visibilitychange', sync)
     sync()
 
@@ -333,20 +338,21 @@ void main() {
   }
 
   function toss(petal) {
-    if (flying.length < 170) {
+    if (flying.length < 220) {
       flying.push({ layer: leaf(), a: random(0, 6.3), b: random(0, 6.3), c: random(0, 6.3), da: random(-6, 6), db: random(-5, 5), dc: random(-3, 3),
         curl: random(.5, 1.1), size: random(8, 17), wait: 0, drag: .2, weight: 150, blur: 0, ...petal })
     }
   }
 
-  /* Tung hoa từ một điểm. spread: độ mở của chùm hoa, 1 = tỏa đều mọi hướng. reach: bề ngang của nơi hoa bay ra. */
-  function burst(x, y, amount = 40, { power = 1, spread = .6, reach = 0 } = {}) {
+  /* Tung hoa từ một điểm. spread: độ mở của chùm hoa, 1 = tỏa đều mọi hướng. reach: bề ngang của nơi hoa bay ra. gold: phần vụn vàng. */
+  function burst(x, y, amount = 40, { power = 1, spread = .6, reach = 0, gold = .2 } = {}) {
     if (plain) return scatter(x, y, Math.min(amount, 8), reach)
     if (!running) return
     for (let i = Math.round(amount * quality); i > 0; i--) {
       const angle = -Math.PI / 2 + (Math.random() - .5) * Math.PI * 2 * spread
       const speed = random(170, 730) * power
-      toss({ x: x + (Math.random() - .5) * reach * 2, y, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed, life: random(1.6, 3.5) })
+      const shard = Math.random() < gold && { layer: flake(), size: random(3.2, 7), da: random(-9, 9), db: random(-8, 8), weight: 110 }
+      toss({ x: x + (Math.random() - .5) * reach * 2, y, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed, life: random(1.6, 3.5), ...shard })
     }
   }
   function burstFrom(node, amount, options) {
@@ -361,6 +367,16 @@ void main() {
     for (let i = Math.round(amount * quality); i > 0; i--) {
       toss({ x: random(-.05, 1.05) * width, y: random(-.25, -.03) * height, vx: random(-30, 60), vy: random(90, 240), wait: random(0, 2.4),
         life: random(4, 7), drag: .7, weight: 46, da: random(-2.6, 2.6), db: random(-2, 2) })
+    }
+  }
+
+  /* Dải vụn vàng và cánh hoa bị gió cuốn chéo qua màn hình, dùng khi sang chương mới. way: 1 từ trái, -1 từ phải. */
+  function stream(way = 1, amount = 34, gold = .6) {
+    if (plain || !running) return
+    for (let i = Math.round(amount * quality); i > 0; i--) {
+      const shard = Math.random() < gold
+      toss({ x: way > 0 ? -30 : width + 30, y: random(.34, 1.02) * height, vx: way * random(.75, 1.45) * width, vy: -random(.12, .5) * height, wait: random(0, .75),
+        life: random(1.5, 2.6), drag: .62, weight: 60, size: shard ? random(3, 6.4) : random(8, 15), layer: shard ? flake() : leaf(), da: random(-7, 7), db: random(-6, 6) })
     }
   }
 
@@ -455,10 +471,6 @@ void main() {
       }, { passive: true })
     }
     document.addEventListener('visibilitychange', () => (document.hidden ? stop() : start()))
-    reduced.addEventListener('change', () => {
-      if (reduced.matches) stop()
-      else start()
-    })
   }
 
   function setPaused(value) {
@@ -469,5 +481,5 @@ void main() {
   }
   function setDensity(value) { density = value }
 
-  return Object.freeze({ init, burst, burstFrom, shower, setDensity, setPaused, setLight })
+  return Object.freeze({ init, burst, burstFrom, shower, stream, setDensity, setPaused, setLight })
 })()

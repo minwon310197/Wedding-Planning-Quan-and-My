@@ -48,8 +48,6 @@ async function browserCheck(send, db) {
   try {
     browser = await chromium.launch({ headless: true, executablePath: process.env.WEDDING_BROWSER_EXECUTABLE })
     const context = await browser.newContext({ viewport: { width: 390, height: 844 } })
-    // Thiệp mở đủ hiệu ứng trên mọi máy, nên chọn sẵn mức ít chuyển động để kiểm tra chạy nhanh.
-    await context.addInitScript(() => localStorage.setItem('wedding-qm:motion:v1', 'calm'))
     const requests = []
     let loseReply = true
     let rejectSubmission = false
@@ -88,7 +86,8 @@ async function browserCheck(send, db) {
     page.setDefaultTimeout(6000)
     const open = () => page.locator('#openInvitation').click()
     const visit = async guest => {
-      await page.goto(base + '/thiep-cuoi.html?guest=' + encodeURIComponent(guest) + '#rsvp')
+      // calm=1: bỏ chuyển động để kiểm tra chạy nhanh.
+      await page.goto(base + '/thiep-cuoi.html?calm=1&guest=' + encodeURIComponent(guest) + '#rsvp')
       await open()
     }
     const choose = async (name, attending) => {

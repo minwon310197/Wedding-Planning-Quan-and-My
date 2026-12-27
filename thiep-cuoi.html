@@ -27,6 +27,8 @@
 <link rel="preload" as="style" href="./css/invitation.css">
 <link rel="preload" as="font" type="font/woff2" crossorigin href="./invitation/fonts/cormorant-garamond-latin-wght-normal.woff2">
 <link rel="preload" as="font" type="font/woff2" crossorigin href="./invitation/fonts/cormorant-garamond-vietnamese-wght-normal.woff2">
+<link rel="preload" as="image" href="./assets/generated/envelope-silk-tall.webp" media="(orientation: portrait)">
+<link rel="preload" as="image" href="./assets/generated/envelope-silk-wide.webp" media="(orientation: landscape)">
 <link rel="preload" as="image" href="./assets/generated/envelope-pocket.webp">
 <link rel="preload" as="image" href="./assets/generated/envelope-flap.webp">
 <link rel="preload" as="image" href="./assets/generated/wax-seal.webp">
@@ -109,9 +111,15 @@
 
 <!-- ============ MÀN HÌNH PHONG BÌ ============ -->
 <section id="envelopeScreen" class="envelope-screen" aria-labelledby="envelopeTitle">
+  <!-- Mặt bàn trải lụa, nắng xiên và hai cụm hoa thật ở hai góc. Lúc mở thư, ống kính tiến vào giữa hai cụm hoa. -->
   <div class="envelope-scenery" aria-hidden="true">
+    <div class="envelope-silk"></div>
     <div class="sunbeam"></div>
     <div class="leaf-shadow"></div>
+    <div class="envelope-frame"></div>
+    <div class="envelope-rays"></div>
+    <div class="envelope-bouquet is-top"></div>
+    <div class="envelope-bouquet is-bottom"></div>
   </div>
   <div class="envelope-stage">
     <div class="envelope-heading">
@@ -130,9 +138,10 @@
       <!-- Lớp nào có data-late chỉ lộ ra khi mở thư nên được tải sau cảnh đầu. -->
       <div class="envelope-body">
         <div class="envelope-back" data-late></div>
-        <div class="flap flap-inside" data-late><i class="seal-back"></i><i class="flap-lining"></i></div>
+        <div class="flap flap-inside" data-late><i class="seal-back"></i><i class="flap-lining"></i><span class="flap-sheen"><i></i></span></div>
         <div class="envelope-glow" data-late></div>
         <div class="envelope-card" aria-hidden="true" data-late>
+          <span class="card-sheen"><i></i></span>
           <span class="card-monogram" data-bind="couple.monogram"></span>
           <span class="card-photo"><img id="cardPhoto" alt="" width="640" height="960"></span>
           <span class="card-copy">
@@ -144,6 +153,7 @@
         <div class="envelope-shade"></div>
         <div class="flap flap-outside"></div>
         <div class="envelope-glint" aria-hidden="true"><i></i></div>
+        <div class="envelope-sprig" aria-hidden="true"></div>
         <div class="ribbon" aria-hidden="true">
           <div class="ribbon-track"><i class="ribbon-band"></i><i class="ribbon-band is-right"></i></div>
           <i class="bow-tail"></i><i class="bow-tail is-right"></i>
@@ -160,8 +170,6 @@
         Mở thiệp
       </button>
       <p class="envelope-hint">Bật loa để nghe nhạc nhé ♪</p>
-      <!-- Chỉ hiện khi máy của khách đang bật chế độ giảm chuyển động (js/motion-choice.js). -->
-      <button type="button" class="motion-choice" data-motion-choice="asked" hidden>Giảm chuyển động</button>
     </div>
   </div>
 </section>
@@ -174,10 +182,10 @@
 
   <section id="hero" class="hero" aria-labelledby="heroTitle">
     <div class="hero-scenery" aria-hidden="true">
-      <img class="hero-bough" src="./assets/generated/scene-bough.webp" alt="" width="1000" height="596" loading="lazy" decoding="async">
-      <img class="hero-foliage" src="./assets/generated/scene-foliage.webp" alt="" width="440" height="1247" loading="lazy" decoding="async">
-      <img class="hero-swallow" src="./assets/generated/scene-swallow-blue.webp" alt="" width="460" height="574" loading="lazy" decoding="async">
-      <img class="hero-swallow is-ivory" src="./assets/generated/scene-swallow-ivory.webp" alt="" width="460" height="575" loading="lazy" decoding="async">
+      <img class="hero-bough" src="./assets/generated/scene-bough.webp" alt="" width="1000" height="599" loading="lazy" decoding="async">
+      <img class="hero-foliage" src="./assets/generated/scene-foliage.webp" alt="" width="440" height="1321" loading="lazy" decoding="async">
+      <img class="hero-dove" src="./assets/generated/scene-dove-mate.webp" alt="" width="400" height="574" loading="lazy" decoding="async">
+      <img class="hero-dove is-first" src="./assets/generated/scene-dove.webp" alt="" width="400" height="580" loading="lazy" decoding="async">
     </div>
     <div class="hero-media" id="heroMedia">
       <div class="hero-frame">
@@ -202,7 +210,7 @@
         <a class="btn btn-primary" href="#rsvp">Xác nhận tham dự</a>
         <a class="btn btn-outline" href="#lich-trinh">Xem địa điểm</a>
       </div>
-      <button type="button" class="hero-cue" id="heroCue">Xem tiếp<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
+      <button type="button" class="hero-cue" id="heroCue">Kéo xuống để xem thêm<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
     </div>
   </section>
 
@@ -268,7 +276,7 @@
   <section id="lich-trinh" class="section event-section" aria-labelledby="scheduleTitle">
     <h2 class="section-title theatre-title" id="scheduleTitle">Thời gian &amp; Địa điểm</h2>
     <div class="theatre container" id="theatre">
-      <img class="theatre-swag" src="./assets/generated/floral-swag.webp" alt="" width="1100" height="221" loading="lazy" decoding="async">
+      <img class="theatre-swag" src="./assets/generated/floral-swag.webp" alt="" width="1100" height="172" loading="lazy" decoding="async">
       <article class="venue-card" id="dia-diem" aria-labelledby="venueTitle">
         <div class="theatre-view">
           <figure class="venue-photo">
@@ -493,9 +501,9 @@
 
   <footer id="loi-cam-on" class="finale" aria-labelledby="thanksTitle">
     <div class="finale-scenery" aria-hidden="true">
-      <img class="finale-swallow" src="./assets/generated/scene-swallow-blue.webp" alt="" width="460" height="574" loading="lazy" decoding="async">
-      <img class="finale-swallow is-ivory" src="./assets/generated/scene-swallow-ivory.webp" alt="" width="460" height="575" loading="lazy" decoding="async">
-      <img class="finale-foliage" src="./assets/generated/scene-foliage.webp" alt="" width="440" height="1247" loading="lazy" decoding="async">
+      <img class="finale-dove is-first" src="./assets/generated/scene-dove.webp" alt="" width="400" height="580" loading="lazy" decoding="async">
+      <img class="finale-dove" src="./assets/generated/scene-dove-mate.webp" alt="" width="400" height="574" loading="lazy" decoding="async">
+      <img class="finale-foliage" src="./assets/generated/scene-foliage.webp" alt="" width="440" height="1321" loading="lazy" decoding="async">
     </div>
     <div class="finale-layout">
       <figure class="finale-media">
@@ -523,7 +531,6 @@
           <span class="name" data-bind="couple.bride"></span>
         </p>
         <a class="btn btn-outline" href="#hero">Lên đầu trang ↑</a>
-        <button type="button" class="motion-choice" data-motion-choice>Giảm chuyển động</button>
       </div>
     </div>
   </footer>
@@ -532,8 +539,8 @@
 <!-- ============ THÀNH PHẦN NỔI ============ -->
 <div class="scroll-thread" aria-hidden="true"></div>
 <canvas id="petalsCanvas" class="petals-canvas" aria-hidden="true"></canvas>
-<!-- Lớp voan phủ thoáng qua khi khách nhảy tới một mục ở xa. -->
-<div class="page-veil" id="pageVeil" aria-hidden="true"></div>
+<!-- Tấm lụa kéo ngang màn hình khi khách nhảy tới một mục ở xa. -->
+<div class="page-veil" id="pageVeil" aria-hidden="true"><i></i></div>
 
 <button type="button" class="vinyl" id="musicToggle" aria-pressed="false" aria-label="Bật nhạc nền" hidden>
   <span class="vinyl-disc" aria-hidden="true"></span>

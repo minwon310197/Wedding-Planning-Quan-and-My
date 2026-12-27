@@ -158,7 +158,7 @@
 
   // Giữ các từ ghép tiếng Việt và cụm ngắn trên cùng một hàng ở mọi kích thước màn hình.
   const COMPOUND_TERMS = [
-    'TP\\.\\s+Hồ Chí Minh', 'Hồ Chí Minh', 'Hoàng Văn Thụ', 'Đức Nhuận', 'Tân Sơn Nhất', 'Sảnh Topaz',
+    'Số \\d+ Hoàng Văn Thụ', 'Phường Đức Nhuận', 'Tân Sơn Nhất Pavillon', 'TP\\.\\s+Hồ Chí Minh', 'Hồ Chí Minh', 'Hoàng Văn Thụ', 'Đức Nhuận', 'Tân Sơn Nhất', 'Sảnh Topaz',
     'Google Maps', 'Quân\\s*&\\s*My', 'Save the date', 'Thank you', 'Đinh Mùi', 'Họ và tên',
     'Số \\d+', 'Tầng \\d+', 'Tháng \\d+', 'Mùng \\d+', '\\d+ người',
     'chúng mình', 'đám cưới', 'tiệc cưới', 'ngày cưới', 'thiệp cưới', 'thiệp mời', 'thiệp mẫu',
@@ -220,6 +220,12 @@
       if (cursor < textValue.length) frag.append(textValue.slice(cursor))
       node.replaceWith(frag)
     }
+  }
+
+  /* Địa chỉ chỉ xuống hàng giữa hai phần, không bao giờ gãy giữa "Phường Đức Nhuận", dù chủ thiệp ghi nơi nào. */
+  function keepParts(node) {
+    const parts = node.textContent.match(/[^,·]+[,·]*/g) ?? []
+    node.replaceChildren(...parts.flatMap((part, i) => [i ? ' ' : '', el('span', 'nw-part', part.trim())]))
   }
 
   function svgIcon(paths, className) {
@@ -1119,6 +1125,7 @@
     const place = text(venue.name).replace(/^Trung tâm hội nghị & tiệc cưới\s+/i, '')
     $('.venue-name').textContent = [text(venue.floor), place].filter(Boolean).join(', ')
     $('#heroPlace').textContent = [$('#venueTitle').textContent, place].filter(Boolean).join(' · ')
+    for (const node of $$('.venue-name, .venue-address, #heroPlace')) keepParts(node)
     const directions = $('#directionsLink')
     directions.href = httpsUrl(venue.mapsUrl, GOOGLE_HOSTS) ||
       'https://www.google.com/maps/dir/?api=1&destination=' + encodeURIComponent(text(venue.mapsQuery) || text(venue.address))
@@ -1491,10 +1498,21 @@
     let sourceState = useCloud || url ? 'loading' : 'ready'
     const emptyText = custom && model.websiteFieldsFor(publication, 'wishes').empty || empty.textContent
     const message = form.elements.message
-    if (guestName) $('#wishName').value = guestName
     message.addEventListener('input', () => { status.hidden = true })
 
     const clean = (value, max) => (typeof value === 'string' ? value.replace(/[ \t]+/g, ' ').trim().slice(0, max) : '')
+
+    // Tên ghi ở phần xác nhận tự điền sang đây. Khách đã tự sửa ô này thì giữ nguyên ý khách, xóa trống thì lại điền theo.
+    const rsvpName = $('#rsvpName')
+    const wishName = form.elements.name
+    let borrowed = guestName
+    function borrowName() {
+      if (wishName.value && wishName.value !== borrowed) return
+      wishName.value = borrowed = clean(rsvpName.value, 60)
+    }
+    rsvpName.addEventListener('input', borrowName)
+    borrowName()
+
     const wishKey = w => clean(w && w.name, 60) + '\n' + clean(w && w.message, 500)
     function card(wish, fresh) {
       const li = el('li', 'wish' + (fresh ? ' is-new' : ''))
@@ -1731,11 +1749,6 @@
     document.addEventListener('visibilitychange', () => {
       scheduleTurn()
       scheduleRefresh()
-    })
-    reducedMotion.addEventListener('change', () => {
-      stopAnimation()
-      showSpread()
-      scheduleTurn()
     })
     new IntersectionObserver(([entry]) => {
       inView = entry.isIntersecting && entry.intersectionRatio >= .28
@@ -2103,7 +2116,6 @@
     opened = true
     if (window.WeddingMusic) {
       WeddingMusic.play()
-      WeddingMusic.cue('needle')
     }
     if (reducedMotion.matches) {
       reveal()
@@ -2114,8 +2126,8 @@
     screen.classList.add('is-calling')
     await Promise.race([letterLoaded, pause(3000)])
     screen.classList.remove('is-calling')
-    // Đợi kim đĩa chạm xong, tiếng lụa và giấy đi cùng lúc nắp thư nâng lên.
-    window.WeddingMusic?.cue('letter', 900)
+    // Một bản thu liền mạch, từng tiếng khớp với từng nhịp trong playOpening().
+    window.WeddingMusic?.cue('opening')
     await Motion.playOpening(screen, () => reveal(true))
     screen.hidden = true
   }

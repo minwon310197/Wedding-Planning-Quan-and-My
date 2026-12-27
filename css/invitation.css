@@ -488,6 +488,21 @@ a, button, label { -webkit-tap-highlight-color: transparent; touch-action: manip
 .schedule-item:nth-child(even) .schedule-time { color: var(--rose); }
 .schedule-title { font: 600 clamp(1.45rem, 1.2rem + 1vw, 2rem)/1.2 var(--font-serif); }
 .schedule-desc { grid-column: 2; margin-top: .15rem; color: var(--ink-soft); font-size: var(--fs-small); line-height: 1.55; text-wrap: pretty; }
+.photobooth-guide { margin-top: 1rem; border: 1px solid var(--blush-200); border-radius: var(--radius-md); background: var(--blush-50); text-align: left; }
+.photobooth-guide summary {
+  display: flex; align-items: center; gap: .65rem; padding: .8rem 1rem; cursor: pointer;
+  list-style: none; color: var(--rose); font: 600 clamp(1.3rem, 2.3vw, 1.55rem)/1.15 var(--font-serif);
+}
+.photobooth-guide summary::-webkit-details-marker { display: none; }
+.photobooth-guide summary svg { flex: none; width: 1.6rem; height: 1.6rem; }
+.photobooth-guide summary::after {
+  content: ""; flex: none; width: .45rem; height: .45rem; margin: 0 .2rem 0 auto;
+  border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: rotate(45deg);
+}
+.photobooth-guide[open] summary::after { transform: rotate(225deg); }
+.photobooth-guide ol { display: grid; gap: .65rem; padding: .55rem 1rem 1rem 2.35rem; list-style: decimal; color: var(--ink-soft); font-size: var(--fs-small); line-height: 1.55; }
+.photobooth-guide li::marker { font-weight: 600; color: var(--rose); }
+.photobooth-guide strong { color: var(--ink); font-weight: 600; }
 .dress-code { margin-top: 1.4rem; }
 /* Mẫu vải satin cắt mép răng cưa, xòe ra như xấp mẫu của thợ may. */
 .swatches { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem .4rem; margin: 0 auto .8rem; max-width: 21rem; text-align: center; }

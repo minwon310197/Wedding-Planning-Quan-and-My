@@ -245,6 +245,16 @@
     mask: linear-gradient(180deg, #000 66%, rgba(0, 0, 0, .5) 80%, rgba(0, 0, 0, .14) 91%, transparent);
   }
 }
+/* Ảnh cổng tan mép theo đúng khung .is-gate .hero-frame trong css/invitation.css. */
+.card-photo.is-gate { -webkit-mask: none; mask: none; }
+@media (max-width: 720px) {
+  .card-photo.is-gate {
+    -webkit-mask: linear-gradient(180deg, #000 82%, rgba(0, 0, 0, .88) 86%, rgba(0, 0, 0, .42) 89.5%, rgba(0, 0, 0, .12) 92.5%, transparent 96%), linear-gradient(90deg, transparent, rgba(0, 0, 0, .5) 4%, #000 9%, #000 91%, rgba(0, 0, 0, .5) 96%, transparent);
+    -webkit-mask-composite: source-in;
+    mask: linear-gradient(180deg, #000 82%, rgba(0, 0, 0, .88) 86%, rgba(0, 0, 0, .42) 89.5%, rgba(0, 0, 0, .12) 92.5%, transparent 96%), linear-gradient(90deg, transparent, rgba(0, 0, 0, .5) 4%, #000 9%, #000 91%, rgba(0, 0, 0, .5) 96%, transparent);
+    mask-composite: intersect;
+  }
+}
 .card-monogram {
   display: grid;
   justify-items: center;

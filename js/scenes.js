@@ -1,6 +1,6 @@
 /*
  * Chuyển cảnh của thiệp cưới: nền lụa đổi sắc theo từng mục, nội dung nhẹ nhàng hiện lên, nhảy giữa các mục.
- * Hiệu ứng riêng của từng phần (tiêu đề, bướm, cánh hoa, rèm, đèn lồng) nằm trong js/effects.js.
+ * Hiệu ứng riêng của từng phần (tiêu đề, tên hai bạn, voan, khu vườn lên đèn) nằm trong js/effects.js.
  * - Mỗi phần chạy một lần. Không cảnh nào giữ màn hình hay chạy theo tay cuộn.
  * - Chỉ dùng transform và opacity nên trình duyệt tự chạy trên GPU; xong thì trả lại phần tử như chưa có gì.
  * - Khách vuốt thật nhanh hoặc liên kết có ?calm=1 thì nội dung hiện ngay, không phải chờ.
@@ -16,7 +16,7 @@ window.InvitationScenes = (() => {
   // Chỉ dùng cho bố cục. Hiệu ứng giống nhau trên mọi thiết bị.
   const compact = window.matchMedia('(max-width: 1024px), (pointer: coarse)')
   const wait = ms => new Promise(resolve => setTimeout(resolve, ms))
-  const OUT = 'cubic-bezier(.19,.84,.24,1)'
+  const SILK = 'cubic-bezier(.22,.7,.2,1)'
   const SOFT = 'cubic-bezier(.45,.05,.2,1)'
 
   function make(tag, className) {
@@ -78,10 +78,10 @@ window.InvitationScenes = (() => {
   }
 
   // ---------- Hiện lên khi cuộn tới ----------
-  const RISING = '.letter, .section .eyebrow, .portrait, .big-date, .countdown-wrap, .calendar-card, .venue-card, ' +
+  const RISING = '.hero-note p, .letter, .section .eyebrow, .portrait, .big-date, .countdown-wrap, .calendar-card, .venue-card, ' +
     '.event-agenda > .card-title, .schedule-item, .dress-code .card-title, .swatches, .dress-note, .rsvp-heading .lead, .rsvp-grid, ' +
-    '.guestbook-spread, .wish-desk, .gifting, .milestone, .media-collections, .gallery-item, .media-more, #filmTitle, .film-card, ' +
-    '.photo-details-film, .finale .lead'
+    '.guestbook-spread, .wish-desk, .gifting, .milestone, .media-collections, .gallery-item, .media-more, .film-card, ' +
+    '.photo-details-film'
   // Ảnh nằm trong khung cắt mép thì lùi nhẹ về đúng cỡ trong lúc khung hiện lên.
   const FRAMED = '.portrait-photo img, .venue-photo img, .gallery-sheet img, .film-frame img'
   const waiting = new Map()
@@ -94,10 +94,10 @@ window.InvitationScenes = (() => {
   /* Dựng sẵn khung hình đầu khi phần tử còn ở dưới màn hình, để lúc lọt vào không phải vẽ gấp. */
   function arm(node) {
     if (done.has(node) || waiting.has(node)) return
-    const motions = [node.animate([{ opacity: 0, transform: 'translateY(24px)' }, {}], { duration: 1050, easing: OUT, fill: 'backwards' })]
+    const motions = [node.animate([{ opacity: 0, transform: 'translateY(18px)' }, {}], { duration: 1350, easing: SILK, fill: 'backwards' })]
     for (const photo of $$(FRAMED, node)) {
       const size = parseFloat(getComputedStyle(photo).scale) || 1
-      motions.push(photo.animate([{ scale: String(size * 1.08) }, { scale: String(size) }], { duration: 1900, easing: OUT, fill: 'backwards' }))
+      motions.push(photo.animate([{ scale: String(size * 1.07) }, { scale: String(size) }], { duration: 2800, easing: SILK, fill: 'backwards' }))
     }
     for (const motion of motions) motion.pause()
     waiting.set(node, motions)
@@ -161,17 +161,33 @@ window.InvitationScenes = (() => {
     $$('.gallery-item', gallery).forEach((tile, i) => { if (i < 9) show(tile, Math.min(i, 5) * 60) })
   }
 
-  /* Lời cảm ơn: tên hai bạn được viết ra khi khách đọc tới. */
+  /* Lời cảm ơn: chữ "Thank you" (js/effects.js), câu cảm ơn, chiếc nơ rồi tên hai bạn lần lượt hiện ra khi khách đọc tới. */
   function sign(scene) {
-    const content = $('.finale-content', scene)
+    const content = $('.finale-content', scene), word = $('.eyebrow', scene)
     if (!content || scene.closest('[hidden]')) return
-    const observer = new IntersectionObserver(entries => {
-      if (!entries.some(entry => entry.isIntersecting)) return
-      observer.disconnect()
+    let resting = 0
+    const start = () => {
+      clearTimeout(resting)
+      arrived.disconnect()
+      paused.disconnect()
+      // Safari có thể báo thêm một lần sau khi đã ngắt.
+      if (scene.classList.contains('is-signed')) return
       scene.classList.add('is-signed')
-      window.PetalsCanvas?.shower(phone.matches ? 54 : 90)
-    }, { threshold: .4 })
-    observer.observe(content)
+      // js/effects.js viết chữ "Thank you" đúng lúc này, để tên hai bạn được viết sau lời cảm ơn.
+      scene.dispatchEvent(new Event('signed'))
+      window.PetalsCanvas?.shower(phone.matches ? 14 : 24)
+    }
+    // Viết khi khách kéo tới nơi, hoặc khi khách dừng tay mà chữ đã nằm trọn trong màn hình.
+    const arrived = new IntersectionObserver(entries => {
+      if (entries.some(entry => entry.isIntersecting)) start()
+    }, { rootMargin: '0px 0px -42% 0px' })
+    const paused = new IntersectionObserver(entries => {
+      clearTimeout(resting)
+      if (entries[entries.length - 1].intersectionRatio >= .8) resting = setTimeout(start, 700)
+      // Phần còn lại là lề của mặt nạ chữ (.fx-ink). Trên điện thoại chừa thêm chỗ cho thanh menu ở đáy.
+    }, { rootMargin: '0px 0px -' + (phone.matches ? 12 : 4) + '% 0px', threshold: .8 })
+    arrived.observe(content)
+    if (word) paused.observe(word)
   }
 
   // ---------- Dựng ----------
@@ -222,13 +238,13 @@ window.InvitationScenes = (() => {
     const pull = (from, to, duration, easing) => silk.animate([{ transform: 'translateY(' + from * way + '%)' }, { transform: 'translateY(' + to * way + '%)' }], { duration, easing, fill: 'both' })
     veil.style.visibility = 'visible'
     window.WeddingMusic?.cue('veil')
-    const cover = pull(112, 0, 420, 'cubic-bezier(.5,.05,.3,1)')
+    const cover = pull(112, 0, 480, 'cubic-bezier(.45,.05,.3,1)')
     await cover.finished.catch(() => {})
     window.InvitationEffects?.settled()
     window.scrollTo({ top, behavior: 'instant' })
     // Đợi hai khung hình cho mục mới kịp bày ra dưới tấm lụa.
     await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))
-    const open = pull(0, -112, 640, 'cubic-bezier(.6,0,.3,1)')
+    const open = pull(0, -112, 820, 'cubic-bezier(.5,0,.25,1)')
     cover.cancel()
     await open.finished.catch(() => {})
     open.cancel()
@@ -278,7 +294,7 @@ window.InvitationScenes = (() => {
     clearTimeout(festive)
     festive = setTimeout(() => document.body.classList.remove('is-festive'), 6500)
   }
-  /* Thẻ hồi đáp chui vào phong bì, nắp gập xuống, dấu sáp đóng lên rồi thư bay đi cùng cánh hoa. */
+  /* Thẻ hồi đáp trượt vào phong bì, nắp gập xuống, dấu sáp đóng lên rồi thư nhẹ nhàng bay đi trong bụi vàng. */
   async function mailReply(card, cheer) {
     if (!on) return
     const flight = make('div', 'reply-flight')
@@ -290,7 +306,7 @@ window.InvitationScenes = (() => {
     const hinge = { duration: 620, delay: 980, easing: 'cubic-bezier(.4,0,.3,1)', fill: 'both' }
     card.classList.add('is-mailing')
     if (cheer) celebrate()
-    play(flight, [{ opacity: 0, transform: 'translateY(40px) scale(.92)' }, { opacity: 1, transform: 'none' }], 460, 0, OUT)
+    play(flight, [{ opacity: 0, transform: 'translateY(24px) scale(.96)' }, { opacity: 1, transform: 'none' }], 620, 0, SILK)
     play(part('card'), [{ transform: 'translateY(-84%)' }, { transform: 'translateY(-90%)', offset: .25 }, { transform: 'none' }], 940, 160)
     // Đổi mặt nắp thư lúc nắp dựng thẳng đứng, giống lúc mở phong bì.
     part('lining').animate([{ transform: 'none', opacity: 1 }, { transform: 'rotateX(-90deg)', opacity: 1, offset: .5 },
@@ -298,44 +314,34 @@ window.InvitationScenes = (() => {
     part('flap').animate([{ transform: 'rotateX(180deg)', opacity: 0 }, { transform: 'rotateX(90deg)', opacity: 0, offset: .5 },
       { transform: 'rotateX(90deg)', opacity: 1, offset: .5 }, { transform: 'rotateX(0deg)', opacity: 1 }], hinge)
     play(part('shade'), [{ opacity: 0 }, { opacity: 1 }], 400, 1240)
-    play(part('seal'), [{ opacity: 0, transform: 'scale(2.4) rotate(-20deg)' }, { opacity: 1, transform: 'none' }], 340, 1540, 'cubic-bezier(.5,0,.8,.6)')
-    play(flight, [{ rotate: '0deg', scale: '1' }, { rotate: '-1.4deg', scale: '.97' }, { rotate: '0deg', scale: '1' }], 300, 1860, 'ease-out')
-    await wait(2080)
-    if (cheer) window.PetalsCanvas?.burstFrom(flight, 44, { power: .95, spread: .8 })
+    play(part('seal'), [{ opacity: 0, transform: 'scale(1.5)' }, { opacity: 1, transform: 'none' }], 460, 1500, 'cubic-bezier(.4,0,.5,1)')
+    play(flight, [{ scale: '1' }, { scale: '.985' }, { scale: '1' }], 420, 1900, 'ease-in-out')
+    await wait(2180)
+    if (cheer) window.PetalsCanvas?.burstFrom(flight, 26, { power: .7, spread: .8, reach: flight.offsetWidth * .3, gold: .7 })
     const away = play(flight, [
       { transform: 'none', opacity: 1 },
-      { transform: 'translate(-3vw, 26px) rotate(-5deg) scale(.96)', opacity: 1, offset: .24 },
-      { transform: 'translate(46vw, -78vh) rotate(16deg) scale(.34)', opacity: 0 }
-    ], 1050, 0, 'cubic-bezier(.5,.02,.6,.9)')
-    await wait(560)
+      { transform: 'translate(2vw, -14vh) rotate(2deg) scale(.9)', opacity: 1, offset: .42 },
+      { transform: 'translate(12vw, -52vh) rotate(6deg) scale(.6)', opacity: 0 }
+    ], 1700, 0, 'cubic-bezier(.45,.02,.5,1)')
+    await wait(900)
     card.classList.remove('is-mailing')
     away.finished.catch(() => {}).then(() => flight.remove())
   }
 
-  /* Lời chúc gấp thành máy bay giấy, lượn một vòng rồi đáp vào sổ. */
-  async function mailWish(from, to) {
+  /* Lời chúc hóa thành hai sợi sáng, lượn chéo qua nhau rồi hội lại trên trang sổ. */
+  function mailWish(from, to) {
     if (!on) return
-    const start = from.getBoundingClientRect()
-    const end = to.getBoundingClientRect()
-    const plane = make('i', 'wish-plane')
-    plane.style.left = start.left + start.width / 2 + 'px'
-    plane.style.top = start.top + 'px'
-    document.body.append(plane)
     celebrate()
-    const x = end.left + end.width * .5 - start.left - start.width / 2
-    const y = Math.max(-window.innerHeight * .8, end.top + end.height * .5 - start.top)
-    const at = (share, side, angle, size, extra) => ({
-      transform: 'translate(' + (x * share + side * window.innerWidth) + 'px,' + y * (extra ?? share) + 'px) rotate(' + angle + 'deg) scale(' + size + ')'
-    })
-    const motion = plane.animate([
-      { ...at(0, 0, 8, .3), opacity: 0 },
-      { ...at(.1, .06, -14, 1), opacity: 1, offset: .18 },
-      { ...at(.4, .24, -34, 1.1), opacity: 1, offset: .46 },
-      { ...at(.8, .08, -96, .95, .98), opacity: 1, offset: .72 },
-      { ...at(1, 0, -160, .4), opacity: 0 }
-    ], { duration: 1700, easing: 'ease-in-out', fill: 'both' })
-    await motion.finished.catch(() => {})
-    plane.remove()
+    const middle = (node, share) => {
+      const box = node.getBoundingClientRect()
+      return [box.left + box.width / 2 + window.scrollX, box.top + box.height * share + window.scrollY]
+    }
+    const [x, y] = middle(from, .3), end = middle(to, .5)
+    const bend = Math.min(190, window.innerWidth * .4)
+    for (const side of [-1, 1]) {
+      window.PetalsCanvas?.draw([[x, y], [x + side * bend, y - 130], [end[0] - side * bend, end[1] - 150], end], 2100,
+        { rose: side > 0, weight: 1.15, dust: 1.5, done: side > 0 && ((px, py) => window.PetalsCanvas.shimmer(px, py, 20, { reach: 70, rise: 26 })) })
+    }
   }
 
   function prepare(main) {

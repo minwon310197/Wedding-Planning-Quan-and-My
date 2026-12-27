@@ -243,8 +243,9 @@ window.WEDDING_DATA = Object.freeze({
     thiepTrenBan: './assets/photos/thiep-cuoi/bo-anh/trang-tri-thiep-tren-ban.webp',
     hoaTrenBan: './assets/photos/thiep-cuoi/bo-anh/trang-tri-hoa-tren-ban.webp',
     doiNhan: './assets/photos/thiep-cuoi/bo-anh/trang-tri-doi-nhan.webp',
-    heroDesktop: './assets/photos/thiep-cuoi/cover.webp',
-    heroMobile: './assets/photos/thiep-cuoi/cover-mobile.webp',
+    // Ảnh cổng 60 x 90 không chữ, dựng bằng art/gate/build.py. Chữ nằm trong .hero-lettering của thiep-cuoi.html.
+    heroDesktop: './assets/photos/thiep-cuoi/anh-cong-1440.webp',
+    heroMobile: './assets/photos/thiep-cuoi/anh-cong-1080.webp',
     footer: './assets/photos/thiep-cuoi/closing.webp',
     footerWide: './assets/photos/thiep-cuoi/closing-wide.webp',
     footerMobile: './assets/photos/thiep-cuoi/closing-mobile.webp',

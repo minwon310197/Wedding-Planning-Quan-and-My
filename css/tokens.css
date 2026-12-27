@@ -164,6 +164,7 @@
   --radius-sm: 6px;
   --content: min(100% - 2.5rem, 70rem);
   --ease-out: cubic-bezier(.19, .84, .24, 1);
+  --ease-silk: cubic-bezier(.22, .7, .2, 1);
   --ease-soft: cubic-bezier(.45, .05, .2, 1);
   --ease-spring: cubic-bezier(.3, 1.5, .5, 1);
 }

@@ -1,9 +1,10 @@
 /*
- * Hiệu ứng riêng của từng phần thiệp: gió đưa cánh hoa sang phần mới, đôi bướm giấy bay theo khách, tiêu đề
- * hiện từng chữ, khung vòm mở ra, vườn đêm lên đèn, rèm sảnh tiệc kéo lên, ảnh thả xuống dải lụa, lời cảm ơn được viết ra.
+ * Hiệu ứng riêng của từng phần thiệp, cùng một chất liệu: ánh sáng, voan mỏng và chỉ vàng.
+ * - Mọi thứ sáng dần lên và trôi nhẹ về chỗ. Không nảy, không xoay, không bung mạnh.
+ * - Sang chương mới, hai sợi sáng lượn vào từ hai phía rồi gặp nhau dưới tiêu đề, nhành hồng vàng nở ra từ điểm gặp ấy.
+ *   Tên hai bạn và chữ "Thank you" được viết ra bằng ánh sáng, ảnh chân dung hiện ra khi lớp voan được vén lên.
  * - Mỗi hiệu ứng chạy một lần khi khách cuộn tới, giống nhau trên mọi thiết bị. Không giữ màn hình, không lái tay cuộn.
- * - Chỉ dùng transform, opacity và clip-path. Hoạt cảnh được dựng khi phần tử sắp vào màn hình, chạy xong thì trả lại
- *   phần tử như cũ, nên lúc đọc máy gần như không phải làm gì.
+ * - Hoạt cảnh được dựng khi phần tử sắp vào màn hình, chạy xong thì trả lại phần tử như cũ, nên lúc đọc máy gần như không phải làm gì.
  * - Liên kết có ?calm=1 (js/motion-choice.js) thì mọi thứ đứng yên và hiện đủ.
  */
 'use strict';
@@ -12,9 +13,9 @@ window.InvitationEffects = (() => {
   const $$ = (selector, root = document) => Array.from(root.querySelectorAll(selector))
   const calm = window.MotionChoice
   const phone = window.matchMedia('(max-width: 720px)')
-  const OUT = 'cubic-bezier(.19,.84,.24,1)'
-  const SPRING = 'cubic-bezier(.34,1.56,.64,1)'
-  const SOFT = 'cubic-bezier(.45,.05,.2,1)'
+  // SILK: trôi về chỗ rồi lắng xuống. FLOW: vén lên, kéo ngang.
+  const SILK = 'cubic-bezier(.22,.7,.2,1)'
+  const FLOW = 'cubic-bezier(.5,.05,.2,1)'
   const random = (from, to) => from + Math.random() * (to - from)
   const wait = ms => new Promise(resolve => setTimeout(resolve, ms))
   function make(tag, className, host) {
@@ -28,7 +29,10 @@ window.InvitationEffects = (() => {
     node.setAttribute('aria-hidden', 'true')
     return node
   }
-  const play = (node, frames, duration, delay = 0, easing = OUT) => node.animate(frames, { duration, delay, easing, fill: 'backwards' })
+  const play = (node, frames, duration, delay = 0, easing = SILK) => node.animate(frames, { duration, delay, easing, fill: 'backwards' })
+  /* Kiểu hiện chung: sáng dần và nổi lên vài pixel. */
+  const float = (node, duration, delay, rise = 12) => play(node, [{ opacity: 0, transform: 'translateY(' + rise + 'px)' }, { opacity: 1, transform: 'none' }], duration, delay)
+  const still = () => calm.matches || document.hidden || Boolean($('dialog[open]'))
 
   // ---------- Hẹn giờ theo khung nhìn ----------
   /*
@@ -59,201 +63,99 @@ window.InvitationEffects = (() => {
     for (const { target, isIntersecting } of entries) if (isIntersecting) begin(target)
   }, { rootMargin: '0px 0px -' + bottom + '% 0px' })
   const soon = watcher(11)
-  // Lời cảm ơn chờ tới khi khách thật sự đến nơi mới viết ra.
-  const later = watcher(42)
+  // Tiêu đề chờ lên cao hơn một chút để khách thấy trọn hai sợi sáng gặp nhau.
+  const titled = watcher(17)
   function drop(node) {
     acts.delete(node)
-    for (const observer of [near, soon, later]) observer.unobserve(node)
+    for (const observer of [near, soon, titled]) observer.unobserve(node)
   }
-  function stage(node, build, start) {
+  /* eye là null khi hoạt cảnh được gọi bằng begin() từ nơi khác. */
+  function stage(node, build, start, eye = soon) {
     if (!node) return
     if (acts.has(node)) return acts.get(node).push({ build, start })
     acts.set(node, [{ build, start }])
     near.observe(node)
-    const eye = node.matches('.finale-content') ? later : soon
-    eye.observe(node)
+    eye?.observe(node)
   }
 
-  // ---------- Cánh hoa ----------
-  let air
-  function petal(size, frames, options) {
-    if (air.childElementCount > (phone.matches ? 70 : 110)) return
-    const node = make('i', 'fx-petal', air)
-    node.style.cssText = 'width:' + size + 'px;height:' + size + 'px;--row:' + Math.floor(random(0, 8)) / 11 * 100 + '%'
-    const motion = node.animate(frames, { fill: 'both', ...options })
-    motion.onfinish = motion.oncancel = () => node.remove()
-  }
-  const at = (x, y, turn, scale = 1) => 'translate3d(' + x.toFixed(1) + 'px,' + y.toFixed(1) + 'px,0) rotate(' + turn.toFixed(0) + 'deg) scale(' + scale + ')'
-  const still = () => calm.matches || document.hidden || Boolean($('dialog[open]'))
-
-  /*
-   * Một dải nhỏ bay chéo qua rồi mất. veil: lọn voan, gold: vụn vàng lá, drift: luồng cánh hoa hồng.
-   * grand: tấm voan phủ kín màn hình, chỉ dùng một lần khi mở thư. Lúc cuộn, dải bay ngang tầm tiêu đề và nhỏ hơn nửa màn hình
-   * để không che chữ khách đang đọc. way: 1 từ trái sang, -1 từ phải sang. Chỉ một ảnh trượt bằng transform nên điện thoại chạy nhẹ.
-   */
-  const sheetUrl = kind => new URL('./assets/generated/scene-' + kind + '.webp', document.baseURI).href
-  const VEIL = sheetUrl('veil')
-  function sweep(kind, way = 1, delay = 0, grand = false) {
-    release()
-    const sheet = make('i', 'fx-sweep is-' + kind + (grand ? ' is-grand' : ''), air)
-    const side = grand ? innerWidth * 1.15 + sheet.offsetWidth / 2 : innerWidth / 2 + Math.max(sheet.offsetWidth, sheet.offsetHeight) * .6
-    const lift = innerHeight * (grand ? .42 : .14), full = kind === 'veil' && !grand ? .8 : 1
-    const pose = (x, y, turn, size) => 'translate3d(' + (way * x).toFixed(0) + 'px,' + y.toFixed(0) + 'px,0) rotate(' + way * turn + 'deg) scale(' + way * size + ',' + size + ')'
+  // ---------- Voan, ánh sáng, nét chữ ----------
+  const VEIL = new URL('./assets/generated/scene-veil.webp', document.baseURI).href
+  /* Tấm voan lớn bay chéo qua màn hình, chỉ dùng một lần khi mở thư. Một ảnh trượt bằng transform nên điện thoại chạy nhẹ. */
+  function unveil(delay) {
+    const air = layer('fx-air', document.body), sheet = make('i', '', air)
+    const side = innerWidth * 1.15 + sheet.offsetWidth / 2, lift = innerHeight * .42
+    const pose = (x, y, turn, size) => 'translate3d(' + x.toFixed(0) + 'px,' + y.toFixed(0) + 'px,0) rotate(' + turn + 'deg) scale(' + size + ')'
     const motion = sheet.animate([
-      { transform: pose(-side, lift, 14, .86), opacity: .9 * full },
-      { transform: pose(0, 0, -2, 1), opacity: full, offset: .5 },
-      { transform: pose(side, -lift, -16, 1.18), opacity: .9 * full }
-    ], { duration: grand ? 1900 : 2400, delay, easing: 'cubic-bezier(.42,.12,.5,.92)', fill: 'both' })
-    motion.onfinish = motion.oncancel = () => sheet.remove()
+      { transform: pose(-side, lift, 12, .9), opacity: .9 },
+      { transform: pose(0, 0, -2, 1), opacity: 1, offset: .5 },
+      { transform: pose(side, -lift, -14, 1.14), opacity: .9 }
+    ], { duration: 2100, delay, easing: 'cubic-bezier(.42,.12,.5,.92)', fill: 'both' })
+    motion.onfinish = motion.oncancel = () => air.remove()
+  }
+
+  /* Một vệt sáng lướt chậm qua khung ảnh. */
+  function sheen(host, duration, delay) {
+    const pane = layer('fx-sheen', host)
+    const motion = make('i', '', pane).animate([{ transform: 'translateX(-110%)' }, { transform: 'translateX(250%)' }], { duration, delay, easing: 'cubic-bezier(.45,.1,.45,.95)', fill: 'both' })
+    motion.onfinish = motion.oncancel = () => pane.remove()
+    return motion
   }
 
   /*
-   * Sang chương mới: mỗi chương một kiểu (lọn voan, vụn vàng lá, luồng cánh hoa) và một tiếng rất khẽ của riêng nó khi khách đang bật nhạc.
-   * Dải bay và tiếng chỉ có ở lần đầu tới chương đó. Cuộn lại thì chỉ còn vài cánh hoa, không có tiếng.
+   * Chữ lộ dần từ trái sang với mép mềm, như đang được viết. Mặt nạ rộng 2,6 lần chữ,
+   * nên mép sáng chỉ nằm trong chữ ở quãng 19% tới 81% của nhịp; đầu bút sáng trong scribe() đi đúng quãng ấy.
    */
-  let lastPass = 0, passing
-  function passage(kind, down, fresh) {
-    if (still() || performance.now() - lastPass < 1500) return false
-    lastPass = performance.now()
-    const way = down ? 1 : -1
-    // Trong lúc chuyển cảnh, hoa và vụn vàng bay trước nội dung; xong thì lùi lại sau chữ.
-    document.body.classList.add('is-passing')
-    clearTimeout(passing)
-    passing = setTimeout(() => document.body.classList.remove('is-passing'), 2300)
-    window.PetalsCanvas?.stream(way, phone.matches ? 12 : 22, kind === 'gold' ? .8 : .4)
-    if (!fresh) return false
-    window.WeddingMusic?.cue(kind)
-    sweep(kind, way)
-    return true
-  }
-  /* Vừa nhảy xa bằng thanh điều hướng thì tấm lụa đã là màn chuyển cảnh, không thêm một lượt nữa. */
-  function settled() { lastPass = performance.now() }
-  /* Hoa nở bung từ một điểm rồi rơi. */
-  function burst(node, amount, reach = 120) {
-    if (still() || !node) return
-    const box = node.getBoundingClientRect()
-    const x = box.left + box.width / 2, y = box.top + box.height / 2
-    for (let i = amount; i > 0; i--) {
-      const angle = random(0, Math.PI * 2), far = random(.45, 1) * reach, turn = random(0, 360)
-      const dx = Math.cos(angle) * far, dy = Math.sin(angle) * far - 30
-      petal(random(11, 21), [
-        { transform: at(x, y, turn, .2), opacity: 0, easing: 'cubic-bezier(.1,.7,.3,1)' },
-        { opacity: 1, offset: .08 },
-        { transform: at(x + dx, y + dy, turn + 150), opacity: 1, offset: .42, easing: 'cubic-bezier(.4,0,.8,.7)' },
-        { transform: at(x + dx * 1.3 + random(-20, 20), y + dy + random(90, 190), turn + 340, .7), opacity: 0 }
-      ], { duration: random(1500, 2500) })
-    }
-  }
-  const burstAfter = (ms, node, amount, reach) => wait(ms).then(() => burst(node, phone.matches ? amount : Math.round(amount * 1.5), reach))
-
-  // ---------- Đôi bướm giấy ----------
-  let pair
-  const pose = (x, y, turn) => 'translate3d(' + x.toFixed(1) + 'px,' + y.toFixed(1) + 'px,0) rotate(' + turn.toFixed(1) + 'deg)'
-  function release() {
-    if (pair) return
-    air = layer('fx-air', document.body)
-    const sky = layer('fx-sky', document.body)
-    pair = ['blue', 'pink'].map((kind, i) => {
-      const node = make('div', 'fx-fly is-' + kind, sky)
-      const wings = make('div', 'fx-wings', node)
-      make('i', '', wings)
-      make('i', '', wings)
-      return { node, side: i ? 1 : -1, rest: i ? 24 : -26, y: 0, motion: null }
+  function ink(node, duration, delay) {
+    node.classList.add('fx-ink')
+    const at = x => ({ maskPosition: x + '% 0', webkitMaskPosition: x + '% 0' })
+    const motion = node.animate([at(100), at(0)], { duration, delay, fill: 'both' })
+    motion.finished.catch(() => {}).then(() => {
+      node.classList.remove('fx-ink')
+      motion.cancel()
     })
+    return motion
   }
-  /* Bay theo một đường cong tới chỗ đậu. Đầu bướm luôn hướng theo đường bay, đậu xuống mới xoay về tư thế nghỉ. */
-  function flyTo(bug, x, y, duration, delay = 0) {
-    const box = bug.node.getBoundingClientRect()
-    const base = bug.node.parentNode.getBoundingClientRect()
-    let sx = box.left + box.width / 2 - base.left, sy = box.top + box.height / 2 - base.top
-    const top = -base.top, bottom = top + innerHeight, { side } = bug
-    // Chỗ đậu cũ đã khuất thì bay vào từ mép màn hình, để khách luôn nhìn thấy cả chuyến bay.
-    if (sy < top - 30) { sy = top - 24; sx = innerWidth * (.5 + side * .29) }
-    else if (sy > bottom + 30) { sy = bottom + 24; sx = innerWidth * (.5 + side * .28) }
-    const bend = Math.min(150, innerWidth * .34)
-    // Hai con lượn chéo qua nhau rồi vòng ra ngoài, đáp xuống từ phía ngoài dòng chữ.
-    const path = [[sx, sy], [sx - side * bend * 1.5, sy + (y - sy) * .25 - 40], [x + side * bend * .45, y - 90 - 25 * side], [x, y]]
-    const point = t => [0, 1].map(k => (1 - t) ** 3 * path[0][k] + 3 * (1 - t) ** 2 * t * path[1][k] + 3 * (1 - t) * t * t * path[2][k] + t ** 3 * path[3][k])
-    const facing = (angle, other) => { while (Math.abs(angle - other) > 180) angle += angle < other ? 360 : -360; return angle }
-    const frames = []
-    let turn = null
-    for (let n = 0; n <= 30; n++) {
-      const t = n / 30, [a, b] = point(t), [c, d] = point(Math.min(1, t + .02)), [e, f] = point(Math.max(0, t - .02))
-      const heading = Math.atan2(d - f, c - e) * 180 / Math.PI + 90
-      turn = turn === null ? heading : facing(heading, turn)
-      const settle = Math.max(0, (t - .78) / .22)
-      const flutter = Math.sin(n * 1.15 + (side + 1) / 2) * 6 * (1 - settle)
-      frames.push({ transform: pose(a, b + flutter, turn + (facing(bug.rest, turn) - turn) * settle) })
-    }
-    bug.motion?.cancel()
-    bug.y = y
-    // Góc cuối của đường bay và tư thế nghỉ là cùng một hướng, nên khi hoạt cảnh trả lại phần tử thì bướm không giật.
-    bug.node.style.transform = pose(x, y, bug.rest)
-    bug.node.classList.add('is-out', 'is-flying')
-    const motion = bug.motion = bug.node.animate(frames, { duration, delay, easing: 'cubic-bezier(.4,.1,.35,1)', fill: 'backwards' })
-    return motion.finished.then(() => bug.node.classList.remove('is-flying')).catch(() => {})
+  /* Chân chữ của một dòng, tính theo màn hình. */
+  function footing(node) {
+    const range = document.createRange(), size = parseFloat(getComputedStyle(node).fontSize)
+    range.selectNodeContents(node)
+    const box = range.getBoundingClientRect()
+    return { left: box.left, width: box.width, y: box.top + box.height / 2 + size * .2, size }
   }
-  /* Khung chữ ở vị trí cuối cùng, không tính phần chữ đang chuyển động. */
-  function seatBox(node) {
-    const words = $$('.fx-word', node)
-    if (!words.length) {
-      const range = document.createRange()
-      range.selectNodeContents(node)
-      return range.getBoundingClientRect()
-    }
-    // Cộng dồn vị trí trong bố cục, nên không bị lệch khi cả khối đang trượt lên.
-    const main = $('#main'), host = main.getBoundingClientRect()
-    let { left, top } = host
-    for (let up = words[0].offsetParent; up && up !== main; up = up.offsetParent) { left += up.offsetLeft; top += up.offsetTop }
-    const edge = (pick, value) => pick(...words.map(value))
-    const x = edge(Math.min, word => word.offsetLeft), y = edge(Math.min, word => word.offsetTop)
-    return new DOMRect(left + x, top + y, edge(Math.max, word => word.offsetLeft + word.offsetWidth) - x, edge(Math.max, word => word.offsetTop + word.offsetHeight) - y)
+  /* Đầu bút sáng lượn dọc chân chữ, đúng nhịp với mép mặt nạ của ink(). on: phần tử mà nét sáng bám theo. */
+  function scribe(node, duration, delay, { on = node, ...look } = {}) {
+    const { left, width, y, size } = footing(node), base = on.getBoundingClientRect()
+    const waves = Math.max(1, Math.round(width / size / 1.1)) * 2 * Math.PI
+    window.PetalsCanvas?.draw(t => [left - base.left + width * t, y - base.top - size * .085 * Math.sin(t * waves)],
+      duration * .62, { on, delay: delay + duration * .19, ease: t => t, tail: .55, ...look })
   }
 
-  // Mỗi chỗ đậu là một phần tử và cách tính vị trí hai con từ khung chữ của nó.
-  // Đậu hai bên đầu dòng chữ, không che chữ. Hết chỗ hai bên thì đậu cao hơn, ngay trên góc chữ.
-  const beside = box => Math.min(box.left, innerWidth - box.right) > 46
-    ? [[box.left - 24, box.top + 8], [box.right + 24, box.top + 2]]
-    : [[box.left + 2, box.top - 20], [box.right - 2, box.top - 26]]
-  const around = box => {
-    const x = box.left + box.width / 2, y = box.top + box.height / 2, gap = phone.matches ? 104 : 150
-    return [[x - gap, y], [x + gap, y]]
-  }
-  const above = box => [[box.left + 14, box.top - 12], [box.right - 12, box.top - 18]]
-  const onWord = box => [[box.left + 6, box.top - 4], [box.right + 4, box.bottom - 24]]
-  let seat
-  function perch(next, duration = 1900) {
-    seat = next
-    if (calm.matches || !pair) return
-    const box = seatBox(seat.node)
-    if (!box.width) return
-    const base = pair[0].node.parentNode.getBoundingClientRect(), spots = seat.spots(box)
-    Promise.all(pair.map((bug, i) => {
-      const [x, y] = spots[i]
-      return flyTo(bug, Math.max(20, Math.min(innerWidth - 20, x)) - base.left, y - base.top, duration + i * 260, i * 120)
-    })).then(settle)
-  }
-  /* Ảnh tải muộn, biểu mẫu đổi bước hay xoay máy có thể đẩy dòng chữ đi, nên bướm đậu xong thì xem lại chỗ. */
-  function settle() {
-    if (!seat || calm.matches || pair.some(({ node }) => node.classList.contains('is-flying'))) return
-    const box = seatBox(seat.node)
-    if (!box.width) return
-    const drift = seat.spots(box)[0][1] - pair[0].node.parentNode.getBoundingClientRect().top - pair[0].y
-    if (Math.abs(drift) > 6) perch(seat, 700)
-  }
-
-  /* Đôi bướm chui ra từ phong bì ngay khi thiệp trượt lên. */
-  function hatch(envelope) {
-    if (calm.matches) return
-    release()
-    const box = envelope.getBoundingClientRect()
-    for (const bug of pair) {
-      bug.node.style.transform = pose(box.left + box.width / 2, box.top + box.height * .32, 0)
-      flyTo(bug, box.left + box.width * (.5 + bug.side * .43), box.top - box.height * (.88 + bug.side * .06), 1500 + bug.side * 100)
-    }
+  /* Tâm và nửa bề rộng của nhành hồng vàng, tính từ góc trên bên trái của tiêu đề. Tiêu đề không có nhành thì trả về null. */
+  function sprig(title) {
+    const trim = getComputedStyle(title, '::after')
+    if (!trim.content || trim.content === 'none' || trim.content === 'normal') return null
+    const { width, height } = title.getBoundingClientRect()
+    return { x: width / 2, y: height - parseFloat(getComputedStyle(title).paddingBottom) - parseFloat(trim.height) / 2, half: parseFloat(trim.width) / 2 }
   }
 
   // ---------- Tiêu đề ----------
+  const MEET = 1250
+  // Mỗi chương một tiếng rất khẽ, chỉ ở lần đầu khách tới và khi đang bật nhạc.
+  const CUES = ['veil', 'gold', 'drift']
+  let chapters = 0
+  let lastPass = -Infinity
+  /* Vừa nhảy xa bằng thanh điều hướng thì tấm lụa đã là màn chuyển cảnh, không thêm một lượt nữa. */
+  function settled() { lastPass = performance.now() }
+  async function greet(title) {
+    if (still() || performance.now() - lastPass < 1500) return
+    await wait(90)
+    const { top, bottom } = title.getBoundingClientRect(), spot = sprig(title)
+    // Khách đang lướt qua thật nhanh thì thôi.
+    if (!spot || bottom < 0 || top > innerHeight) return
+    settled()
+    window.WeddingMusic?.cue(CUES[chapters++ % CUES.length])
+    window.PetalsCanvas?.weave(title, spot.x, spot.y, MEET)
+  }
   function splitWords(title) {
     const walker = document.createTreeWalker(title, NodeFilter.SHOW_TEXT), texts = []
     while (walker.nextNode()) texts.push(walker.currentNode)
@@ -270,55 +172,109 @@ window.InvitationEffects = (() => {
     })
   }
   function titles(main) {
-    for (const title of $$('.section-title', main)) {
-      if (title.closest('.hero') || !title.offsetHeight) continue
+    // Đo hết rồi mới tách chữ, để trình duyệt không phải dàn lại trang sau mỗi tiêu đề.
+    for (const title of $$('.section-title, #filmTitle', main).filter(node => !node.closest('.hero') && node.offsetHeight)) {
       const words = splitWords(title)
       stage(title, () => [
-        ...words.map((word, i) => play(word, [{ opacity: 0, transform: 'translateY(46px) rotate(9deg) scale(.86)', filter: 'blur(7px)' },
-          { opacity: 1, filter: 'blur(0)', offset: .55 }, { transform: 'none' }], 1150, 80 + i * 130)),
-        title.animate([{ transform: 'scaleX(0)', opacity: 0 }, { transform: 'none', opacity: 1 }],
-          { pseudoElement: '::after', duration: 1100, delay: 480, easing: OUT, fill: 'backwards' })
-      ])
+        ...words.map((word, i) => play(word, [{ opacity: 0, transform: 'translateY(14px)', filter: 'blur(6px)' }, { opacity: 1, transform: 'none', filter: 'blur(0)' }], 1500, 40 + i * 110)),
+        title.animate([{ opacity: 0, clipPath: 'inset(0 50%)', filter: 'brightness(1.6)' }, { opacity: 1, offset: .3 }, { opacity: 1, clipPath: 'inset(0 0)', filter: 'brightness(1)' }],
+          { pseudoElement: '::after', duration: 1700, delay: MEET - 60, easing: SILK, fill: 'backwards' })
+      ], () => greet(title), titled)
     }
   }
 
-  // ---------- Từng phần ----------
-  function cover(main) {
+  // ---------- Bìa ----------
+  /*
+   * Lúc thư mở, hai sợi sáng rời miệng phong bì, lượn chéo qua nhau rồi mỗi sợi tìm tới tên một người.
+   * Tới nơi thì chúng thành hai đầu bút trong cover(). (x, y) là miệng thư, spread là bề ngang phong bì, lead là thời gian còn lại tới lúc viết.
+   */
+  const WRITE = { lead: 950, first: 1400, next: 560, span: 1350 }
+  function kindle(x, y, spread, lead) {
+    if (still()) return
+    for (const [i, name] of $$('#heroTitle .name-text').entries()) {
+      const { left, width, y: foot } = footing(name), side = i ? 1 : -1
+      if (!width) continue
+      window.PetalsCanvas?.draw([[x + side * spread * .05, y], [x - side * spread * .74, y - spread * .42], [x + side * spread * .8, foot - spread * .62], [left, foot]],
+        lead + WRITE.first + i * WRITE.next + WRITE.span * .19, { rose: Boolean(i), weight: 1.2, dust: 1.5, tail: 1.15 })
+    }
+  }
+  function cover(main, arriving) {
     const hero = $('#hero', main)
     if (hero.hidden) return
-    $('#heroImage').animate([{ scale: '1.13' }, { scale: '1' }], { duration: 7000, easing: 'cubic-bezier(.2,.6,.3,1)' })
-    // Ánh nhũ lướt qua tên hai bạn, lặp lại thưa khi bìa còn trong khung nhìn.
-    const names = $$('.hero-title .name-text', hero)
-    function shine() {
-      for (const [i, name] of names.entries()) {
-        name.classList.add('is-shining')
-        name.animate([{ backgroundPosition: '100% 0' }, { backgroundPosition: '0% 0' }], { duration: 1700, delay: i * 280, easing: 'ease-in-out', fill: 'backwards' })
-          .finished.catch(() => {}).then(() => name.classList.remove('is-shining'))
+    const names = $$('.hero-title .name', hero), texts = names.map(name => $('.name-text', name) ?? name)
+    // Tấm ảnh lùi rất chậm về đúng cỡ, sau đó thở nhẹ (CSS .hero.is-live .hero-photo).
+    $('.hero-photo', hero).animate([{ scale: '1.09' }, {}], { duration: 6500, easing: 'cubic-bezier(.2,.6,.25,1)' })
+    if (arriving) {
+      const { lead, first, next, span } = WRITE
+      for (const rule of $$('.gate-save .gate-rule', hero)) play(rule, [{ strokeDashoffset: 1 }, { strokeDashoffset: 0 }], 1500, lead, FLOW)
+      const save = $('.gate-save .gate-ink', hero), mark = $('.gate-mark', hero), amp = $('.hero-title .amp', hero)
+      if (save) float(save, 1500, lead + 200, 5)
+      names.forEach((name, i) => {
+        ink(name, span, first + i * next)
+        scribe(texts[i], span, first + i * next, { rose: Boolean(i), dust: 1.6 })
+      })
+      if (amp) play(amp, [{ opacity: 0, transform: 'scale(.9)' }, { opacity: 1, transform: 'none' }], 1300, first + next * 1.4)
+      if (mark) {
+        play(mark, [{ opacity: 0, transform: 'scale(.88)' }, { opacity: 1, transform: 'none' }], 1600, first + next + span * .7)
+        for (const rule of $$('.gate-rule', mark)) play(rule, [{ strokeDashoffset: 1 }, { strokeDashoffset: 0 }], 1500, first + next + span * .8, FLOW)
       }
     }
-    const again = () => { if (scrollY < innerHeight * .5 && !still()) shine() }
-    setTimeout(again, 2600)
-    setInterval(again, 7500)
+    // Ánh vàng lướt qua tên hai bạn, lặp lại thưa khi bìa còn trong khung nhìn.
+    for (const text of texts) text.dataset.text = text.textContent
+    const gleam = () => {
+      if (scrollY > innerHeight * .5 || still()) return
+      texts.forEach((text, i) => text.animate([{ opacity: 1, backgroundPosition: '100% 0' }, { opacity: 1, backgroundPosition: '0% 0' }],
+        { pseudoElement: '::after', duration: 2400, delay: i * 420, easing: 'ease-in-out', fill: 'backwards' }))
+    }
+    setTimeout(() => {
+      gleam()
+      setInterval(gleam, 8500)
+    }, arriving ? 5200 : 2600)
+  }
+
+  // ---------- Từng phần ----------
+  /* Nét vàng chạy dọc viền cửa vòm, từ chân lên hai bên, gặp nhau ở đỉnh rồi dịu đi. */
+  function traceArch(frame, photo, delay) {
+    const pad = Math.min(11, Math.max(6, innerWidth * .008)) + .5
+    const w = photo.offsetWidth + pad * 2, h = photo.offsetHeight + pad * 2, half = w / 2, rise = photo.offsetHeight * .375 + pad, corner = 18 + pad
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg')
+    svg.setAttribute('class', 'fx-arch')
+    svg.setAttribute('aria-hidden', 'true')
+    svg.setAttribute('viewBox', '0 0 ' + w + ' ' + h)
+    svg.style.cssText = 'left:' + -pad + 'px;top:' + -pad + 'px;width:' + w + 'px;height:' + h + 'px'
+    const strokes = [1, -1].map(side => {
+      const path = document.createElementNS('http://www.w3.org/2000/svg', 'path'), turn = side > 0 ? 0 : 1, x = value => half + side * value
+      path.setAttribute('pathLength', 1)
+      path.setAttribute('d', 'M' + half + ' ' + h + 'H' + x(half - corner) + 'A' + corner + ' ' + corner + ' 0 0 ' + turn + ' ' + x(half) + ' ' + (h - corner) +
+        'V' + rise + 'A' + half + ' ' + rise + ' 0 0 ' + turn + ' ' + half + ' 0')
+      svg.append(path)
+      return play(path, [{ strokeDashoffset: 1.06 }, { strokeDashoffset: 0 }], 2300, delay, FLOW)
+    })
+    frame.append(svg)
+    const fade = svg.animate([{ opacity: 1 }, { opacity: 1, offset: .68 }, { opacity: 0 }], { duration: 3800, delay, easing: 'linear', fill: 'both' })
+    fade.onfinish = fade.oncancel = () => svg.remove()
+    return [...strokes, fade]
   }
   function portraits(main) {
     for (const [i, card] of $$('.portrait', main).entries()) {
-      const photo = $('.portrait-photo', card), blooms = $$('.portrait-bloom', card), lag = i * 260
-      stage($('.portrait-frame', card), () => [
-        // Cửa vòm mở từ dưới lên. -14px chừa chỗ cho viền giấy quanh ảnh.
-        play(photo, [{ clipPath: 'inset(100% -14px -14px -14px)' }, { clipPath: 'inset(-14px -14px -70px -14px)' }], 1500, lag, SOFT),
-        play($('.portrait-back', card), [{ transform: 'translateY(16%) scaleY(.2)', transformOrigin: '50% 100%', opacity: 0 },
-          { transform: 'none', transformOrigin: '50% 100%', opacity: 1 }], 1300, lag + 180),
-        ...blooms.map((bloom, n) => play(bloom, [{ transform: 'scale(0) rotate(-170deg)' }, { transform: 'none' }], 1200, lag + 850 + n * 200, SPRING))
-      ], () => burstAfter(lag + 1050, blooms[0], 16, 130))
+      const frame = $('.portrait-frame', card), photo = $('.portrait-photo', card), lag = i * 380
+      stage(frame, () => {
+        // Tấm voan phủ ô cửa rồi được vén lên, như khăn voan của cô dâu.
+        const voile = layer('fx-voile', photo)
+        const lift = voile.animate([{ transform: 'none', opacity: 1 }, { opacity: 1, offset: .5 }, { transform: 'translateY(-102%)', opacity: .7 }], { duration: 2500, delay: lag + 260, easing: FLOW, fill: 'both' })
+        lift.onfinish = lift.oncancel = () => voile.remove()
+        return [lift, float($('.portrait-back', card), 1700, lag + 200, 16), ...traceArch(frame, photo, lag + 300),
+          ...$$('.portrait-bloom', card).map((bloom, n) => play(bloom, [{ opacity: 0, transform: 'scale(.9) rotate(' + (n ? 6 : -6) + 'deg)' }, { opacity: 1, transform: 'none' }], 1900, lag + 1100 + n * 260))]
+      })
     }
     const amp = $('.portraits-amp', main)
-    stage(amp, () => [play(amp, [{ opacity: 0, transform: 'scale(2.2) rotate(-24deg)' }, { opacity: 1, transform: 'none' }], 1000, 1150, SPRING)])
+    stage(amp, () => [play(amp, [{ opacity: 0, transform: 'scale(1.14)', filter: 'blur(5px)' }, { opacity: 1, transform: 'none', filter: 'blur(0)' }], 1700, 1000)])
   }
   function sparks(scene, amount, height) {
     for (let i = phone.matches ? amount : Math.round(amount * 1.7); i > 0; i--) {
       const spark = make('i', 'fx-spark', scene)
       spark.setAttribute('aria-hidden', 'true')
-      spark.style.cssText = 'left:' + random(4, 95) + '%;bottom:' + random(3, height) + '%;--d:' + random(3.6, 6.4) + 's;--w:' + random(0, 3) + 's;--x:' + random(-30, 30) + 'px'
+      spark.style.cssText = 'left:' + random(4, 95) + '%;bottom:' + random(3, height) + '%;--d:' + random(5, 9) + 's;--w:' + random(0, 4) + 's;--x:' + random(-26, 26) + 'px;--s:' + random(.55, 1.1).toFixed(2)
     }
   }
   function date(main) {
@@ -327,173 +283,133 @@ window.InvitationEffects = (() => {
     const count = $('.countdown', scene), calendar = $('.calendar', scene)
     const counting = !count.hidden && !count.closest('[hidden]')
     scene.classList.add('is-dusk')
-    sparks(scene, 13, phone.matches ? 26 : 40)
+    sparks(scene, 13, phone.matches ? 28 : 42)
     const light = () => setTimeout(() => {
       window.WeddingMusic?.cue('lights')
       scene.classList.replace('is-dusk', 'is-lit')
-      setTimeout(() => { $('.date-garden.is-unlit', scene).hidden = true }, 2600)
-    }, 900)
-    if (counting) {
-      stage(count, () => $$('.count-card', count).map((card, i) =>
-        play(card, [{ transform: 'translateY(34px) rotateX(-50deg)', opacity: 0 }, { transform: 'none', opacity: 1 }], 900, i * 110, SPRING)), () => {
-        // js/invitation.js ngừng đổi số trong lúc số đang chạy vọt lên.
-        const values = $$('.count-value:not(.count-flap)', count), goal = values.map(node => Number(node.textContent) || 0), start = performance.now()
-        count.dataset.rolling = ''
-        const step = now => {
-          const t = Math.min(1, Math.max(0, now - start) / 1500), share = 1 - (1 - t) ** 3
-          values.forEach((node, i) => { node.textContent = String(Math.round(goal[i] * share)).padStart(2, '0') })
-          if (t < 1) requestAnimationFrame(step)
-          else delete count.dataset.rolling
-        }
-        requestAnimationFrame(step)
-        light()
-      })
-    }
+      setTimeout(() => { $('.date-garden.is-unlit', scene).hidden = true }, 3800)
+    }, 800)
+    if (counting) stage(count, () => $$('.count-card', count).map((card, i) => float(card, 1400, i * 150, 14)), light)
     if (!calendar || calendar.closest('[hidden]')) return
+    // Các ngày sáng lên thành một làn sóng chéo, từ góc trên bên trái xuống.
     const cells = $$('td:not(.is-day)', calendar).filter(cell => cell.textContent)
-    const heart = $('.heart-day', calendar), rings = heart ? [0, 1].map(() => make('i', 'fx-ring', heart)) : []
-    stage(calendar, () => cells.map((cell, i) => play(cell, [{ opacity: 0, transform: 'translateY(14px) scale(.5)' }, { opacity: 1, transform: 'none' }], 520, 150 + i * 26, SPRING)),
-      counting ? null : light)
-    // Dấu tim đóng xuống đúng ngày cưới.
-    if (heart) {
-      stage(heart, () => [
-        play(heart, [{ opacity: 0, transform: 'scale(4.2) rotate(-26deg)' }, { opacity: 1, transform: 'scale(.82)', offset: .62 }, { transform: 'scale(1.16)', offset: .8 }, { transform: 'none' }], 950, 950, 'ease-in'),
-        ...rings.map((ring, i) => ring.animate([{ opacity: .9, transform: 'scale(.6)' }, { opacity: 0, transform: 'scale(3.4)' }], { duration: 1100, delay: 1500 + i * 220, easing: 'ease-out' }))
-      ], () => burstAfter(1700, heart, 18, 110))
-    }
+    stage(calendar, () => cells.map(cell => float(cell, 1000, 100 + (cell.cellIndex + cell.parentNode.rowIndex * 1.5) * 64, 7)), counting ? null : light)
+    // Ngày cưới hiện ra sau cùng, hai quầng sáng lan chậm quanh dấu tim.
+    const heart = $('.heart-day', calendar)
+    if (!heart) return
+    const rings = [0, 1].map(() => make('i', 'fx-ring', heart))
+    stage(heart, () => [
+      play(heart, [{ opacity: 0, transform: 'scale(1.45)', filter: 'blur(4px)' }, { opacity: 1, transform: 'none', filter: 'blur(0)' }], 1700, 900),
+      ...rings.map((ring, i) => ring.animate([{ opacity: 0, transform: 'scale(.8)' }, { opacity: .85, offset: .22 }, { opacity: 0, transform: 'scale(2.7)' }], { duration: 2800, delay: 1500 + i * 800, easing: 'cubic-bezier(.2,.5,.3,1)' }))
+    ])
   }
   function venue(main) {
-    const swag = $('.theatre-swag', main), view = $('.theatre-view', main), photo = $('.venue-photo', main)
+    const swag = $('.theatre-swag', main), photo = $('.venue-photo', main)
     if (!$('#dia-diem', main).hidden) {
-      stage(view, () => [play(swag, [{ clipPath: 'inset(-10% 50% -20% 50%)', scale: '.8' }, { clipPath: 'inset(-10% -4% -20% -4%)', scale: '1' }], 1500, 150)],
-        () => burstAfter(700, swag, 18, 150))
+      stage($('.theatre-view', main), () => [play(swag, [{ opacity: 0, transform: 'translateY(-10px) scale(.97)' }, { opacity: 1, transform: 'none' }], 1900, 80)])
     }
     if (!photo.hidden) {
-      stage(photo, () => {
-        const drapes = ['is-left', 'is-right'].map(side => make('i', 'fx-drape ' + side, photo))
-        return drapes.map((drape, i) => {
-          const motion = drape.animate([{ transform: 'none' }, { transform: 'scaleX(1.02)', offset: .12 }, { transform: 'translateX(' + (i ? 100 : -100) + '%) scaleX(.5)' }],
-            { duration: 2000, delay: 350, easing: 'cubic-bezier(.55,.05,.2,1)', fill: 'both' })
-          motion.onfinish = motion.oncancel = () => drape.remove()
-          return motion
-        })
-      })
+      // Hai rèm voan mở dần sang hai bên.
+      stage(photo, () => ['is-left', 'is-right'].map((side, i) => {
+        const drape = make('i', 'fx-drape ' + side, photo)
+        const motion = drape.animate([{ transform: 'none', opacity: 1 }, { opacity: 1, offset: .5 }, { transform: 'translateX(' + (i ? 104 : -104) + '%) scaleX(.82)', opacity: .5 }],
+          { duration: 2700, delay: 300, easing: FLOW, fill: 'both' })
+        motion.onfinish = motion.oncancel = () => drape.remove()
+        return motion
+      }))
     }
     for (const [i, item] of $$('.schedule-item', main).entries()) {
       const art = $('.schedule-art', item)
-      if (art) stage(item, () => [play(art, [{ opacity: 0, transform: 'scale(.1) rotate(-60deg)' }, { opacity: 1, transform: 'scale(1.18) rotate(8deg)', offset: .6 }, { transform: 'none' }], 1050, 150 + i * 240)])
+      if (art) stage(item, () => [play(art, [{ opacity: 0, transform: 'translateY(9px) scale(.95)' }, { opacity: 1, transform: 'none' }], 1500, 140 + i * 190)])
     }
     const swatches = $('.swatches', main)
-    stage(swatches, () => $$('.swatch-dot', swatches).map((dot, i) => play(dot,
-      [{ opacity: 0, transform: 'perspective(400px) rotateY(100deg) translateY(-20px)' }, { opacity: 1, transform: 'perspective(400px) rotateY(0) translateY(0)' }], 900, i * 150, SPRING)))
+    stage(swatches, () => $$('.swatch-dot', swatches).map((dot, i) => float(dot, 1400, i * 180, 13)))
   }
   function forms(main) {
     for (const form of $$('#rsvpForm, #wishForm', main)) {
-      stage(form, () => Array.from(form.children).filter(node => !node.hidden).map((node, i) =>
-        play(node, [{ opacity: 0, transform: 'translateX(' + (i % 2 ? 34 : -34) + 'px)' }, { opacity: 1, transform: 'none' }], 850, 120 + i * 95)))
+      stage(form, () => Array.from(form.children).filter(node => !node.hidden).map((node, i) => float(node, 1100, 80 + i * 80, 11)))
     }
     const book = $('.guestbook-spread', main)
-    stage(book, () => [play(book, [{ rotate: 'x 38deg', scale: '.86' }, { rotate: 'x 0deg', scale: '1' }], 1300)])
+    stage(book, () => [play(book, [{ rotate: 'x 12deg', scale: '.97' }, { rotate: 'x 0deg', scale: '1' }], 1900)])
   }
   function story(main) {
     const strip = $('.story', main), ribbon = $('.story-ribbon', main)
-    // Ảnh thả xuống dải lụa, đung đưa vài nhịp rồi yên.
-    const swing = [[-90, 16, 0], [6, -11, .4], [0, 7, .6], [0, -4, .78], [0, 1.6, .9], [0, 0, 1]]
-    // Chỉ các mốc đang trong khung nhìn mới thả xuống. Mốc còn khuất bên phải đứng sẵn đủ hình, để khách
-    // kéo ngang tới đâu thấy ảnh ngay tới đó, không phải chờ hiệu ứng.
+    // Chỉ các mốc đang trong khung nhìn mới có hiệu ứng. Mốc còn khuất bên phải đứng sẵn đủ hình, để khách
+    // kéo ngang tới đâu thấy ảnh ngay tới đó, không phải chờ.
     stage(strip, () => [
-      play(ribbon, [{ clipPath: 'inset(-20% 100% -20% 0)' }, { clipPath: 'inset(-20% 0 -20% 0)' }], 1300, 0, SOFT),
+      play(ribbon, [{ clipPath: 'inset(-20% 100% -20% 0)' }, { clipPath: 'inset(-20% 0 -20% 0)' }], 2100, 0, FLOW),
       ...$$('.milestone', strip).filter(item => item.getBoundingClientRect().left < innerWidth).flatMap((item, i) => {
-        const photo = $('.milestone-photo', item), node = $('.milestone-node', item), sway = i % 2 ? 1 : -1
+        const photo = $('.milestone-photo', item), node = $('.milestone-node', item), way = i % 2 ? 1 : -1
         return [
-          photo && play(photo, swing.map(([y, turn, offset]) => ({ transformOrigin: '50% -20%', opacity: offset ? 1 : 0, transform: 'translateY(' + y + 'px) rotate(' + turn * sway + 'deg)', offset })), 1500, 120 + i * 130, 'ease-in-out'),
-          node && play(node, [{ transform: 'scale(0) rotate(-200deg)' }, { transform: 'none' }], 750, 380 + i * 130, SPRING)
+          // Ảnh hạ xuống dải lụa, đưa nhẹ một nhịp rồi yên.
+          photo && play(photo, [{ transformOrigin: '50% 0', opacity: 0, transform: 'translateY(-16px) rotate(' + 2.2 * way + 'deg)' }, { opacity: 1, offset: .35 },
+            { transformOrigin: '50% 0', transform: 'translateY(0) rotate(' + -.8 * way + 'deg)', offset: .64 }, { transformOrigin: '50% 0', transform: 'none' }], 2400, 160 + i * 180, 'ease-in-out'),
+          node && play(node, [{ opacity: 0, transform: 'scale(.86) rotate(' + -7 * way + 'deg)' }, { opacity: 1, transform: 'none' }], 1600, 620 + i * 180)
         ]
       })
     ])
   }
   function album(main) {
-    // Ảnh album mở ra như kéo màn, so le từ dưới, trái, phải.
-    const openings = ['inset(100% 0 0 0)', 'inset(0 100% 0 0)', 'inset(0 0 100% 0)', 'inset(0 0 0 100%)']
-    for (const [i, tile] of $$('#gallery .gallery-item', main).entries()) {
-      const sheet = $('.gallery-sheet', tile), image = $('img', tile), lag = 90 + i % 3 * 170
-      if (sheet && image) {
-        stage(tile, () => [play(sheet, [{ clipPath: openings[i % 4] }, { clipPath: 'inset(0 0 0 0)' }], 1300, lag, SOFT),
-          play(image, [{ transform: 'scale(1.45) rotate(' + (i % 2 ? 3 : -3) + 'deg)' }, { transform: 'none' }], 1900, lag)])
-      }
-    }
-    const details = $('.photo-details-film', main)
-    stage(details, () => $$('img', details).map((image, i) => play(image, [{ opacity: 0, translate: '0 60px', scale: '.7' }, {}], 1000, i * 150, SPRING)))
+    // Từng ảnh hiện lên bằng js/scenes.js. Ở đây chỉ thêm một vệt sáng lướt chung qua cả bộ ảnh, để ba cột trông như một bức.
+    const gallery = $('#gallery', main), film = $('.film-frame', main), details = $('.photo-details-film', main)
+    stage(gallery, () => [sheen(gallery, 3200, 700)])
+    stage(film, () => [sheen(film, 2800, 700)])
+    stage(details, () => $$('img', details).map((image, i) => float(image, 1500, i * 170, 14)))
   }
   function thanks(main) {
     const scene = $('#loi-cam-on', main), content = $('.finale-content', scene), word = $('.eyebrow', scene)
-    // Ảnh vẫn chìm mờ vào nền. Chỉ thêm chữ viết dần và đốm sáng; mưa hoa do js/scenes.js rắc.
+    // Ảnh vẫn chìm mờ vào nền. Chỉ thêm chữ được viết ra và đốm sáng; cánh hoa rơi do js/scenes.js rắc.
     sparks(scene, 12, 60)
-    stage(content, () => [play(word, [{ clipPath: 'inset(-30% 104% -30% -6%)' }, { clipPath: 'inset(-30% -8% -30% -6%)' }], 2200, 150, SOFT)],
-      () => scene.classList.add('is-lit'))
+    stage(content, () => [ink(word, 2700, 200)], () => {
+      scene.classList.add('is-lit')
+      if (still()) return
+      settled()
+      window.WeddingMusic?.cue('shimmer', 600)
+      scribe(word, 2700, 200, { on: content, weight: 1.3, dust: 2 })
+    }, null)
+    // js/scenes.js báo lúc khách đọc tới, để chữ, câu cảm ơn, chiếc nơ và tên hai bạn đi chung một nhịp.
+    if (scene.classList.contains('is-signed')) begin(content)
+    else scene.addEventListener('signed', () => begin(content), { once: true })
   }
 
   // ---------- Nối vào thiệp ----------
-  /* Tới tiêu đề mới thì chuyển cảnh và đôi bướm bay sang đậu cạnh. */
-  function follow(main) {
-    const home = layer('fx-sky', main)
-    const hero = $('#hero', main), farewell = $('.finale-content', main)
-    const stops = $$('.section-title', main).filter(title => !title.closest('.hero') && title.offsetHeight)
-    const met = new Set()
-    let current = null
-    let lastY = scrollY
-    const go = (next, duration) => {
-      for (const { node } of pair) if (current && node.parentNode !== home) home.append(node)
-      perch(next, duration)
-    }
-    // Hai tên cùng một hàng (điện thoại) thì bướm đậu trên hai đầu dòng chữ, không chen vào giữa tên.
-    const inRow = getComputedStyle($('.hero-title', hero)).display === 'flex'
-    const coverSeat = !hero.hidden && (inRow ? { node: $('.hero-title', hero), spots: above } : { node: $('.hero-title .amp', hero), spots: around })
-    const arrive = new IntersectionObserver(entries => {
-      const entry = entries.filter(item => item.isIntersecting).at(-1)
-      if (!entry || entry.target === current) return
-      current = entry.target
-      const kind = current === farewell ? 'drift' : ['veil', 'gold', 'drift'][stops.indexOf(current) % 3]
-      if (passage(kind, scrollY >= lastY, !met.has(current))) met.add(current)
-      lastY = scrollY
-      // Chữ "Thank you" được viết ra cùng ba nốt chuông thủy tinh.
-      if (current === farewell) window.WeddingMusic?.cue('shimmer', 600)
-      go(current === farewell ? { node: $('.eyebrow', farewell), spots: onWord } : { node: current, spots: beside })
-    }, { rootMargin: '-4% 0px -48% 0px' })
-    // Để khách ngắm bìa một nhịp rồi mới bắt đầu dõi theo.
-    setTimeout(() => {
-      // Gọi sẵn hai dải còn lại để lần chuyển cảnh đầu tiên không phải chờ ảnh.
-      for (const kind of ['gold', 'drift']) new Image().src = sheetUrl(kind)
-      for (const stop of [...stops, farewell]) arrive.observe(stop)
-    }, 2600)
-    if (coverSeat) {
-      new IntersectionObserver(([entry]) => {
-        if (!entry.isIntersecting || !current) return
-        lastY = scrollY
-        go(coverSeat)
-        current = null
-      }, { threshold: .9 }).observe($('.hero-title', hero))
-      perch(coverSeat, 2600)
-    }
-    let timer
-    new ResizeObserver(() => {
-      clearTimeout(timer)
-      timer = setTimeout(settle, 260)
-    }).observe(main)
+  /* Trong lúc khách đọc, thỉnh thoảng một tia lấp lánh hiện lên ở tên hai bạn hay nhành vàng đang nằm trong khung nhìn. */
+  function twinkle(main) {
+    const spots = new Set()
+    const eye = new IntersectionObserver(entries => {
+      for (const { target, isIntersecting } of entries) spots[isIntersecting ? 'add' : 'delete'](target)
+    }, { threshold: .6 })
+    for (const node of $$('.section-title, #filmTitle, .hero-title .name-text, .finale .eyebrow', main)) eye.observe(node)
+    setInterval(() => {
+      const node = Array.from(spots)[Math.floor(Math.random() * spots.size)]
+      if (!node || still()) return
+      const branch = node.matches('.section-title, #filmTitle')
+      const spot = branch ? sprig(node) : null, box = node.getBoundingClientRect()
+      if (branch && !spot) return
+      const x = spot ? spot.x + random(-.9, .9) * spot.half : box.width * random(.04, .96)
+      const y = spot ? spot.y + random(-4, 4) : box.height * random(.3, .7)
+      window.PetalsCanvas?.glint(box.left + scrollX + x, box.top + scrollY + y, random(11, 17))
+    }, 1500)
   }
 
   let dressed = false
-  function dress(main) {
+  function enter(main, arriving) {
     if (dressed || calm.matches) return
     dressed = true
-    release()
     // Hiệu ứng lặp chỉ chạy khi đang được nhìn thấy.
     const loops = new IntersectionObserver(entries => {
       for (const { target, isIntersecting } of entries) target.classList.toggle('is-live', isIntersecting)
     })
     for (const node of $$('.hero, .date-scene, .gift-art, .finale', main)) loops.observe(node)
-    for (const act of [titles, cover, portraits, date, venue, forms, story, album, thanks, follow]) act(main)
+    cover(main, arriving)
+    const rest = [titles, portraits, date, venue, forms, story, album, thanks, twinkle]
+    // Vào thẳng một mục thì dựng ngay. Vừa mở thư thì mỗi khung hình dựng một phần, để tấm ảnh bay về bìa không bị khựng.
+    if (!arriving) return rest.forEach(act => act(main))
+    requestAnimationFrame(function next() {
+      rest.shift()(main)
+      if (rest.length) requestAnimationFrame(next)
+    })
   }
 
-  return Object.freeze({ enter: dress, hatch, sweep, settled, VEIL })
+  return Object.freeze({ enter, kindle, unveil, settled, VEIL })
 })()

@@ -43,6 +43,7 @@
 <script src="./js/motion-choice.js" defer></script>
 <script src="./js/petals-canvas.js" defer></script>
 <script src="./js/silk.js" defer></script>
+<script src="./js/gate.js" defer></script>
 <script src="./js/scenes.js" defer></script>
 <script src="./js/effects.js" defer></script>
 <script src="./js/invitation-motion.js" defer></script>
@@ -180,29 +181,38 @@
 <!-- ============ NỘI DUNG THIỆP ============ -->
 <main id="main" class="invitation" tabindex="-1" hidden>
 
-  <section id="hero" class="hero" aria-labelledby="heroTitle">
+  <section id="hero" class="hero is-gate" aria-labelledby="heroTitle">
     <div class="hero-scenery" aria-hidden="true">
       <img class="hero-bough" src="./assets/generated/scene-bough.webp" alt="" width="1000" height="599" loading="lazy" decoding="async">
       <img class="hero-foliage" src="./assets/generated/scene-foliage.webp" alt="" width="440" height="1321" loading="lazy" decoding="async">
       <img class="hero-dove" src="./assets/generated/scene-dove-mate.webp" alt="" width="400" height="574" loading="lazy" decoding="async">
       <img class="hero-dove is-first" src="./assets/generated/scene-dove.webp" alt="" width="400" height="580" loading="lazy" decoding="async">
     </div>
+    <!--
+      Ảnh cổng 60 x 90: tấm nền không chữ (art/gate/build.py) và lớp chữ rời đặt đúng vị trí bản in,
+      nên chữ luôn sắc nét và có thể được viết ra. Chủ thiệp đổi ảnh bìa thì js/invitation.js trả về bố cục ảnh thường.
+    -->
     <div class="hero-media" id="heroMedia">
-      <div class="hero-frame">
+      <i class="hero-halo" aria-hidden="true"></i>
+      <div class="hero-frame"><div class="hero-photo">
         <picture>
           <source media="(max-width: 720px)" data-art-srcset="heroMobile">
-          <img id="heroImage" data-art="heroDesktop" alt="Quân nâng khăn voan bên My trong buổi chụp ảnh cưới" width="1280" height="1920" fetchpriority="high">
+          <img id="heroImage" data-art="heroDesktop" alt="Quân nâng khăn voan bên My, bên dưới là hai bạn nắm tay khiêu vũ trong vườn hoa giấy" width="1440" height="2160" fetchpriority="high">
         </picture>
+      </div></div>
+      <div class="hero-lettering">
+        <svg class="gate-save" viewBox="330 832 540 28" aria-hidden="true"><path class="gate-rule" pathLength="1" d="M430 846H338"/><path class="gate-rule" pathLength="1" d="M770 846h92"/><path class="gate-ink" d="M465.8 854.3q1 0 1.8-.3q.9-.4 1.4-1.1q.6-.8 .6-2q0-1.1-.7-1.9q-.6-.7-1.5-1.4q-1-.6-2.1-1.2q-1.1-.6-2-1.3q-1-.7-1.6-1.7q-.6-.9-.6-2.2q0-1.2 .6-2.1q.7-.9 1.7-1.5q1.2-.5 2.5-.5q1.2 0 2.4 .3q1.3 .3 2.1 .8q0 1.1-.1 2.2q-.1 1.1-.3 2l-.3-.1q0-1.7-.6-2.7q-.6-1-1.5-1.5q-.8-.4-1.7-.4q-1.4 0-2.3 .8q-.9 .9-.9 2.2q0 1.1 .6 1.8q.6 .8 1.6 1.4q1 .6 2.1 1.2q1 .6 2 1.3q1 .6 1.6 1.6q.6 .9 .6 2.3q0 1.6-.8 2.6q-.8 1-2 1.5q-1.3 .5-2.7 .5q-.7 0-1.6-.2q-.9-.2-1.7-.5q-.8-.4-1.4-.9q0-1.2 .1-2.1q.1-1 .2-1.9l.4 .1q0 1.7 .5 2.8q.6 1.1 1.5 1.6q1 .5 2.1 .5zM492.3 853.5q0-.5-.3-1.5q-.4-1.1-1-2.8l-7.5 0q-.5 1.5-.8 2.5q-.3 1-.3 1.6q0 .7 .5 .8q.5 .2 1.4 .2l.1 .3l-5.6 0l.1-.3q.6 0 1.1-.1q.5-.2 .9-.7q.4-.5 .9-1.5q.5-1 1.1-2.8l2.2-6.4q.5-1.4 .7-2.2q.2-.8 .3-1.2q.1-.4 .1-.8q0-.5-.3-.7q-.4-.3-1.4-.3l0-.2l4.1 0l4.3 11.8q.7 1.8 1.1 2.8q.4 1 .8 1.5q.4 .5 .8 .7q.4 .1 1.1 .1l0 .3l-6.1 0l0-.3q.9 0 1.3-.1q.4-.2 .4-.7zM490.8 848.6l-3.6-9.9l-3.5 9.9l7.1 0zM516 837.7l0-.3l6 0l-.1 .3q-.8 0-1.4 .1q-.6 .2-1 .7q-.5 .5-.9 1.5q-.5 1-1.1 2.8l-4.2 11.9l-1.5 0l-4.4-11.9q-.6-1.8-1.1-2.8q-.4-1-.8-1.5q-.4-.5-1-.7q-.5-.1-1.4-.1l0-.3l6.7 0l-.1 .3q-.8 0-1.3 .1q-.4 .2-.4 .8q0 .5 .4 1.5q.3 1 .9 2.7l3.8 10.5l3.7-10.5q.5-1.5 .8-2.5q.3-.9 .3-1.5q0-.7-.5-.9q-.5-.2-1.4-.2zM542.6 851.1l.3-.1l0 3.6l-12.4 0l0-.3q.9 0 1.4-.2q.4-.1 .7-.6q.2-.5 .3-1.6q0-1.1 0-2.9l0-6.1q0-1.8 0-2.8q-.1-1.1-.3-1.6q-.3-.5-.7-.7q-.5-.2-1.4-.2l0-.2l11.5 0l0 3.5l-.3 0q0-1.8-1.8-2.4q-1.9-.6-5.3-.6l0 7.8q1.8 0 2.8-.1q1-.1 1.5-.4q.5-.3 .6-.8q.2-.6 .2-1.4l.2 0l0 5.9l-.2 0q0-.8-.2-1.4q-.1-.5-.6-.8q-.5-.2-1.5-.4q-1-.1-2.8-.1l0 3.2q0 1.7 .1 2.6q.1 1 .3 1.4q.2 .4 .6 .6q2.1 0 3.7-.3q1.5-.2 2.4-.9q.9-.7 .9-1.7zM583 845.8q0 2.5-1 4.6q-1 2-2.9 3.2q-1.9 1.3-4.6 1.3q-2.1 0-3.7-.8q-1.6-.6-2.7-1.9q-1.2-1.2-1.8-2.9q-.6-1.6-.6-3.5q0-2.5 1-4.4q1.1-2 3-3.1q1.9-1.2 4.6-1.2q2.7 0 4.6 1.2q2 1.1 3 3.1q1.1 1.9 1.1 4.4zM580.9 846q0-2.4-.8-4.3q-.7-1.8-2.2-2.9q-1.5-1.1-3.6-1.1q-2.2 0-3.6 1.1q-1.4 1.1-2.1 2.9q-.7 1.9-.7 4.3q0 2.4 .7 4.3q.8 1.8 2.2 2.9q1.5 1.1 3.7 1.1q2.1 0 3.5-1.1q1.5-1.1 2.2-2.9q.7-1.9 .7-4.3zM604 837.4l6 0l0 .3q-.9 0-1.4 .1q-.5 .2-.8 .7q-.3 .5-.4 1.6q-.1 1.1-.1 2.9l0 4.8q0 2.1-.6 3.5q-.6 1.4-1.6 2.2q-1 .7-2.1 1q-1.1 .4-2.1 .4q-2.5 0-3.9-.9q-1.5-.9-2.1-2.4q-.7-1.6-.7-3.6l0-5.1q0-1.8-.1-2.8q-.1-1.1-.3-1.6q-.2-.5-.7-.7q-.5-.1-1.3-.1l-.1-.3l6.7 0l-.1 .3q-.8 0-1.3 .1q-.5 .2-.7 .7q-.3 .5-.3 1.6q-.1 1-.1 2.8l0 5.2q0 2.3 .7 3.6q.7 1.3 1.9 1.9q1.2 .5 2.7 .5q1.4 0 2.7-.6q1.2-.6 2-2q.8-1.4 .8-3.7l0-4.8q0-1.8-.1-2.9q-.1-1.1-.4-1.6q-.3-.5-.8-.7q-.5-.1-1.4-.1l0-.3zM634.8 854.3l.1 .3l-3.4 0q-.7 0-1.3-.6q-.5-.6-1.1-1.6q-.5-.9-1.1-2q-.6-1.1-1.3-2.1q-.7-1-1.6-1.6q-.9-.7-2.1-.7l0 3q0 1.8 .1 2.9q.1 1.1 .3 1.6q.3 .5 .7 .6q.5 .2 1.4 .2l0 .3l-6.6 0l.1-.3q.8 0 1.3-.2q.5-.1 .7-.6q.2-.5 .3-1.6q0-1.1 0-2.9l0-6.2q0-1.8 0-2.8q-.1-1-.3-1.5q-.2-.5-.7-.7q-.5-.1-1.3-.1l-.1-.3l5.7 0q1.1 0 2.2 .1q1.1 .2 2 .6q.9 .5 1.5 1.3q.5 .8 .5 2.2q0 1.2-.6 2.2q-.6 .9-1.6 1.5q-1 .6-2.1 .7q1 .5 1.6 1.4q.7 .8 1.3 1.7q.5 1 1 1.9q.6 .9 1.1 1.6q.6 .8 1.4 1.3q.8 .4 1.9 .4zM624.6 837.9l-1.6 0l0 7.6l1.6 0q1.1 0 2.1-.4q1-.4 1.6-1.2q.6-.9 .6-2.3q0-1.8-1.1-2.7q-1.1-1-3.2-1zM655.4 837.6l-.1-.2l5 0q1 0 2.3 0q1.2 .1 2.5 .3q1.4 .3 2.6 .8q1.2 .6 2.2 1.5q1 1 1.6 2.4q.5 1.5 .5 3.6q0 2.1-.5 3.5q-.6 1.4-1.6 2.4q-.9 .9-2.1 1.5q-1.1 .5-2.2 .8q-1.2 .3-2.1 .3q-1 .1-1.6 .1l-6.6 0l.1-.3q.8 0 1.3-.2q.5-.1 .7-.6q.2-.5 .3-1.6q.1-1.1 .1-2.9l0-6.1q0-1.8-.1-2.8q-.1-1.1-.3-1.6q-.2-.5-.7-.7q-.5-.2-1.3-.2zM660.4 854q.2 0 .5 0q.2 0 .5 0q1.1 0 2.2-.2q1.2-.2 2.3-.7q1.1-.5 2-1.4q.9-1 1.5-2.3q.5-1.4 .5-3.4q0-2-.5-3.4q-.6-1.3-1.5-2.2q-.8-1-1.9-1.5q-1.2-.5-2.3-.7q-1.2-.3-2.3-.3q-1.1 0-1.9 .2l0 11.2q0 1.7 0 2.7q.1 .9 .3 1.4q.2 .4 .6 .6zM692.6 853.5q0-.5-.3-1.5q-.3-1.1-1-2.8l-7.5 0q-.5 1.5-.8 2.5q-.2 1-.2 1.6q0 .7 .4 .8q.5 .2 1.4 .2l.1 .3l-5.6 0l.1-.3q.6 0 1.1-.1q.5-.2 .9-.7q.4-.5 .9-1.5q.5-1 1.1-2.8l2.2-6.4q.5-1.4 .7-2.2q.3-.8 .4-1.2q0-.4 0-.8q0-.5-.3-.7q-.4-.3-1.3-.3l-.1-.2l4.1 0l4.3 11.8q.7 1.8 1.1 2.8q.5 1 .8 1.5q.4 .5 .8 .7q.4 .1 1.1 .1l0 .3l-6.1 0l0-.3q.9 0 1.3-.1q.4-.2 .4-.7zM691.1 848.6l-3.6-9.9l-3.5 9.9l7.1 0zM703.7 840.9l0-3.5l14.2 0l0 3.5l-.4 0q0-1.6-1.5-2.3q-1.5-.7-4.4-.7l0 11.1q0 1.8 .1 2.9q.1 1.1 .4 1.6q.2 .5 .8 .6q.6 .2 1.6 .2l.1 .3l-7.6 0l0-.3q1.1 0 1.6-.2q.6-.1 .9-.6q.3-.5 .4-1.6q0-1.1 0-2.9l0-11.1q-2.8 0-4.4 .7q-1.5 .7-1.5 2.3l-.3 0zM738.7 851.1l.3-.1l0 3.6l-12.4 0l0-.3q.9 0 1.4-.2q.4-.1 .7-.6q.2-.5 .3-1.6q0-1.1 0-2.9l0-6.1q0-1.8 0-2.8q-.1-1.1-.3-1.6q-.3-.5-.7-.7q-.5-.2-1.4-.2l0-.2l11.5 0l0 3.5l-.3 0q0-1.8-1.8-2.4q-1.9-.6-5.2-.6l0 7.8q1.7 0 2.7-.1q1-.1 1.5-.4q.5-.3 .6-.8q.2-.6 .2-1.4l.2 0l0 5.9l-.2 0q0-.8-.2-1.4q-.1-.5-.6-.8q-.5-.2-1.5-.4q-1-.1-2.7-.1l0 3.2q0 1.7 0 2.6q.1 1 .3 1.4q.2 .4 .7 .6q2 0 3.6-.3q1.5-.2 2.4-.9q.9-.7 .9-1.7z"/></svg>
+        <h1 class="couple-names hero-title" id="heroTitle">
+          <span class="name" data-bind="couple.groom"></span>
+          <span class="amp">&amp;</span>
+          <span class="name" data-bind="couple.bride"></span>
+        </h1>
+        <svg class="gate-mark" viewBox="462 980 276 70" aria-hidden="true"><path class="gate-rule" pathLength="1" d="M553 1011H472"/><path class="gate-rule" pathLength="1" d="M647 1011h81"/><path class="gate-ink" d="M623.44 1010.27q0 6.22-2.26 11.45q-2.26 5.24-6.59 8.69q-4.32 3.45-10.54 4.32q2.9 .61 5.34 1.86q2.43 1.25 5.03 2.3q2.6 1.05 5.92 1.05q2.77 0 4.96-.78q2.2-.78 3.89-1.92l.81 .87q-1.82 1.96-4.49 3.69q-2.67 1.72-7.27 1.72q-2.84 0-5.58-1.11q-2.73-1.12-5.5-2.54q-2.77-1.42-5.68-2.53q-2.91-1.12-6.02-1.12q-1.08 0-2.12 .2q-1.05 .21-2 .54l-.34-1.35q.54-.27 1.56-.5q1.01-.24 2.7-.44q-6.01-1.02-10.34-4.5q-4.32-3.48-6.62-8.61q-2.3-5.14-2.3-11.29q0-6.89 2.8-12.27q2.81-5.37 8.05-8.45q5.24-3.07 12.6-3.07q7.44 0 12.81 3.07q5.37 3.08 8.28 8.45q2.9 5.38 2.9 12.27zM617.56 1010.74q0-6.55-2.06-11.69q-2.06-5.14-6.08-8.08q-4.02-2.94-9.97-2.94q-5.88 0-9.8 2.94q-3.92 2.94-5.84 8.08q-1.93 5.14-1.93 11.69q0 6.56 2.06 11.73q2.06 5.17 6.12 8.11q4.05 2.94 9.93 2.94q5.95 0 9.84-2.94q3.88-2.94 5.81-8.11q1.92-5.17 1.92-11.73zM591.29 1002.92l-2.34 19.3l-.45 0l3.04-24.44l1.15 0l7.33 22.59l7.29-22.59l1.15 0l3.04 24.44l-2.9 0l-2.41-19.55l-6.31 19.55l-2.2 0l-6.39-19.3z"/></svg>
       </div>
     </div>
     <div class="hero-content">
       <p class="demo-badge" id="demoBadge" hidden>Thiệp mẫu · Thông tin minh họa</p>
       <p class="eyebrow"></p>
-      <h1 class="couple-names hero-title" id="heroTitle">
-        <span class="name" data-bind="couple.groom"></span>
-        <span class="amp">&amp;</span>
-        <span class="name" data-bind="couple.bride"></span>
-      </h1>
       <p class="hero-date"><span data-bind="event.weekday"></span> <span class="hero-day" data-bind="event.displayDate"></span> <span id="heroTime"></span></p>
       <p class="hero-place" id="heroPlace"></p>
       <p class="hero-lunar">Âm lịch: <span data-bind="event.lunarDate"></span></p>

@@ -316,6 +316,15 @@
   const cardDate = $('.card-date', screen)
   const parts = cardDate.textContent.split('.').map(value => value.trim())
   if (parts.length === 3) cardDate.replaceChildren(el('span', '', parts[0] + ' · ' + parts[1]), el('span', '', parts[2]))
+  // Bìa mặc định là ảnh cổng kèm lớp chữ của bản in. Chủ thiệp chọn ảnh khác thì tên hai bạn trở về phần chữ bên cạnh ảnh.
+  const gate = D.art?.heroDesktop === window.WEDDING_DATA.art.heroDesktop
+  $('#hero').classList.toggle('is-gate', gate)
+  $('.gate-mark').toggleAttribute('hidden', get('couple.monogram') !== 'Q & M')
+  if (!gate) {
+    $('#hero .eyebrow').after($('#heroTitle'))
+    $('.hero-lettering').hidden = $('.hero-halo').hidden = true
+    $('#heroImage').alt = 'Ảnh cưới của ' + $$('.hero-title .name').map(node => node.textContent).join(' và ')
+  }
   for (const img of $$('img[data-art]')) setImage(img, D.art && D.art[img.dataset.art])
   for (const source of $$('source[data-art-srcset]')) {
     const src = asset(D.art && D.art[source.dataset.artSrcset])
@@ -675,7 +684,14 @@
           catch { thumb.alt = 'Chưa tải được ảnh' }
         }
         albumObserver.observe(thumb)
-      } else setImage(thumb, item.double && !phone.matches ? item.src : item.thumb, '')
+      } else {
+        // Ảnh có sẵn đều chụp tỉ lệ 2:3. Khai trước thì ô ảnh giữ đúng chỗ ngay, trang không giãn ra lúc ảnh tải xong.
+        if (!item.wide) {
+          thumb.width = 800
+          thumb.height = 1200
+        }
+        setImage(thumb, item.double && !phone.matches ? item.src : item.thumb, '')
+      }
       Motion.soften(thumb)
       const sheet = el('span', 'gallery-sheet')
       sheet.append(thumb)
@@ -1015,25 +1031,18 @@
       host.append(card)
       return value
     })
-    /* Bảng lật như ở nhà ga: nửa trên gập xuống mang theo số cũ, nửa dưới mở ra số mới. */
-    function flap(value, before, after) {
-      const [stay, fall, land] = [['is-low', before], ['is-high', before], ['is-low', after]].map(([half, digits]) => {
-        const node = el('span', 'count-value count-flap ' + half, digits)
-        node.setAttribute('aria-hidden', 'true')
-        value.after(node)
-        return node
-      })
-      const half = 230
-      land.style.zIndex = 2
-      fall.animate([{ transform: 'rotateX(0deg)' }, { transform: 'rotateX(-90deg)' }], { duration: half, easing: 'ease-in', fill: 'both' })
-      land.animate([{ transform: 'rotateX(90deg)' }, { transform: 'rotateX(0deg)' }], { duration: half, delay: half, easing: 'cubic-bezier(.3,.9,.4,1)', fill: 'both' })
-        .finished.catch(() => {}).then(() => { for (const node of [stay, fall, land]) node.remove() })
+    /* Số cũ mờ dần và trôi lên, số mới hiện ra từ phía dưới. */
+    function melt(value, before) {
+      const old = el('span', 'count-value', before)
+      old.setAttribute('aria-hidden', 'true')
+      value.after(old)
+      value.animate([{ opacity: 0, transform: 'translateY(16%)' }, { opacity: 1, transform: 'none' }], { duration: 640, delay: 90, easing: 'cubic-bezier(.22,.7,.2,1)', fill: 'backwards' })
+      old.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateY(-16%)' }], { duration: 420, easing: 'ease-in-out', fill: 'both' })
+        .finished.catch(() => {}).then(() => old.remove())
     }
     let inView = false
     let timer = 0
     function tick() {
-      // Số đang chạy vọt lên lúc khách vừa cuộn tới (js/effects.js).
-      if ('rolling' in host.dataset) return
       const remaining = Math.max(0, Math.floor((eventStart - Date.now()) / 1000))
       if (remaining <= 0) {
         window.clearInterval(timer)
@@ -1048,7 +1057,7 @@
         const before = node.textContent
         if (before === next) return
         node.textContent = next
-        if (inView && !reducedMotion.matches) flap(node, before, next)
+        if (inView && !reducedMotion.matches) melt(node, before)
       })
       host.setAttribute('aria-label', 'Còn ' + parts[0] + ' ngày ' + parts[1] + ' giờ ' + parts[2] + ' phút')
     }
@@ -1904,7 +1913,7 @@
         status.hidden = false
         again.hidden = false
         again.scrollIntoView({ block: 'nearest', behavior: reducedMotion.matches ? 'auto' : 'smooth' })
-        Petals.burstFrom(submit, 28)
+        Petals.burstFrom(submit, 16, { power: .6, gold: .75 })
         Scenes.mailWish(submit, spread)
         window.WeddingMusic?.cue('chime', reducedMotion.matches ? 0 : 1300)
       } catch (err) {
@@ -2003,12 +2012,12 @@
       cover.setAttribute('aria-expanded', String(open))
       $('span', cover).textContent = open ? 'Cất lại' : 'Mở phong bì'
       if (!open || reducedMotion.matches) return
-      Petals.burstFrom(cover, 18)
+      Petals.burstFrom(cover, 14, { power: .6, gold: .75 })
       Array.from(host.children).forEach((card, i) => card.animate([
-        { transform: 'translateY(-46%) scale(.62) rotate(' + (i ? 5 : -5) + 'deg)', opacity: 0 },
-        { opacity: 1, offset: .4 },
+        { transform: 'translateY(-22%) scale(.92)', opacity: 0 },
+        { opacity: 1, offset: .5 },
         { transform: 'none', opacity: 1 }
-      ], { duration: 820, delay: 180 + i * 130, easing: 'cubic-bezier(.19,.84,.24,1)', fill: 'backwards' }))
+      ], { duration: 1200, delay: 220 + i * 170, easing: 'cubic-bezier(.22,.7,.2,1)', fill: 'backwards' }))
     })
   })()
 
@@ -2252,6 +2261,13 @@
     greeting.className = 'hero-invite'
     greeting.replaceChildren($('.eyebrow', greeting), $('#inviteTitle'), $('#guestInvite'), $('.lead', greeting))
     $('.hero-date').before(greeting)
+    // Trên điện thoại, ảnh cổng chiếm gần trọn màn hình đầu nên câu mời đứng riêng ngay bên dưới (css: .hero-note).
+    const words = $('.lead', greeting).textContent.trim()
+    if (gate && words) {
+      const note = el('div', 'hero-note')
+      note.append(el('p', '', words))
+      $('#hero').after(note)
+    }
   }
 
   const book = $('#so-loi-chuc')

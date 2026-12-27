@@ -14,6 +14,8 @@ window.InvitationMotion = (() => {
   const OUT = 'cubic-bezier(.19,.84,.24,1)'
   const SOFT = 'cubic-bezier(.45,.05,.2,1)'
   const wait = ms => new Promise(resolve => setTimeout(resolve, ms))
+  // Bản đồ gió của ảnh cổng cho js/gate.js.
+  const WIND = './assets/photos/thiep-cuoi/anh-cong-gio.webp'
 
   function make(tag, className) {
     const node = document.createElement(tag)
@@ -43,14 +45,10 @@ window.InvitationMotion = (() => {
       // Đo riêng từng tên: lúc chờ hiện, khung và chữ trượt ngược chiều nhau nên đo cả cụm sẽ ra số quá lớn.
       const texts = $$('.name-text', title)
       let width = texts.length ? Math.max(...texts.map(measure)) : measure(title)
-      // Bìa trên điện thoại đặt hai tên cùng một hàng quanh dấu &.
+      // Ảnh cổng, và bìa thường trên điện thoại, đặt hai tên cùng một hàng quanh dấu &.
       const style = getComputedStyle(title)
       if (style.display === 'flex') width = texts.reduce((sum, node) => sum + measure(node), $('.amp', title).offsetWidth + 2 * parseFloat(style.columnGap))
-      let room = title.clientWidth
-      // Ảnh bìa trên máy tính đặt hai tên ở hai bên ảnh, mỗi tên có bề rộng riêng.
-      if (title.matches('.hero-title') && $('.name', title) && getComputedStyle(title).position === 'absolute') {
-        room = $('.name', title).clientWidth
-      }
+      const room = title.clientWidth
       if (room && width > room) {
         title.style.fontSize = Math.floor(parseFloat(getComputedStyle(title).fontSize) * room / width * 9.8) / 10 + 'px'
       }
@@ -162,8 +160,15 @@ window.InvitationMotion = (() => {
   /* Dựng sẵn khi phong bì còn đóng, để lúc thiệp mở ra không còn việc nặng nào. */
   function prepare(main) {
     dressNames(main)
-    $$('.hero-title .name', main).forEach((node, i) => node.style.setProperty('--n', i))
-    $$('.hero-content > *', main).forEach((node, i) => { if (!node.matches('.hero-title')) node.style.setProperty('--n', i) })
+    // Đánh dấu sẵn những phần tử sẽ sáng dần lên lúc thư mở (.is-arriving trong css/invitation.css).
+    $$('.hero-content > *', main).forEach((node, i) => {
+      if (node.matches('.hero-title')) return
+      node.style.setProperty('--n', i)
+      node.classList.add('hero-rise')
+    })
+    for (const node of $$('.hero-invite > *', main)) node.classList.add('hero-rise')
+    const below = $('#hero', main).nextElementSibling
+    for (const node of [below, below?.nextElementSibling]) node?.classList.add('after-hero')
     Scenes.prepare(main)
     for (const img of $$('img', main)) if (!img.closest('.hero, [aria-hidden="true"]')) soften(img)
   }
@@ -194,7 +199,8 @@ window.InvitationMotion = (() => {
     }
     Scenes.enter(main, arriving && !reduced.matches)
     floatHero(main)
-    Effects.enter(main)
+    window.GateCanvas?.start()
+    Effects.enter(main, arriving && !reduced.matches)
   }
 
   // ---------- Tải cảnh đầu ----------
@@ -231,9 +237,12 @@ window.InvitationMotion = (() => {
     const photo = $('#cardPhoto')
     const layers = $$('[data-late], [data-late] *', screen)
     await Promise.all([decode(layers.flatMap(paperUrls)), cover.decode().catch(() => {})])
-    const media = $('#heroMedia')
-    if (!cover.currentSrc || !media.offsetHeight) return
-    $('.card-photo', screen).style.setProperty('--photo-ratio',(media.offsetWidth / media.offsetHeight).toFixed(4))
+    const frame = $('.hero-frame')
+    if (!cover.currentSrc || !frame.offsetHeight) return
+    const gate = Boolean(cover.closest('.is-gate')), print = $('.card-photo', screen)
+    if (gate) window.GateCanvas?.prepare($('.hero-photo'), cover, WIND)
+    print.classList.toggle('is-gate', gate)
+    print.style.setProperty('--photo-ratio', (frame.offsetWidth / frame.offsetHeight).toFixed(4))
     photo.style.objectPosition = getComputedStyle(cover).objectPosition
     photo.src = cover.currentSrc
     await photo.decode().catch(() => {})
@@ -357,7 +366,7 @@ window.InvitationMotion = (() => {
    * Màn mở thư, khoảng 5 giây, mọi nhịp gối lên nhau và khớp với assets/audio/sfx-opening.mp3:
    * dấu sáp nhận cú chạm, tỏa hai vòng nhũ và vụn vàng → ống kính tiến vào giữa hai cụm hoa → nơ lụa tuột, nhành hoa rời ra
    * → nắp thư nâng lên cùng dấu sáp nguyên vẹn, lộ lớp lót hoa văn, tia sáng tỏa ra → tấm thiệp viền vàng trượt lên giữa cánh hoa
-   * → tấm ảnh trên thiệp lớn dần thành ảnh bìa trong lúc dải voan bay chéo qua màn hình.
+   * → tấm ảnh trên thiệp lớn dần thành ảnh bìa trong lúc dải voan bay chéo qua màn hình, hai sợi sáng theo ra và viết tên hai bạn.
    * Mốc giờ nằm trong BEAT. Cả chuỗi được hẹn một lần rồi giao cho trình duyệt chạy, không có đoạn nào chờ JavaScript.
    * Chạm lần nữa để xem ngay nội dung.
    */
@@ -447,17 +456,20 @@ window.InvitationMotion = (() => {
 
     // Vụn vàng bật ra khỏi dấu sáp, rồi hoa và vàng dâng lên từ miệng thư theo tấm thiệp.
     const seal = part('.wax-seal').getBoundingClientRect()
-    at(BEAT.loosen).then(() => { if (!hurried) petals?.burst(seal.left + seal.width / 2, seal.top + seal.height / 2, 22, { power: .5, spread: 1, reach: seal.width * .3, gold: 1 }) })
+    at(BEAT.loosen).then(() => { if (!hurried) petals?.burst(seal.left + seal.width / 2, seal.top + seal.height / 2, 20, { power: .5, spread: 1, reach: seal.width * .3, gold: 1 }) })
     // Bật chạm-để-lướt sau nhịp đầu, để cú chạm đúp không bỏ qua cả màn mở.
     await at(420)
     screen.addEventListener('pointerdown', hurry)
     await at(lift + 200)
+    // Màn phong bì còn che kín, nên bỏ khóa trang nội dung ngay từ đây: việc này bắt trình duyệt tính lại kiểu cho cả trang.
     document.body.classList.add('is-primed')
-    for (const [ms, amount] of [[lift + 520, 16], [BEAT.card + 180, 22], [BEAT.card + 620, 24], [BEAT.card + 1000, 18]]) {
+    $('#main').inert = false
+    for (const [ms, amount] of [[lift + 520, 12], [BEAT.card + 180, 15], [BEAT.card + 620, 15], [BEAT.card + 1000, 10]]) {
       await at(ms)
-      if (!hurried) petals?.burst(window.innerWidth / 2, mouth, amount, { power: .84, spread: .34, reach: width * .32, gold: .5 })
+      if (!hurried) petals?.burst(window.innerWidth / 2, mouth, amount, { power: .84, spread: .34, reach: width * .32, gold: .6 })
     }
-    if (!hurried) Effects.hatch(body)
+    // Hai sợi sáng rời miệng thư, tìm tới chỗ tên hai bạn đúng lúc chữ bắt đầu được viết.
+    if (!hurried) Effects.kindle(window.innerWidth / 2, mouth, width, BEAT.bloom + 230 - (performance.now() - opened))
     await Promise.race([slide.finished.catch(() => {}), rush])
     // Để khách đọc trọn hai bên lề thiệp rồi mới phóng tấm ảnh qua vùng chữ.
     const captions = '.card-monogram, .card-copy'
@@ -475,16 +487,16 @@ window.InvitationMotion = (() => {
     const from = picture.getBoundingClientRect()
     const flies = handOver()
     const leaving = hurried ? 380 : 820
-    if (!hurried) Effects.sweep('veil', 1, 260, true)
+    if (!hurried) Effects.unveil(260)
     play('.envelope', 0, leaving, 'ease-in-out', { opacity: 1, translate: '0 0', scale: '1' }, { opacity: 0, translate: '0 ' + (width * .16).toFixed(0) + 'px', scale: '1.12' })
     if (!flies) {
       await screen.animate([{ opacity: 1 }, { opacity: 0 }], { duration: leaving, easing: 'ease-in-out', fill: 'both' }).finished.catch(() => {})
       return
     }
-    const media = $('#heroMedia')
-    const to = media.getBoundingClientRect()
+    const frame = $('.hero-frame')
+    const to = frame.getBoundingClientRect()
     picture.style.opacity = 0
-    await media.animate([
+    await frame.animate([
       { transform: 'translate(' + (from.left + from.width / 2 - to.left - to.width / 2).toFixed(2) + 'px,' +
         (from.top + from.height / 2 - to.top - to.height / 2).toFixed(2) + 'px) scale(' + (from.width / to.width).toFixed(4) + ')' },
       { transform: 'none' }

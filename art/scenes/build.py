@@ -7,6 +7,7 @@ Kết quả nằm trong assets/generated/scene-*.webp và được khai báo tro
 """
 import sys
 from pathlib import Path
+import cv2
 import numpy as np
 from PIL import Image, ImageFilter
 from scipy import ndimage
@@ -143,23 +144,26 @@ def drift():
 
 def veil():
     """Dải voan chụp trên nền đen: độ sáng chính là độ trong của voan."""
-    rgb = np.asarray(Image.open(LUXE / 'veil.png').convert('RGB')).astype(np.float32)
-    floor = np.percentile(rgb.max(2), 5)
-    alpha = np.clip((rgb.max(2) - floor - 4) / (np.percentile(rgb.max(2), 99.7) - floor - 4), 0, 1)
+    # Lọc sạch hạt của ảnh chụp rồi làm mềm rất nhẹ: voan mịn hơn và lớp độ trong nén được nhỏ hơn hẳn.
+    glow = np.asarray(Image.open(LUXE / 'veil.png').convert('RGB')).astype(np.float32).max(2)
+    glow = ndimage.gaussian_filter(cv2.bilateralFilter(glow, 0, 10, 3), 1.4)
+    floor = np.percentile(glow, 5)
+    alpha = np.clip((glow - floor - 4) / (np.percentile(glow, 99.7) - floor - 4), 0, 1)
     # Hai mép bên bị khung ảnh cắt thẳng: cho tan dần để dải voan không lộ cạnh khi bay ngang màn hình.
     across = np.linspace(0, 1, alpha.shape[1])
     down = np.linspace(0, 1, alpha.shape[0])[:, None]
     ease = lambda v: np.clip(v, 0, 1) ** 2 * (3 - 2 * np.clip(v, 0, 1))
     alpha = alpha ** .8 * ease(np.minimum(across, 1 - across) / .2) * ease(np.minimum(down, 1 - down) / .1)
     # Trên nền sáng, voan trắng chỉ hiện ra nhờ bóng của nếp gấp: tách phần nếp khỏi ảnh rồi nhuộm xanh hồng rất nhạt.
-    light = rgb.max(2) / 255
+    light = glow / 255
     fold = light - ndimage.gaussian_filter(light, 46)
     shade = np.clip(.5 + fold * 3.4, 0, 1)[..., None]
     tint = np.array([206, 214, 232.]) * (1 - shade) + np.array([255, 253, 250.]) * shade
-    alpha = np.clip(alpha * .94 + np.abs(fold) * .5 * (alpha > .05), 0, .96)
-    image = Image.fromarray(np.dstack([tint, alpha * 255]).round().astype(np.uint8), 'RGBA').resize((600, 900), Image.LANCZOS)
+    alpha = np.clip(alpha * .94 + np.abs(fold) * .5 * np.clip(alpha / .05, 0, 1), 0, .96)
+    image = Image.fromarray(np.dstack([tint, alpha * 255]).round().astype(np.uint8), 'RGBA').resize((480, 720), Image.LANCZOS)
     path = OUT / 'scene-veil.webp'
-    image.save(path, 'WEBP', quality=44, method=6, alpha_quality=70)
+    # alpha_quality phải là 100. Thấp hơn thì độ trong bị chia bậc, voan lộ từng mảng loang lổ khi bay qua ảnh tối.
+    image.save(path, 'WEBP', quality=44, method=6, alpha_quality=100)
     print(f'{path} {image.size} {path.stat().st_size // 1024} KB')
 
 

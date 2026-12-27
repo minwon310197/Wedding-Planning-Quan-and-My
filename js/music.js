@@ -45,6 +45,8 @@ window.WeddingMusic = (() => {
   let fadeFrame = 0
   let listeners = []
   let resumeOnVisible = false
+  let retryOnGesture = false
+  let playId = 0
 
   // ---------- Hộp nhạc Web Audio ----------
   let ctx = null
@@ -134,7 +136,7 @@ window.WeddingMusic = (() => {
       master.gain.setValueAtTime(Math.max(master.gain.value, 0.0001), now)
       master.gain.linearRampToValueAtTime(BOX_LEVEL, now + 2.5)
     }
-    if (ctx.state === 'suspended') {
+    if (ctx.state === 'suspended' || ctx.state === 'interrupted') {
       ctx.resume().then(() => { if (wantPlay) begin() }, () => {
         if (wantPlay) {
           wantPlay = false
@@ -208,6 +210,14 @@ window.WeddingMusic = (() => {
     audio.preload = 'auto'
     audio.volume = 0
     audio.addEventListener('error', useFallback)
+    audio.addEventListener('pause', () => {
+      // Ignore queued pause events from before a successful restart.
+      if (!fallback && audio.paused && wantPlay) {
+        playId++
+        retryOnGesture = true
+        setPlaying(false)
+      }
+    })
     if (onTime) audio.addEventListener('timeupdate', () => {
       if (playing && !fallback) onTime(audio.currentTime)
     })
@@ -274,7 +284,9 @@ window.WeddingMusic = (() => {
     }
   }
 
-  function play() {
+  function play(resuming = false) {
+    const id = ++playId
+    resumeOnVisible = retryOnGesture = false
     wantPlay = true
     cancelAnimationFrame(fadeFrame)
     if (fallback || !audio) {
@@ -284,24 +296,32 @@ window.WeddingMusic = (() => {
     }
     wakeSounds()
     // Trên iOS Safari, audio.volume luôn là 1 (chỉ đọc).
-    audio.volume = 0
-    canAdjustVolume = audio.volume === 0
+    if (resuming) audio.volume = TARGET
+    else {
+      audio.volume = 0
+      canAdjustVolume = audio.volume === 0
+    }
     const attempt = audio.play()
-    setPlaying(true)
+    if (!resuming) setPlaying(true)
+    const started = () => {
+      if (id !== playId || fallback || !wantPlay) return
+      if (resuming) setPlaying(true)
+      else if (canAdjustVolume) fadeTo(TARGET, 4200)
+    }
     if (attempt && typeof attempt.then === 'function') {
-      attempt.then(() => {
-        if (!wantPlay) audio.pause()
-        else if (canAdjustVolume) fadeTo(TARGET, 4200)
-      }, error => {
-        if (error && error.name === 'NotAllowedError') {
-          wantPlay = false
+      attempt.then(started, error => {
+        if (id !== playId || fallback) return
+        if (error && (error.name === 'NotAllowedError' || error.name === 'AbortError')) {
+          retryOnGesture = true
           setPlaying(false)
         } else useFallback()
       })
-    } else if (canAdjustVolume) fadeTo(TARGET, 4200)
+    } else started()
   }
 
   function pause(immediate = false) {
+    playId++
+    resumeOnVisible = retryOnGesture = false
     silence()
     wantPlay = false
     setPlaying(false)
@@ -313,15 +333,23 @@ window.WeddingMusic = (() => {
     }
   }
 
-  document.addEventListener('visibilitychange', () => {
-    if (document.hidden && playing) {
-      resumeOnVisible = true
-      pause(true)
-    } else if (!document.hidden && resumeOnVisible) {
-      resumeOnVisible = false
-      play()
-    }
-  })
+  function leave() {
+    if (!wantPlay) return
+    pause(true)
+    resumeOnVisible = true
+  }
+
+  function restore() {
+    if (!document.hidden && (resumeOnVisible || retryOnGesture)) play(true)
+  }
+
+  document.addEventListener('visibilitychange', () => document.hidden ? leave() : restore())
+  window.addEventListener?.('pagehide', leave)
+  window.addEventListener?.('pageshow', restore)
+  window.addEventListener?.('focus', restore)
+  document.addEventListener('click', event => {
+    if (retryOnGesture && !event.target?.closest?.('#musicToggle')) restore()
+  }, true)
 
   return Object.freeze({
     init,

@@ -1,6 +1,6 @@
 """Dựng ảnh cổng cho bìa thiệp web từ tấm nền in 60 x 90 cm chưa có chữ.
 
-    python art/gate/build.py <nền-không-chữ.png|tif> [thư-mục-xuất]
+    python art/gate/build.py <nền-không-chữ.png|tif> [thư-mục-xuất] [mô-hình-chiều-sâu.onnx]
 
 Xuất ra assets/photos/thiep-cuoi/:
 - anh-cong-1080.webp, anh-cong-1440.webp: ảnh bìa cho điện thoại và máy tính, giữ nguyên bố cục 2:3 của bản in.
@@ -8,6 +8,9 @@ Xuất ra assets/photos/thiep-cuoi/:
   nên tán hoa và mảng tường nối liền, không thấy mép ảnh. Khung này rộng 1.5 lần, cao 4/3 lần tấm ảnh.
 - anh-cong-gio.webp: bản đồ cho js/gate.js. Đỏ: phần voan bay. Lục: tán hoa đung đưa. Lam: nơi nắng được phép lay động.
   Gương mặt, dáng người và bó hoa đều bằng 0 nên không bao giờ bị kéo lệch.
+- anh-cong-sau.webp: bản đồ thứ hai cho js/gate.js. Đỏ: chiều sâu, sáng là gần. Lục: vùng tấm voan được bay tới, rộng hơn chính
+  tấm voan một quãng để viền voan cũng gợn theo gió. Cần tệp mô hình Depth Anything V2 Small (onnx) làm tham số thứ ba;
+  không có thì bỏ qua và giữ tệp cũ. Mỗi người được san về gần một mặt phẳng, nên khi ảnh chuyển góc thì gương mặt không đổi nét.
 Mọi tọa độ dưới đây theo khung 1200 x 1800 của bản in.
 """
 import sys
@@ -55,18 +58,58 @@ def rise(a, b, x):
     return t * t * (3 - 2 * t)
 
 
-def wind_map():
-    people = area(GROOM, BRIDE, ARM, BOUQUET, *DANCING)
-    away = cv2.distanceTransform((people < .5).astype(np.uint8), cv2.DIST_L2, 5)
+def away_from_people():
+    return cv2.distanceTransform((area(GROOM, BRIDE, ARM, BOUQUET, *DANCING) < .5).astype(np.uint8), cv2.DIST_L2, 5)
+
+
+def loose(shape, away):
+    """Voan được giữ ở bàn tay nâng và ở bó hoa, càng xa hai điểm đó càng bay. Sát người thì đứng yên."""
     y, x = np.mgrid[0:H, 0:W].astype(np.float32)
-    free = rise(5, 46, away)
-    # Voan được giữ ở bàn tay nâng và ở bó hoa, càng xa hai điểm đó càng bay.
     held = np.minimum(rise(30, 330, np.hypot(x - 775, y - 60)), rise(40, 190, np.hypot(x - 245, (y - 470) * .8)) * .75 + .25)
-    veil = blur(area(VEIL), 9) * free * (.3 + .7 * held) * (1 - rise(760, 850, y))
+    return shape * rise(5, 46, away) * (.3 + .7 * held) * (1 - rise(760, 850, y))
+
+
+def flutter_map():
+    wide = cv2.dilate(area(VEIL), cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (81, 81)))
+    return loose(blur(wide, 30), away_from_people())
+
+
+def wind_map():
+    away = away_from_people()
+    y = np.mgrid[0:H, 0:W][0].astype(np.float32)
+    veil = loose(blur(area(VEIL), 9), away)
     leaves = blur(area(*LEAVES), 26) * rise(6, 60, away)
     light = np.maximum(blur(area(GRASS), 40), leaves) * rise(4, 40, away)
     light = np.maximum(light, (1 - rise(560, 760, y)) * rise(8, 80, away) * .55)
     return np.dstack([veil, leaves, light])
+
+
+def depth_map(plate, model):
+    """Nửa trên và nửa dưới là hai cảnh chụp khác nhau nên đo riêng, rồi nối ở dải hoa mờ giữa ảnh."""
+    import onnxruntime
+    session = onnxruntime.InferenceSession(model, providers=['CPUExecutionProvider'])
+    photo = plate.resize((W, H), Image.LANCZOS)
+
+    def measure(top, bottom):
+        crop = photo.crop((0, top, W, bottom))
+        scale = 770 / max(crop.size)
+        size = [round(side * scale / 14) * 14 for side in crop.size]
+        pixels = (np.asarray(crop.resize(size, Image.LANCZOS)).astype(np.float32) / 255 - [.485, .456, .406]) / [.229, .224, .225]
+        found = session.run(None, {'pixel_values': pixels.transpose(2, 0, 1)[None].astype(np.float32)})[0][0]
+        low, high = np.percentile(found, [1, 99])
+        return cv2.resize(np.clip((found - low) / (high - low), 0, 1), (W, bottom - top), interpolation=cv2.INTER_CUBIC)
+
+    upper, lower = np.zeros((H, W), np.float32), np.zeros((H, W), np.float32)
+    upper[:884], upper[884:] = measure(0, 884), .5
+    lower[816:], lower[:816] = measure(816, H), .1
+    couple = upper > .3
+    upper = np.where(couple, .62 + (upper - .55) * .16, upper * .5)
+    # Hai bạn đang khiêu vũ đứng ở khoảng giữa, tán hoa và bụi cây sát ống kính là lớp gần nhất.
+    lower = np.where(area(*DANCING) > .5, .46, lower * .92)
+    share = rise(790, 960, np.mgrid[0:H, 0:W][0].astype(np.float32))
+    depth = upper * (1 - share) + lower * share
+    # Nới lớp gần ra một chút rồi làm mềm mép, để viền tóc và voan đi cùng người chứ không dính lại nền.
+    return blur(cv2.dilate(depth.astype(np.float32), cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (9, 9))), 4.5)
 
 
 def side_glow(plate):
@@ -101,6 +144,10 @@ def main():
     side_glow(plate).save(out / 'anh-cong-quang.webp', quality=72, method=6)
     wind = cv2.resize(np.clip(wind_map(), 0, 1), (240, 360), interpolation=cv2.INTER_AREA)
     Image.fromarray((wind * 255).round().astype(np.uint8)).save(out / 'anh-cong-gio.webp', quality=92, method=6)
+    if len(sys.argv) > 3:
+        depth = depth_map(plate, sys.argv[3])
+        sheet = cv2.resize(np.clip(np.dstack([depth, flutter_map(), depth]), 0, 1), (600, 900), interpolation=cv2.INTER_AREA)
+        Image.fromarray((sheet * 255).round().astype(np.uint8)).save(out / 'anh-cong-sau.webp', quality=90, method=6)
     for path in sorted(out.glob('anh-cong-*.webp')):
         print(path.name, Image.open(path).size, path.stat().st_size)
 

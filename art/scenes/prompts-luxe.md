@@ -334,6 +334,30 @@ Photorealistic fine-art wedding photograph of REAL flowers and objects, soft dif
 Isolated objects stand on a perfectly flat pure green #00FF00 background with no shadow on the background (I key it out; use sage/blue-green leaves that stay clearly different from the key colour and allow no green spill).
 ```
 
+## doors.png
+
+```text
+One closed pair of tall palace double doors with a perfectly SEMI-CIRCULAR / elliptical arched top, seen exactly straight on (orthographic, no perspective), portrait 1024x1536 canvas. ONLY the two door leaves, no surrounding wall, no frame, no steps, no floor. The leaves fill the canvas almost edge to edge: width of the pair 3 units, height 4 units, symmetrical, with one crisp vertical seam exactly in the centre. Ivory-white lacquered carved wood with refined French boiserie mouldings: each leaf has one tall arched upper panel and one small lower panel, slender champagne-gold leaf lines along the mouldings, a delicate low-relief carved floral spray in the upper panel, one slim antique-gold handle on each leaf beside the central seam. Subtle soft shading in the relief, bright and elegant. Photorealistic fine-art wedding photograph of REAL objects, soft diffused daylight from the upper left, film colour, delicate and airy, museum-quality still life. Palette: ivory and white #FFFDF9, blush #F1D8D6, dusty blue #A6C3DA, champagne gold #D8C29D. Restrained, timeless, formal. Never paper-cut, clay, plastic 3D render, clip-art, cartoon or saturated colour. No text, letters, numbers, logos or people anywhere. The object stands isolated on a perfectly flat pure green #00FF00 background with no shadow on the background (I key it out); allow no green spill or green reflections on the object.
+```
+
+## sky-lanterns.png
+
+```text
+Three separate flying sky lanterns (traditional rice-paper wish lanterns, tall rounded-top cylinder slightly narrower at the open bottom, thin bamboo hoop, small warm flame inside), arranged side by side with wide gaps, landscape 1536x1024 canvas. Each one is fully inside the frame, seen slightly from below, each a little different in shape and tilt. Translucent warm ivory and pale peach paper with fine paper fibres and soft vertical creases, glowing from inside: brightest honey-gold near the open bottom, fading to creamy blush at the top. Plain paper with nothing written or printed on it. Keep the glow INSIDE the paper only, crisp outer edges, no halo, no smoke, no strings. Photorealistic fine-art wedding photograph of REAL objects, soft diffused daylight from the upper left, film colour, delicate and airy, museum-quality still life. Palette: ivory and white #FFFDF9, blush #F1D8D6, dusty blue #A6C3DA, champagne gold #D8C29D. Restrained, timeless, formal. Never paper-cut, clay, plastic 3D render, clip-art, cartoon or saturated colour. No text, letters, numbers, logos or people anywhere. The object stands isolated on a perfectly flat pure green #00FF00 background with no shadow on the background (I key it out); allow no green spill or green reflections on the object.
+```
+
+## chandelier.png
+
+```text
+One grand but airy ballroom crystal chandelier with lit candle bulbs, seen exactly straight on from the front, perfectly symmetrical, square 1024x1024 canvas, whole object inside the frame with a small margin, short slim chain going straight up to the top edge in the exact centre. Slender champagne-gold arms in two tiers, twelve to sixteen warm glowing candle bulbs, swags of clear faceted crystal beads, teardrop pendants, a small crystal ball at the bottom. Refined French style, light and lacy with open gaps between the arms, not heavy. Crystals are clear and bright white with tiny warm glints. Photorealistic fine-art wedding photograph of REAL objects, soft diffused daylight from the upper left, film colour, delicate and airy, museum-quality still life. Palette: ivory and white #FFFDF9, blush #F1D8D6, dusty blue #A6C3DA, champagne gold #D8C29D. Restrained, timeless, formal. Never paper-cut, clay, plastic 3D render, clip-art, cartoon or saturated colour. No text, letters, numbers, logos or people anywhere. The object stands isolated on a perfectly flat pure green #00FF00 background with no shadow on the background (I key it out); allow no green spill or green reflections on the object.
+```
+
+## curtain.png
+
+```text
+Full-bleed photograph, square 1024x1024, edge to edge, no green anywhere: a closed ballroom stage curtain made of heavy ivory duchess satin with a faint champagne-blush sheen, hanging in deep regular vertical pleats from top to bottom, seen exactly straight on. Even soft light from the upper left, luminous highlights on the folds and gentle warm-grey shadows between them. Along the bottom edge a slim champagne-gold bullion fringe exactly horizontal. No rod, no top edge, no floor, no gap in the middle, nothing else. Photorealistic fine-art wedding photograph of REAL objects, soft diffused daylight from the upper left, film colour, delicate and airy, museum-quality still life. Palette: ivory and white #FFFDF9, blush #F1D8D6, dusty blue #A6C3DA, champagne gold #D8C29D. Restrained, timeless, formal. Never paper-cut, clay, plastic 3D render, clip-art, cartoon or saturated colour. No text, letters, numbers, logos or people anywhere.
+```
+
 ## preview.png
 
 This is a contact sheet of the keyed photographs on a powder-blue to blush gradient. It was assembled from the above images, with no separate generation prompt.

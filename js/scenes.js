@@ -80,7 +80,7 @@ window.InvitationScenes = (() => {
   // ---------- Hiện lên khi cuộn tới ----------
   const RISING = '.hero-note p, .letter, .section .eyebrow, .portrait, .big-date, .countdown-wrap, .calendar-card, .venue-card, ' +
     '.event-agenda > .card-title, .schedule-item, .dress-code .card-title, .swatches, .dress-note, .rsvp-heading .lead, .rsvp-grid, ' +
-    '.guestbook-spread, .wish-desk, .gifting, .milestone, .media-collections, .gallery-item, .media-more, .film-card, ' +
+    '.guestbook-spread, .wish-desk, .gifting, .milestone, .media-collections, #gallery[data-spread], .gallery-item, .media-more, .film-card, ' +
     '.photo-details-film'
   // Ảnh nằm trong khung cắt mép thì lùi nhẹ về đúng cỡ trong lúc khung hiện lên.
   const FRAMED = '.portrait-photo img, .venue-photo img, .gallery-sheet img, .film-frame img'
@@ -220,7 +220,8 @@ window.InvitationScenes = (() => {
   // ---------- Nhảy tới một mục ----------
   function landing(target) {
     // Chừa chỗ cho thanh điều hướng và nút nhạc ở mép trên, để tiêu đề mục không bị che.
-    const room = target.id === 'main' ? 0 : Math.max(0, 76 - parseFloat(getComputedStyle(target).paddingTop))
+    // Mục mở đầu bằng đèn chùm thì để đèn chạm mép trên, khách thấy ngay cả ảnh sảnh lẫn nút chỉ đường.
+    const room = target.id === 'main' || $('.chandelier', target) ? 0 : Math.max(0, 76 - parseFloat(getComputedStyle(target).paddingTop))
     return Math.max(0, target.getBoundingClientRect().top + window.scrollY - room)
   }
   let travelling = false

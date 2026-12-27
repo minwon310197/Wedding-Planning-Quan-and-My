@@ -16,6 +16,7 @@ window.InvitationMotion = (() => {
   const wait = ms => new Promise(resolve => setTimeout(resolve, ms))
   // Bản đồ gió của ảnh cổng cho js/gate.js.
   const WIND = './assets/photos/thiep-cuoi/anh-cong-gio.webp'
+  const DEPTH = './assets/photos/thiep-cuoi/anh-cong-sau.webp'
 
   function make(tag, className) {
     const node = document.createElement(tag)
@@ -240,7 +241,7 @@ window.InvitationMotion = (() => {
     const frame = $('.hero-frame')
     if (!cover.currentSrc || !frame.offsetHeight) return
     const gate = Boolean(cover.closest('.is-gate')), print = $('.card-photo', screen)
-    if (gate) window.GateCanvas?.prepare($('.hero-photo'), cover, WIND)
+    if (gate) window.GateCanvas?.prepare($('.hero-photo'), cover, WIND, DEPTH)
     print.classList.toggle('is-gate', gate)
     print.style.setProperty('--photo-ratio', (frame.offsetWidth / frame.offsetHeight).toFixed(4))
     photo.style.objectPosition = getComputedStyle(cover).objectPosition

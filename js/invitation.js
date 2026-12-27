@@ -742,6 +742,10 @@
     function paintAlbum() {
       albumObserver.disconnect()
       gallery.dataset.layout = extra.dataset.layout = layout
+      // Tấm ảnh lớn ghép từ sáu ô đầu, chỉ khi tấm đó có trong bộ đang xem (js/effects.js).
+      const wide = layout === 'concepts' && photos.find(item => item.spreadAt !== undefined && !item.cloudId)
+      if (wide) Object.assign(gallery.dataset, { spread: wide.src, spreadAt: wide.spreadAt })
+      else delete gallery.dataset.spread
       if (layout === 'concepts') {
         const cols = conceptColumns(photos)
         renderConceptSlice(gallery, cols, 0, 2)

@@ -9,6 +9,7 @@
  *   Zalo/Facebook và cần sửa tay nếu đổi tên hoặc ngày cưới.
  */
 // extra.wide: ảnh ngang. extra.double: ảnh ngang chiếm hai cột trong album trên máy tính.
+// extra.spreadAt: tấm ảnh lớn ghép từ sáu ô đầu trước khi lật thành từng ảnh; 0 = lấy phần trên của ảnh, 1 = lấy phần dưới.
 const mediaPhoto = (file, caption, extra) => {
   const path = './assets/photos/thiep-cuoi/bo-anh/' + file
   return { src: path + '.webp', thumb: path + '-thumb.webp', caption, ...extra }
@@ -120,7 +121,7 @@ window.WEDDING_DATA = Object.freeze({
         mediaPhoto('pre-22', 'Buổi chụp trong studio', { concept: 0, objectPosition: 'center 38%' }),
         mediaPhoto('pre-03', 'Cùng tựa vào nhau', { concept: 0, objectPosition: 'center 38%' }),
         mediaPhoto('pre-19', 'Quân cúi bên My', { concept: 0, objectPosition: 'center 45%' }),
-        mediaPhoto('pre-25', 'Quân và My trong nắng qua rèm', { concept: 0, objectPosition: 'center 45%' }),
+        mediaPhoto('pre-25', 'Quân và My trong nắng qua rèm', { concept: 0, objectPosition: 'center 45%', spreadAt: .36 }),
         mediaPhoto('pre-12', 'Chân dung Quân', { concept: 0, objectPosition: 'center 30%' }),
 
         mediaPhoto('pre-02', 'Quân và My trong trang phục đen', { concept: 1, objectPosition: 'center 35%' }),

@@ -370,7 +370,7 @@
       }
       const img = el('img')
       img.loading = 'lazy'
-      img.decoding = 'async'
+      img.decoding = 'sync'
       img.width = 900
       img.height = 1200
       const photo = couple[role + 'Photo'] || {}
@@ -1116,11 +1116,11 @@
     const venue = D.venue || {}
     const image = $('#venueImage')
     if (custom) {
-      if (publication.venuePhoto) $('.venue-photo figcaption').hidden = true
+      if (publication.venuePhoto) $('.venue-credit').hidden = true
       $('#mapTitle').textContent = [venue.name,venue.hall,venue.floor].filter(Boolean).join(' · ')
     }
     if (!setImage(image, venue.image && venue.image.src, 'Không gian tiệc tại ' + text(venue.hall), venue.image && venue.image.objectPosition, venue.image && venue.image.small)) {
-      $('.venue-photo').hidden = true
+      $('.venue-photo').hidden = $('.venue-credit').hidden = true
     }
     const firstTime = (custom ? '' : text(get('event.timeline.0.time'))) ||
       (eventDate ? String(eventDate.hour).padStart(2,'0') + ':' + String(eventDate.minute).padStart(2,'0') : '')
@@ -1910,11 +1910,13 @@
         form.elements.message.value = ''
         status.textContent = 'Cảm ơn bạn!' + (pending ? ' Lời chúc sẽ hiện trên thiệp sau khi được duyệt.' : '')
         keepCompounds(status)
-        status.hidden = false
-        again.hidden = false
-        again.scrollIntoView({ block: 'nearest', behavior: reducedMotion.matches ? 'auto' : 'smooth' })
+        // Cánh hoa và hai sợi sáng rời đi từ nút gửi, nên phải gọi trước khi biểu mẫu thu gọn thành lời cảm ơn.
         Petals.burstFrom(submit, 16, { power: .6, gold: .75 })
         Scenes.mailWish(submit, spread)
+        status.hidden = false
+        again.hidden = false
+        again.focus({ preventScroll: true })
+        again.scrollIntoView({ block: 'nearest', behavior: reducedMotion.matches ? 'auto' : 'smooth' })
         window.WeddingMusic?.cue('chime', reducedMotion.matches ? 0 : 1300)
       } catch (err) {
         error.textContent = (err && err.message) || 'Chưa gửi được. Bạn kiểm tra mạng rồi thử lại nhé.'

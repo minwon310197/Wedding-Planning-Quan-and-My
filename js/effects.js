@@ -1,9 +1,11 @@
 /*
  * Hiệu ứng riêng của từng phần thiệp. Vật liệu chính là ảnh thật có chiều sâu (js/space.js), không dán hình trang trí lên ảnh:
  * - Bìa: tên hai bạn được viết ra bằng ánh sáng trên ảnh cổng có chiều sâu (js/gate.js).
- * - Cô dâu & Chú rể: sương tan từ người ra khu vườn phía sau. Ngày cưới: đèn vườn sáng dần dọc lối đi, trời sẫm lại.
- * - Địa điểm: sảnh Topaz lên đèn từ sân khấu ra tới bàn tiệc, ống kính đi dọc lối vào. Sổ lời chúc: cuốn sổ đang khép tự mở bìa.
- * - Album: ảnh lần lượt mở ra trong khung. Lời cảm ơn: ống kính đi qua tán lá tới chỗ hai bạn đang khiêu vũ.
+ * - Cô dâu & Chú rể: một tấm ảnh lớn của hai bạn, cả ảnh lẫn nẹp giấy và chỉ vàng tách đôi rồi thu về hai khung vòm (gather).
+ * - Ngày cưới: đèn vườn sáng dần dọc lối đi, trời sẫm lại. Địa điểm: ảnh sảnh tiệc phủ kín tấm thẻ rồi thu về khung, lộ phần chữ bên dưới.
+ * - Sổ lời chúc: cuốn sổ đang khép tự mở bìa. Album: ảnh lần lượt mở ra trong khung.
+ * - Lời cảm ơn: ống kính đi qua tán lá tới chỗ hai bạn đang khiêu vũ, đom đóm bay trước cánh cổng.
+ * - Ảnh luôn hiện đúng màu thật từ đầu tới cuối: không phủ trắng, không để tối rồi sáng lên.
  * - Mọi vật chuyển động chậm và êm. Không nảy, không bung mạnh, không giật về chỗ lúc kết thúc: khung hình cuối của mỗi hoạt cảnh
  *   phải trùng với dáng nghỉ trong CSS, nên không đổi transform-origin và không ghi đè rotate hay scale đang có.
  * - Mỗi hiệu ứng chạy một lần khi khách cuộn tới, giống nhau trên mọi thiết bị. Không giữ màn hình, không lái tay cuộn.
@@ -71,14 +73,17 @@ window.InvitationEffects = (() => {
   const titled = watcher(17)
   // Cảnh lớn chờ tới khi gần trọn cảnh nằm trong màn hình. Trên màn hình rộng các khung đều cao hơn nên chờ lâu hơn.
   const staged = watcher(phone.matches ? 26 : 40)
-  // Khách dừng tay khi cảnh đã lộ quá nửa mà chưa tới vạch thì cảnh cũng diễn, để không có khung tối hay khung trống nằm chờ.
+  // Ảnh lớn chờ tới khi khung của nó nằm gần giữa màn hình. Trong lúc chờ khách đã thấy trọn tấm ảnh, nên không có khoảng trống nào.
+  const framed = watcher(innerHeight < 560 ? 26 : phone.matches ? 44 : 48)
+  // Khách dừng tay khi cảnh đã lộ quá nửa mà chưa tới vạch thì cảnh cũng diễn, để không có cảnh nào nằm chờ mãi.
   const large = new Set()
   let resting = 0
   window.addEventListener('scroll', () => {
     clearTimeout(resting)
     if (large.size) resting = setTimeout(() => {
       for (const node of large) {
-        const box = node.getBoundingClientRect(), seen = Math.min(innerHeight * .92, box.bottom) - Math.max(0, box.top)
+        // Ảnh lớn thì tính theo chính tấm ảnh lớn (gather), không theo cái khung nhỏ mà nó sẽ thu về.
+        const box = (node.closest('.portraits, .theatre')?.querySelector('.fx-sheet') ?? node).getBoundingClientRect(), seen = Math.min(innerHeight * .92, box.bottom) - Math.max(0, box.top)
         if (seen > Math.min(box.height, innerHeight) * .5) begin(node)
       }
     }, 450)
@@ -86,7 +91,7 @@ window.InvitationEffects = (() => {
   function drop(node) {
     acts.delete(node)
     large.delete(node)
-    for (const observer of [near, soon, titled, staged]) observer.unobserve(node)
+    for (const observer of [near, soon, titled, staged, framed]) observer.unobserve(node)
   }
   /* eye là null khi hoạt cảnh được gọi bằng begin() từ nơi khác. */
   function stage(node, build, start, eye = soon) {
@@ -95,7 +100,7 @@ window.InvitationEffects = (() => {
     acts.set(node, [{ build, start }])
     near.observe(node)
     eye?.observe(node)
-    if (eye === staged) large.add(node)
+    if (eye === staged || eye === framed || eye === titled) large.add(node)
   }
 
   // ---------- Voan, ánh sáng, nét chữ ----------
@@ -260,15 +265,25 @@ window.InvitationEffects = (() => {
     if (spaces) return spaces
     const face = role => {
       const photo = $('.portrait[data-portrait="' + role + '"] .portrait-photo', main)
-      return deepen(photo && $('img', photo), photo, { sway: [.06, .04], arrive: .34, rest: .03, glide: .13, core: [.5, .4], margin: .01 })
+      return deepen(photo && $('img', photo), photo, { sway: [.06, .04], rest: .03, glide: .13, core: [.5, .4], margin: .01 })
     }
     const garden = $('.date-garden:not(.is-unlit)', main), hall = $('.venue-photo', main), lawn = $('.finale-image', main)
+    if (together(main)) jobs.push(() => pair().decode().catch(() => {}))
     spaces = {
       bride: face('bride'),
       groom: face('groom'),
-      garden: deepen($('img', garden), garden, { mode: SpaceCanvas.LAMPS, before: $('.date-garden.is-unlit img', main), sway: [.05, .02], glide: .26, arrive: 0, core: [.62, .8], focus: .2, sharp: 2 }),
-      hall: deepen(hall.hidden ? null : $('img', hall), hall, { mode: SpaceCanvas.LIGHTS, sway: [.026, .012], rest: .09, arrive: -.09, glide: .1, core: [.42, .4], focus: .3 }),
-      lawn: deepen(lawn, lawn.parentElement, { sway: [.05, .03], rest: .15, arrive: -.15, glide: .17, core: phone.matches ? [.56, .7] : [.58, .62], focus: .3, sharp: 2 })
+      garden: deepen($('img', garden), garden, { before: $('.date-garden.is-unlit img', main), sway: [.05, .02], glide: .26, core: [.62, .8], focus: .2, sharp: 2 }),
+      hall: deepen(hall.hidden ? null : $('img', hall), hall, { sway: [.026, .012], rest: .09, glide: .1, core: [.42, .4], focus: .3 }),
+      lawn: deepen(lawn, lawn.parentElement, { sway: [.05, .03], rest: .15, glide: .17, core: phone.matches ? [.56, .7] : [.58, .62], focus: .3, sharp: 2 })
+    }
+    // Ảnh "Chuyện chúng mình" và chín ảnh album đầu cũng được tải sẵn lần lượt, để khách cuộn nhanh không gặp khung trống.
+    if (!navigator.connection?.saveData) {
+      for (const image of [...$$('.milestone-photo img', main), ...$$('.gallery-item img', main).slice(0, 9)]) {
+        jobs.push(() => {
+          image.loading = 'eager'
+          return Promise.race([image.decode().catch(() => {}), wait(2500)])
+        })
+      }
     }
     return spaces
   }
@@ -312,16 +327,153 @@ window.InvitationEffects = (() => {
     fade.onfinish = fade.oncancel = () => svg.remove()
     return [...strokes, fade]
   }
-  function portraits(main) {
-    for (const [i, card] of $$('.portrait', main).entries()) {
-      const frame = $('.portrait-frame', card), photo = $('.portrait-photo', card), lag = i * 420
-      const space = spaces[card.dataset.portrait]
-      stage(frame, () => [...traceArch(frame, photo, lag + 300),
-        ...$$('.portrait-bloom', card).map((bloom, n) => play(bloom, [{ opacity: 0, transform: 'scale(.9) rotate(' + (n ? 6 : -6) + 'deg)' }, { opacity: 1, transform: 'none' }], 1900, lag + 1100 + n * 260))],
-      () => space.open(3800, lag), staged)
+
+  // ---------- Từ một tấm ảnh lớn thu về khung ----------
+  /*
+   * Một khung gồm ba lớp chồng khít: chỉ vàng, nẹp giấy trắng, ảnh. Lúc đầu cả ba nằm ở cỡ lớn; tới nhịp thì cả ba cùng thu về đúng chỗ của
+   * khung thật (node), khung thật hiện ra trùng khít lên trên rồi lớp tạm được gỡ. Chỉ đổi clip-path và transform nên điện thoại chạy nhẹ.
+   * parts: [{ node, src, from: { frame, picture, grow }, to: { frame, picture } }], tọa độ tính từ góc host. frame là ô cửa, picture là chỗ
+   * tấm ảnh nằm, corner là bán kính [ngang, dọc] của bốn góc, grow = 0 ở cạnh nào thì cạnh đó lúc đầu chưa có nẹp.
+   * landed(delay) được gọi một lần, delay là quãng chờ tới lúc khung thật đã vào chỗ. Tham số cuối để đổi nhịp cho ảnh nhỏ.
+   */
+  const GATHER = { hold: 600, long: 2500, ease: 'cubic-bezier(.6,.02,.17,1)', fade: 520 }
+  const matting = () => Math.min(11, Math.max(6, innerWidth * .008))
+  const spot = (node, host) => {
+    const { left, top, width, height } = node.getBoundingClientRect(), base = host.getBoundingClientRect()
+    return { x: left - base.left, y: top - base.top, w: width, h: height }
+  }
+  const zoomed = ({ x, y, w, h }, by, cx = x + w / 2, cy = y + h / 2) => ({ x: cx + (x - cx) * by, y: cy + (y - cy) * by, w: w * by, h: h * by })
+  function cutting(field, { x, y, w, h, corner }, [top, right, bottom, left]) {
+    const px = value => value.toFixed(2) + 'px', sides = [[left, top], [right, top], [right, bottom], [left, bottom]]
+    const round = i => corner.map((radius, n) => px(radius[i] && radius[i] + sides[n][i])).join(' ')
+    return 'inset(' + [y - top - field.y, field.x + field.w - x - w - right, field.y + field.h - y - h - bottom, x - left - field.x].map(px).join(' ') + ' round ' + round(0) + ' / ' + round(1) + ')'
+  }
+  function gather(host, trigger, parts, landed, { hold, long, ease, fade } = GATHER) {
+    const mat = matting(), line = mat + 1
+    const xs = parts.flatMap(({ from: { frame } }) => [frame.x, frame.x + frame.w]), ys = parts.flatMap(({ from: { frame } }) => [frame.y, frame.y + frame.h])
+    const field = { x: Math.min(...xs) - line, y: Math.min(...ys) - line }
+    field.w = Math.max(...xs) + line - field.x
+    field.h = Math.max(...ys) + line - field.y
+    const sheet = layer('fx-sheet', host), time = { delay: hold, duration: long, easing: ease, fill: 'both' }
+    sheet.style.cssText = 'left:' + field.x + 'px;top:' + field.y + 'px;width:' + field.w + 'px;height:' + field.h + 'px'
+    const motions = []
+    const cut = (className, width) => parts.map(({ from, to }) => {
+      const node = make('i', className, sheet), sides = by => [0, 1, 2, 3].map(side => by * (from.grow?.[side] ?? 1))
+      motions.push(node.animate([{ clipPath: cutting(field, from.frame, sides(width)) }, { clipPath: cutting(field, to.frame, [width, width, width, width]) }], time))
+      return node
+    })
+    // Bóng chung của tấm ảnh lớn nhường cho bóng riêng của từng khung; bóng riêng đi theo khung suốt đường về rồi trao lại cho bóng của khung thật.
+    const whole = parts.length > 1 && Boolean(parts[0].from.grow), change = long + 150 + fade
+    if (whole) motions.push(make('i', 'fx-sheet-shade', sheet).animate([{ opacity: 1 }, { opacity: 0 }], { delay: hold - 150, duration: 560, easing: 'ease-in-out', fill: 'both' }))
+    for (const { from: { frame: big }, to: { frame: small } } of parts) {
+      const cast = make('i', 'fx-sheet-cast', sheet), round = n => small.corner.map(radius => radius[n] + 'px').join(' ')
+      cast.style.cssText = 'left:' + (small.x - field.x) + 'px;top:' + (small.y - field.y) + 'px;width:' + small.w + 'px;height:' + small.h + 'px;border-radius:' + round(0) + ' / ' + round(1)
+      motions.push(
+        cast.animate([{ transform: 'translate(' + (big.x - small.x) + 'px,' + (big.y - small.y) + 'px) scale(' + big.w / small.w + ',' + big.h / small.h + ')' }, { transform: 'translate(0px,0px) scale(1,1)' }], time),
+        cast.animate([{ opacity: whole ? 0 : 1 }, { opacity: 1, offset: 560 / change }, { opacity: 1, offset: 1 - fade / change }, { opacity: 0 }], { delay: hold - 150, duration: change, fill: 'both' })
+      )
     }
-    const amp = $('.portraits-amp', main)
-    stage(amp, () => [play(amp, [{ opacity: 0, transform: 'scale(1.14)', filter: 'blur(5px)' }, { opacity: 1, transform: 'none', filter: 'blur(0)' }], 1700, 1000)])
+    cut('fx-sheet-line', line)
+    cut('fx-sheet-mat', mat)
+    for (const [i, view] of cut('fx-sheet-photo', 0).entries()) {
+      const { src, position = '', from: { picture: big }, to: { picture: small } } = parts[i], image = make('img', '', view)
+      image.alt = ''
+      image.decoding = 'sync'
+      image.src = src
+      image.style.cssText = 'left:' + (small.x - field.x) + 'px;top:' + (small.y - field.y) + 'px;width:' + small.w + 'px;height:' + small.h + 'px'
+      image.style.objectPosition = position
+      motions.push(image.animate([{ transform: 'translate(' + (big.x - small.x) + 'px,' + (big.y - small.y) + 'px) scale(' + big.w / small.w + ')' }, { transform: 'translate(0px,0px) scale(1)' }], time))
+    }
+    const real = parts.map(({ node }) => node.animate([{ opacity: 0 }, { opacity: 1 }], { delay: hold + long, duration: fade, easing: 'ease-in-out', fill: 'backwards' }))
+    // Đứng yên ở cỡ lớn cho tới lúc tới lượt. Để chạy ngay thì khách lướt qua rồi cuộn ngược lên sẽ không còn gì để xem.
+    for (const motion of [...motions, ...real]) motion.pause()
+    const wide = innerWidth, seat = spot(parts[0].node, host)
+    // Khách mở một phần khác trong cùng thẻ làm khung thật dời chỗ thì bỏ lớp tạm, để ảnh không nhảy lúc vào khung.
+    const moved = new ResizeObserver(() => {
+      const now = spot(parts[0].node, host)
+      if (Math.abs(now.x - seat.x) + Math.abs(now.y - seat.y) > 2) close()
+    })
+    const close = () => {
+      moved.disconnect()
+      removeEventListener('resize', turned)
+      // Chưa tới lượt mà đã phải bỏ thì mọi thứ đang chờ cùng màn này (tên, hoa, nét vàng) cũng hiện ra ngay.
+      if (acts.has(trigger)) {
+        for (const act of acts.get(trigger)) for (const motion of act.motions ?? []) motion.cancel()
+        landed(0)
+      }
+      drop(trigger)
+      sheet.remove()
+      for (const motion of [...motions, ...real]) motion.cancel()
+    }
+    // Xoay máy hay đổi cỡ cửa sổ giữa chừng thì khung thật hiện ra luôn, vì lớp tạm đã lệch chỗ.
+    const turned = () => {
+      if (innerWidth === wide) return
+      close()
+      for (const trace of $$('.fx-arch', host)) trace.remove()
+    }
+    addEventListener('resize', turned)
+    moved.observe(host)
+    real[0].finished.then(close, () => {})
+    /* Bắt đầu thu về. Ảnh chưa tải kịp trong lúc còn đứng yên thì khung thật hiện ra luôn, không để khách nhìn một khung trống. */
+    const go = () => {
+      setTimeout(() => {
+        if (!sheet.isConnected) return
+        if (!$$('img', sheet).every(image => image.complete && image.naturalWidth)) return close()
+        window.WeddingMusic?.cue('page', 240)
+      }, hold - 40)
+      landed(hold + long)
+    }
+    return { sheet, go, motions: [...motions, ...real] }
+  }
+  const once = build => { let made; return () => made ??= build() }
+
+  // Hai ảnh chân dung mặc định là hai ô cửa nhìn vào cùng tấm ảnh này. Số đo theo khung 1000 x 1500 của ảnh gốc:
+  // x, y, w, h là phần có trong tệp; left, top là góc khung cô dâu; unit là bề rộng một khung;
+  // middle là đường giữa hai người; half và show là nửa bề ngang và quãng trên dưới được thấy lúc ảnh còn lớn.
+  const PAIR = { faces: ['chan-dung-my.webp', 'chan-dung-quan.webp'], src: './assets/photos/thiep-cuoi/chan-dung-doi.webp', x: 60, y: 236, w: 940, h: 650, left: 181.625, top: 360.25, unit: 325, middle: 531, half: 454, show: [262, 858] }
+  const pair = once(() => Object.assign(new Image(), { src: PAIR.src }))
+  const faces = main => ['bride', 'groom'].map(role => $('.portrait[data-portrait="' + role + '"] .portrait-photo img', main))
+  const together = main => faces(main).every((image, i) => image && !image.style.scale && (image.currentSrc || image.src).endsWith('/' + PAIR.faces[i]))
+  /* Cánh hoa và bụi vàng không bay ngang gương mặt trong ảnh. */
+  const spareFaces = (box, spots) => window.PetalsCanvas?.spare(box, spots)
+  function portraits(main) {
+    const host = $('.portraits', main), cards = $$('.portrait', main), photos = cards.map(card => $('.portrait-photo', card)).filter(photo => $('img', photo))
+    if (!host?.offsetHeight || photos.length < 2) return
+    photos.forEach((photo, i) => spareFaces(() => photo.getBoundingClientRect(), together(main) ? [i ? [.36, .38, .32] : [.66, .4, .3]] : [[.5, .4, .4]]))
+    const arch = ({ w, h }) => [[w / 2, h * .375], [w / 2, h * .375], [18, 18], [18, 18]]
+    const landed = delay => { for (const face of [spaces.bride, spaces.groom]) face.open(4600, delay) }
+    const build = once(() => {
+      const windows = photos.map(photo => { const frame = spot(photo, host); return { ...frame, corner: arch(frame) } })
+      if (!together(main)) {
+        // Chủ thiệp dùng ảnh riêng: mỗi tấm ảnh chữ nhật thu về khung vòm của nó.
+        return gather(host, photos[0], photos.map((node, i) => {
+          const image = $('img', node), picture = spot(image, host), frame = { ...windows[i], corner: [[4, 4], [4, 4], [4, 4], [4, 4]] }
+          return { node, src: image.currentSrc || image.src, position: getComputedStyle(image).objectPosition, from: { frame, picture: zoomed(picture, 1.08) }, to: { frame: windows[i], picture } }
+        }), landed)
+      }
+      const [bride] = windows, per = bride.w / PAIR.unit, x = value => bride.x + (value - PAIR.left) * per, y = value => bride.y + (value - PAIR.top) * per
+      const picture = { x: x(PAIR.x), y: y(PAIR.y), w: PAIR.w * per, h: PAIR.h * per }
+      // Tấm ảnh lớn rộng hết mức màn hình cho phép, hai mép luôn cách đều đường giữa hai người và vẫn nằm trọn dưới tiêu đề.
+      const middle = host.offsetWidth / 2, room = innerWidth / 2 - matting() - 2, [head, foot] = PAIR.show, top = -Math.min(24, innerWidth * .03)
+      const size = per * Math.max(1.04, Math.min(1.16, room / PAIR.half / per, (innerHeight - 230) / (foot - head) / per)), half = Math.min(PAIR.half * size, room)
+      const big = { x: middle + (PAIR.x - PAIR.middle) * size, y: top + (PAIR.y - head) * size, w: PAIR.w * size, h: PAIR.h * size }
+      const from = [-half, 0].map((left, i) => ({
+        frame: { x: middle + left - i * .5, y: top, w: half + .5, h: (foot - head) * size, corner: [[0, 0], [0, 0], [0, 0], [0, 0]] }, picture: big, grow: i ? [1, 1, 1, 0] : [1, 0, 1, 1]
+      }))
+      return gather(host, photos[0], photos.map((node, i) => ({ node, src: PAIR.src, from: from[i], to: { frame: windows[i], picture } })), landed)
+    })
+    // Tấm ảnh lớn vào trang đã đủ màu từ đầu, chỉ trôi nhẹ lên chỗ của nó, không mờ rồi rõ dần.
+    stage(host, () => [play(build().sheet, [{ transform: 'translateY(28px)' }, { transform: 'none' }], 1350)])
+    stage(photos[0], () => [
+      ...build().motions,
+      ...cards.flatMap((card, i) => [
+        ...traceArch($('.portrait-frame', card), photos[i], 1850 + i * 200),
+        play($('.portrait-back', card), [{ opacity: 0, transform: 'translate(' + (i ? 7 : -7) + '%,-3%) scale(.93)' }, { opacity: 1, transform: 'none' }], 2000, 1800 + i * 160),
+        ...$$('.portrait-bloom', card).map((bloom, n) => play(bloom, [{ opacity: 0, transform: 'scale(.9) rotate(' + (n ? 6 : -6) + 'deg)' }, { opacity: 1, transform: 'none' }], 1900, 2300 + i * 200 + n * 240)),
+        ...$$('.portrait-role, .portrait-name, .portrait-bio', card).map((line, n) => float(line, 1300, 1750 + i * 150 + n * 110))
+      ]),
+      play($('.portraits-amp', host), [{ opacity: 0, transform: 'scale(1.14)', filter: 'blur(5px)' }, { opacity: 1, transform: 'none', filter: 'blur(0)' }], 1700, 2050)
+    ], () => build().go(), framed)
   }
   function sparks(scene, amount, height) {
     for (let i = phone.matches ? amount : Math.round(amount * 1.7); i > 0; i--) {
@@ -360,20 +512,28 @@ window.InvitationEffects = (() => {
     ])
   }
   function venue(main) {
-    const swag = $('.theatre-swag', main), photo = $('.venue-photo', main)
-    if (!$('#dia-diem', main).hidden) {
-      stage($('.theatre-view', main), () => [play(swag, [{ opacity: 0, transform: 'translateY(-10px) scale(.97)' }, { opacity: 1, transform: 'none' }], 1900, 80)])
-    }
-    if (!photo.hidden) {
-      stage(photo, null, () => {
-        window.WeddingMusic?.cue('lights', 300)
-        spaces.hall.open(4200)
-      }, staged)
-    }
-    for (const [i, item] of $$('.schedule-item', main).entries()) {
+    const theatre = $('.theatre', main), swag = $('.theatre-swag', main), photo = $('.venue-photo', main), image = $('img', photo)
+    const items = $$('.schedule-item', main), rise = (item, delay) => {
       const art = $('.schedule-art', item)
-      if (art) stage(item, () => [play(art, [{ opacity: 0, transform: 'translateY(9px) scale(.95)' }, { opacity: 1, transform: 'none' }], 1500, 140 + i * 190)])
+      return art && play(art, [{ opacity: 0, transform: 'translateY(9px) scale(.95)' }, { opacity: 1, transform: 'none' }], 1500, delay)
     }
+    const card = $('.venue-card', main), info = $('.venue-info', main)
+    stage(theatre, () => [play(swag, [{ opacity: 0, transform: 'translateY(-10px) scale(.97)' }, { opacity: 1, transform: 'none' }], 1900, 80)])
+    if (photo.offsetWidth) {
+      const build = once(() => {
+        const frame = { ...spot(photo, theatre), corner: [[3, 3], [3, 3], [3, 3], [3, 3]] }, ratio = image.naturalWidth / image.naturalHeight || 1.5
+        // Chỗ tấm ảnh nằm khi phủ kín một ô, giống object-fit: cover với object-position mà chủ thiệp đã chọn.
+        const [px, py] = getComputedStyle(image).objectPosition.split(' ').map(value => parseFloat(value) / 100)
+        const cover = ({ x, y, w, h }) => { const wide = Math.max(w, h * ratio), tall = wide / ratio; return { x: x + (w - wide) * px, y: y + (h - tall) * py, w: wide, h: tall } }
+        // Ảnh sảnh nhỏ gọn nên chỉ khép lại từ hai bên: lúc đầu là một dải ngang rộng gần bằng cột, cao đúng bằng khung thật, không che chữ bên dưới.
+        const column = spot(card, theatre), w = Math.min(column.w - matting() * 2 - 2, frame.w * 1.6), strip = { ...frame, x: frame.x + (frame.w - w) / 2, w }
+        return gather(theatre, photo, [{ node: photo, src: image.currentSrc || image.src, from: { frame: strip, picture: cover(strip) }, to: { frame, picture: cover(frame) } }],
+          delay => spaces.hall.open(4600, delay), { ...GATHER, hold: 350, long: 1900 })
+      })
+      stage(photo, () => build().motions, () => build().go(), framed)
+    }
+    stage(info, () => $$('.venue-credit, .venue-hall, .venue-name, .venue-address', info).map((line, i) => float(line, 1200, 100 + i * 120, 10)))
+    for (const [i, item] of items.entries()) stage(item, () => [rise(item, 140 + i * 190)])
     const swatches = $('.swatches', main)
     stage(swatches, () => $$('.swatch-dot', swatches).map((dot, i) => float(dot, 1400, i * 180, 13)))
   }
@@ -395,7 +555,9 @@ window.InvitationEffects = (() => {
         vanish(cover.animate([{ transform: 'rotateY(0deg)' }, { transform: 'rotateY(-' + angle + 'deg)' }], time), cover),
         front.animate([{ opacity: 0 }, { opacity: .45 }], { ...time, pseudoElement: '::after' }),
         front.animate([{ opacity: 1 }, { opacity: 1, offset: upright }, { opacity: 0, offset: upright }, { opacity: 0 }], time),
-        back.animate([{ opacity: 0 }, { opacity: 0, offset: upright }, { opacity: 1, offset: upright }, { opacity: 1, offset: .88 }, { opacity: single ? 0 : 1 }], time)
+        // Trên điện thoại bìa tan đi lúc còn là một nẹp mỏng, trước khi kịp che gáy sổ.
+        back.animate([{ opacity: 0 }, { opacity: 0, offset: upright }, { opacity: 1, offset: upright },
+          ...(single ? [{ opacity: 1, offset: .74 }, { opacity: 0, offset: .88 }, { opacity: 0 }] : [{ opacity: 1 }])], time)
       ]
       if (single) return motions
       page = back.appendChild(make('ul', 'guestbook-paper'))
@@ -409,6 +571,9 @@ window.InvitationEffects = (() => {
     for (const form of $$('#rsvpForm, #wishForm', main)) {
       stage(form, () => Array.from(form.children).filter(node => !node.hidden).map((node, i) => float(node, 1100, 80 + i * 80, 11)))
     }
+    // Câu nhắc đi sau tiêu đề của chính nó.
+    const lead = $('.rsvp-heading .lead', main)
+    if (lead?.offsetHeight) stage($('#rsvpTitle', main), () => [float(lead, 1200, 350, 10)], null, titled)
     openBook(main)
   }
   function story(main) {
@@ -420,30 +585,60 @@ window.InvitationEffects = (() => {
       ...$$('.milestone', strip).filter(item => item.getBoundingClientRect().left < innerWidth).flatMap((item, i) => {
         const photo = $('.milestone-photo', item), node = $('.milestone-node', item)
         return [
-          photo && play(photo, [{ clipPath: 'inset(-6% 106% -30% -6%)' }, { clipPath: 'inset(-6% -12% -30% -6%)' }], 1700, 160 + i * 240, FLOW),
-          node && play(node, [{ opacity: 0, transform: 'scale(.86)' }, { opacity: 1, transform: 'none' }], 1500, 420 + i * 240)
+          photo && play(photo, [{ clipPath: 'inset(-6% 106% -30% -6%)' }, { clipPath: 'inset(-6% -12% -30% -6%)' }], 1400, 60 + i * 150, FLOW),
+          node && play(node, [{ opacity: 0, transform: 'scale(.86)' }, { opacity: 1, transform: 'none' }], 1400, 320 + i * 150)
         ]
       })
     ])
   }
   function album(main) {
     const gallery = $('#gallery', main), film = $('.film-frame', main), details = $('.photo-details-film', main)
-    // Ảnh mở dần từ trên xuống trong khung của mình, thành một làn sóng chéo.
+    // Mỗi ảnh nở đều từ giữa ra tới mép khung của mình, nối nhau thành một làn sóng chéo. Không quét ngang mặt người.
     stage(gallery, () => {
       const sheets = $$('.gallery-sheet', gallery).slice(0, 9), boxes = sheets.map(sheet => sheet.getBoundingClientRect())
       return sheets.map((sheet, i) => {
         const across = (boxes[i].left - boxes[0].left) / (boxes[i].width || 1), down = (boxes[i].top - boxes[0].top) / (boxes[i].height || 1)
-        return play(sheet, [{ clipPath: 'inset(-3% -8% 103% -8%)' }, { clipPath: 'inset(-3% -8% -16% -8%)' }], 1500, 120 + Math.round((across + down * 1.2) * 170), FLOW)
+        return play(sheet, [{ clipPath: 'inset(13% 13% 13% 13% round 10px)', transform: 'scale(.97)' }, { clipPath: 'inset(-3% -8% -16% -8% round 10px)', transform: 'none' }], 1600, 120 + Math.round((across + down * 1.2) * 150), FLOW)
       })
     })
-    // Khung phim mở ra từ một dải ngang, như lúc rạp bắt đầu chiếu.
-    if (film) stage(film.closest('.film-card'), () => [play(film.closest('.film-card'), [{ clipPath: 'inset(50% -12% 50% -12%)' }, { clipPath: 'inset(-12% -12% -30% -12%)' }], 2100, 160, FLOW)])
-    stage(details, () => $$('img', details).map((image, i) => float(image, 1500, i * 170, 14)))
+    // Khung phim và ảnh bên trong cùng tiến lại gần thành một khối, đủ màu từ đầu; bốn ảnh nhỏ tới sau.
+    if (film) stage(film.closest('.film-card'), () => [play(film.closest('.film-card'), [{ transform: 'translateY(44px) scale(.94)' }, { transform: 'none' }], 1800, 0)])
+    stage(details, () => $$('img', details).map((image, i) => float(image, 1500, 420 + i * 150, 14)))
+  }
+  /*
+   * Đom đóm trước cánh cổng gỗ sẫm và trên bãi cỏ của ảnh cuối, chỉ dành cho ảnh mặc định vì vị trí tính theo chính tấm ảnh đó.
+   * Ảnh phủ kín khung như object-fit: cover, nên phải tính ra chỗ thật của nó.
+   */
+  // Màn hình dọc chỉ thấy quãng giữa tấm ảnh (x từ .19 tới .80), nên có danh sách riêng.
+  const MEADOW = [[.70, .60], [.84, .66], [.77, .635], [.55, .645], [.90, .59], [.73, .735], [.80, .70], [.68, .665], [.87, .77], [.94, .67]]
+  const MEADOW_TALL = [[.70, .60], [.765, .635], [.73, .735], [.74, .68], [.55, .645], [.35, .74], [.40, .70]]
+  function fireflies(photo) {
+    if (!/\/closing[^/]*$/.test(photo.currentSrc || photo.src)) return
+    const spots = phone.matches ? MEADOW_TALL : MEADOW, media = photo.closest('.finale-media'), lights = spots.map(() => make('i', 'fx-spark', media))
+    const drawn = () => {
+      const { left, top, width, height } = photo.getBoundingClientRect(), [px, py] = getComputedStyle(photo).objectPosition.split(' ').map(value => parseFloat(value) / 100)
+      const wide = Math.max(width, height * 2 / 3), tall = wide * 1.5
+      return { left: left + (width - wide) * px, top: top + (height - tall) * py, width: wide, height: tall }
+    }
+    for (const light of lights) {
+      light.setAttribute('aria-hidden', 'true')
+      light.style.cssText = '--d:' + random(5.5, 9) + 's;--w:' + -random(0, 8) + 's;--x:' + random(-30, 30) + 'px;--s:' + random(.6, 1).toFixed(2)
+    }
+    const place = () => {
+      const box = drawn(), base = media.getBoundingClientRect()
+      lights.forEach((light, i) => {
+        light.style.left = box.left - base.left + box.width * spots[i][0] + 'px'
+        light.style.top = box.top - base.top + box.height * spots[i][1] + 'px'
+      })
+    }
+    new ResizeObserver(place).observe(media)
+    spareFaces(drawn, [[.465, .635, .06], [.612, .606, .06], [.45, .72, .09], [.62, .70, .09]])
   }
   function thanks(main) {
     const scene = $('#loi-cam-on', main), content = $('.finale-content', scene), word = $('.eyebrow', scene), photo = $('.finale-image', scene)
     // Ảnh vẫn chìm mờ vào nền. Ống kính đi dưới tán lá tới chỗ hai bạn. Cánh hoa rơi do js/scenes.js rắc.
-    stage(photo, null, () => spaces.lawn.open(4200), staged)
+    stage(photo, null, () => spaces.lawn.open(5200), staged)
+    fireflies(photo)
     stage(content, () => [ink(word, 2700, 200)], () => {
       if (still()) return
       settled()

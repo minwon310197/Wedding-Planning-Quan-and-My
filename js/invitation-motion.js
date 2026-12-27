@@ -111,7 +111,7 @@ window.InvitationMotion = (() => {
     const links = $$('a[href^="#"]', nav).filter(link => !link.hidden)
     const inside = new Set()
     // Trên màn hình rộng, hai biểu mẫu đứng cạnh nhau nên chỉ sáng mục chung là Tham dự.
-    const wide = window.matchMedia('(min-width: 960px)')
+    const wide = window.matchMedia('(min-width: 861px)')
     const beside = id => wide.matches && Boolean($(id).closest('.paired'))
     const spy = new IntersectionObserver(entries => {
       for (const { target, isIntersecting } of entries) {

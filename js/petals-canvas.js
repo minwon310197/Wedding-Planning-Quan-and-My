@@ -5,6 +5,7 @@
  * - Cánh hoa thưa, chao từng nhịp như chiếc lá rời cành. Bụi vàng lơ lửng, tự sáng rồi tắt, ấm lên theo đoạn cao của bản nhạc.
  * - draw(): một đầu bút sáng đi theo đường cong, kéo theo ba sợi tơ vàng xoắn nhẹ vào nhau rồi tan. Mọi sợi sáng của thiệp đều vẽ bằng hàm này:
  *   hai sợi gặp nhau dưới tiêu đề, nét viết tên hai bạn, lời chúc bay vào sổ (js/effects.js, js/scenes.js).
+ * - spare(): giữ thoáng các gương mặt trong ảnh, hoa và bụi vàng bay tới gần thì mờ đi.
  * - Tự giảm độ nét rồi số cánh khi máy không giữ được nhịp khung hình. Dừng khi tab ẩn, khi đang xem ảnh/phim;
  *   tắt hẳn khi liên kết có ?calm=1.
  * - Máy không có WebGL2 thì dùng vài cánh hoa CSS thay cho canvas.
@@ -123,6 +124,27 @@ void main() {
     batch.data.set([x, y, size, layer, a, b, c, curl, alpha, blur, metal, RICH[layer] ?? 1], batch.count * FIELDS)
     batch.count += 1
   }
+  /*
+   * Gương mặt trong ảnh. box() trả về khung của ảnh theo màn hình, spots là các vòng tròn [x, y, bán kính] theo tỉ lệ bề ngang và bề dọc của khung.
+   * Khung chỉ được đo lại vài lần mỗi giây, giữa hai lần đo thì dời theo tay cuộn.
+   */
+  const faces = []
+  let measured = 0
+  const spare = (box, spots) => { faces.push(...spots.map(([x, y, r]) => ({ box, at: [x, y, r], x: 0, y: 0, r: 0 }))) }
+  function lookAtFaces() {
+    if (clock - measured < .3 && clock >= measured) return
+    measured = clock
+    for (const face of faces) {
+      const { left, top, width: wide, height: tall } = face.box()
+      Object.assign(face, { x: left + wide * face.at[0], y: top + scrollY + tall * face.at[1], r: wide * face.at[2] })
+    }
+  }
+  /* 1 là bay tự do, 0 là đang ở trước một gương mặt. */
+  function clear(x, y) {
+    let open = 1
+    for (const face of faces) if (face.r) open = Math.min(open, clamp((Math.hypot(x - face.x, y + scrollY - face.y) / face.r - 1) * 2.6))
+    return open
+  }
   const shine = (x, y, size, layer, alpha, turn = 0) => put(lights, x, y, size, layer, 0, 0, turn, 0, Math.min(1, alpha), 0, 0)
 
   // ---------- Lơ lửng thường trực ----------
@@ -237,7 +259,7 @@ void main() {
       }
       if (petal.x < -margin) petal.x = width + margin - 4
       else if (petal.x > width + margin) petal.x = 4 - margin
-      put(leaves, petal.x, petal.y, petal.size, petal.layer, petal.a + swing * .35, petal.b, petal.c + tilt * .5, petal.curl, petal.alpha * clamp(seen - i), petal.blur, petal.metal)
+      put(leaves, petal.x, petal.y, petal.size, petal.layer, petal.a + swing * .35, petal.b, petal.c + tilt * .5, petal.curl, petal.alpha * clamp(seen - i) * clear(petal.x, petal.y), petal.blur, petal.metal)
     })
     for (const [list, floor] of [[lamps, .6], [motes, .35]]) {
       const lit = (floor + (1 - floor) * thickness) * list.length
@@ -252,7 +274,7 @@ void main() {
           grain.x = random(0, 1) * width
         }
         const beat = Math.max(0, Math.sin(grain.pulse))
-        const glow = grain.alpha * clamp(lit - i) * (.85 + .5 * swell)
+        const glow = grain.alpha * clamp(lit - i) * (.85 + .5 * swell) * clear(grain.x, grain.y)
         shine(grain.x, grain.y, grain.size, grain.layer, glow * (.14 + .86 * beat * beat))
         if (grain.glint && beat > .9) shine(grain.x, grain.y, grain.size * 2, GLINT, glow * (beat - .9) * 9)
       })
@@ -276,7 +298,7 @@ void main() {
         petal.a += petal.da * dt
         petal.b += petal.db * dt
         petal.c += petal.dc * dt
-        put(leaves, petal.x, petal.y, petal.size, petal.layer, petal.a, petal.b, petal.c + Math.sin(petal.phase) * .4, petal.curl, clamp(petal.life / 1.2) * .94, 0, petal.metal)
+        put(leaves, petal.x, petal.y, petal.size, petal.layer, petal.a, petal.b, petal.c + Math.sin(petal.phase) * .4, petal.curl, clamp(petal.life / 1.2) * .94 * clear(petal.x, petal.y), 0, petal.metal)
       }
       flying[kept++] = petal
     }
@@ -450,6 +472,7 @@ void main() {
     wind *= Math.pow(.05, dt)
     if (pointer) pointer.speed *= Math.pow(.02, dt)
     leaves.count = lights.count = threads.count = threads.runs.length = 0
+    if (faces.length) lookAtFaces()
     stepDrift(dt, scrolled)
     if (flying.length) stepFlying(dt)
     // Bút sáng đi theo giờ thật, để máy tụt khung hình thì nét sáng vẫn khớp với chữ đang hiện ra.
@@ -784,5 +807,5 @@ void main() {
   }
   function setDensity(value) { density = value }
 
-  return Object.freeze({ init, burst, burstFrom, shower, draw, weave, glint, shimmer, setDensity, setPaused, setLight })
+  return Object.freeze({ init, burst, burstFrom, shower, draw, weave, glint, shimmer, setDensity, setPaused, setLight, spare })
 })()

@@ -78,12 +78,12 @@ window.InvitationScenes = (() => {
   }
 
   // ---------- Hiện lên khi cuộn tới ----------
-  const RISING = '.hero-note p, .letter, .section .eyebrow, .portrait, .big-date, .countdown-wrap, .calendar-card, .venue-card, ' +
-    '.event-agenda > .card-title, .schedule-item, .dress-code .card-title, .swatches, .dress-note, .rsvp-heading .lead, .rsvp-grid, ' +
-    '.guestbook-spread, .wish-desk, .gifting, .milestone, .media-collections, .gallery-item, .media-more, .film-card, ' +
-    '.photo-details-film'
+  // Hai chân dung và tấm thẻ địa điểm có màn mở riêng (js/effects.js).
+  const RISING = '.hero-note p, .letter, .section .eyebrow, .big-date, .countdown-wrap, .calendar-card, ' +
+    '.event-agenda > .card-title, .schedule-item, .dress-code .card-title, .swatches, .dress-note, .rsvp-grid, ' +
+    '.guestbook-spread, .wish-desk, .gifting, .milestone, .media-collections, .gallery-item:nth-child(n+10), .media-more'
   // Ảnh nằm trong khung cắt mép thì lùi nhẹ về đúng cỡ trong lúc khung hiện lên.
-  const FRAMED = '.portrait-photo img, .venue-photo img, .gallery-sheet img, .film-frame img'
+  const FRAMED = '.gallery-sheet img'
   const waiting = new Map()
   const done = new WeakSet()
   let near, inside

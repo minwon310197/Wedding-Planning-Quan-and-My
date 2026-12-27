@@ -292,9 +292,9 @@
         <div class="theatre-view">
           <figure class="venue-photo">
             <img id="venueImage" alt="" width="1000" height="667" loading="lazy">
-            <figcaption><a href="https://tansonnhatpavillon.com/wp-content/uploads/2026/01/30-1000x667.jpg" target="_blank" rel="noopener noreferrer">Ảnh: Tân Sơn Nhất Pavillon</a></figcaption>
           </figure>
           <div class="venue-info">
+            <p class="venue-credit"><a href="https://tansonnhatpavillon.com/wp-content/uploads/2026/01/30-1000x667.jpg" target="_blank" rel="noopener noreferrer">Ảnh: Tân Sơn Nhất Pavillon</a></p>
             <h3 class="venue-hall" id="venueTitle" data-bind="venue.hall"></h3>
             <p class="venue-name" data-bind="venue.name"></p>
             <p class="venue-address" data-bind="venue.address"></p>
@@ -370,7 +370,7 @@
               </div>
             </fieldset>
             <fieldset class="field" id="guestCountField" role="radiogroup">
-              <legend>Số người tham dự <small>(gồm cả bạn)</small></legend>
+              <legend>Số người <small>(gồm cả bạn)</small></legend>
               <div class="choices">
                 <label class="choice"><input type="radio" name="guests" value="1" required><span>1</span></label>
                 <label class="choice"><input type="radio" name="guests" value="2"><span>2</span></label>
@@ -425,7 +425,7 @@
           </label>
           <p class="form-error" id="wishError" role="alert" hidden></p>
           <p class="form-status" id="wishStatus" role="status" aria-live="polite" hidden></p>
-          <div class="wish-again" id="wishAgain" hidden>
+          <div class="wish-again" id="wishAgain" hidden tabindex="-1">
             <p>Muốn sửa lời chúc? Bạn cứ gửi lại, Quân &amp; My sẽ lấy bản mới nhất.</p>
             <button type="button" class="btn btn-outline" id="wishRewrite">Viết lại</button>
           </div>

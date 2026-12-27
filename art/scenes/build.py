@@ -355,79 +355,8 @@ def guestbook():
     save(raw('ornament').convert('RGBA'), 'guestbook-ornament', 84)
 
 
-def doors():
-    """Hai cánh cửa vòm cho ảnh cô dâu, chú rể. Khung ảnh tự cắt theo vòm, nên phần nền ngoài vòm chỉ cần cùng màu cửa."""
-    image = trim(real('doors'), 0).resize((720, 960), Image.LANCZOS)
-    pixels = np.asarray(image).astype(np.float32)
-    solid = pixels[..., 3:] / 255
-    paint = pixels[..., :3] * solid + np.array([241, 236, 229.]) * (1 - solid)
-    path = OUT / 'scene-doors.webp'
-    Image.fromarray(paint.round().astype(np.uint8)).save(path, 'WEBP', quality=82, method=6)
-    print(f'{path} {image.size} {path.stat().st_size // 1024} KB')
-
-
-def lanterns():
-    """Ba chiếc đèn trời xếp ngang thành ba ô. Giấy đèn được nhuộm ấm từ miệng đèn lên, vì ảnh chụp ban ngày chưa đủ sáng cho nền hoàng hôn."""
-    sheet = Image.new('RGBA', (660, 320))
-    for i, lamp in enumerate(pieces(real('sky-lanterns'), 3)):
-        scale = min(200 / lamp.width, 306 / lamp.height)
-        lamp = lamp.resize((round(lamp.width * scale), round(lamp.height * scale)), Image.LANCZOS)
-        pixels = np.asarray(lamp).astype(np.float32)
-        fire = np.linspace(0, 1, lamp.height)[:, None, None] ** 1.5
-        warm = np.array([1.1, .93, .72]) * (1 - fire) + np.array([1.12, .98, .7]) * fire
-        pixels[..., :3] = np.clip(pixels[..., :3] * warm + np.array([38, 22, 4.]) * fire, 0, 255)
-        sheet.paste(Image.fromarray(pixels.round().astype(np.uint8), 'RGBA'), (i * 220 + (220 - lamp.width) // 2, (320 - lamp.height) // 2))
-    save(sheet, 'lanterns', 84)
-
-
-def curtain():
-    """Một cánh màn lụa. Cắt ngay dưới tua vàng để mép dưới là mép màn thật."""
-    image = Image.open(LUXE / 'curtain.png').convert('RGB')
-    image = image.crop((0, 0, image.width, round(image.height * .985)))
-    path = OUT / 'scene-curtain.webp'
-    image.resize((720, 720), Image.LANCZOS).save(path, 'WEBP', quality=78, method=6)
-    print(f'{path} {path.stat().st_size // 1024} KB')
-
-
-def deepen(image, power=1.45, rich=1.3):
-    """Pha lê và vàng đậm hơn một chút để đèn chùm nổi trên nền giấy sáng, ngọn nến vẫn sáng nguyên."""
-    rgba = np.asarray(image.convert('RGBA')).astype(np.float32) / 255
-    color = rgba[..., :3] ** power
-    grey = color.mean(-1, keepdims=True)
-    return Image.fromarray((np.dstack([np.clip(grey + (color - grey) * rich, 0, 1), rgba[..., 3:]]) * 255).round().astype(np.uint8))
-
-
-def strings():
-    """Ba dây đèn vàng mắc võng qua khu vườn ở phần lời cảm ơn, vẽ bằng công thức dây xích."""
-    random = np.random.default_rng(1107)
-    width, height, zoom = 1400, 460, 2
-    y, x = np.mgrid[0:height, 0:width].astype(np.float32)
-    wire, glow, core = (np.zeros((height, width), np.float32) for _ in range(3))
-    for (x0, y0), (x1, y1), sag, bulbs, size in [((-30, 60), (820, 26), 150, 15, 1.), ((560, 20), (1430, 96), 170, 15, 1.12), ((-30, 200), (1430, 170), 190, 25, .8)]:
-        t = np.linspace(0, 1, 1600)
-        line = np.stack([x0 + (x1 - x0) * t, y0 + (y1 - y0) * t + sag * 4 * t * (1 - t)], 1)
-        canvas = np.zeros((height * zoom, width * zoom), np.uint8)
-        cv2.polylines(canvas, [np.round(line * zoom * 16).astype(np.int32)], False, 255, 2, cv2.LINE_AA, 4)
-        wire = np.maximum(wire, cv2.resize(canvas, (width, height), interpolation=cv2.INTER_AREA) / 255 * size)
-        for k in range(bulbs):
-            cx, cy = line[int((k + .5) / bulbs * 1599)]
-            cy += 7 * size
-            away = np.hypot(x - cx, (y - cy) * .92)
-            shine = random.uniform(.82, 1.1) * size
-            glow += np.exp(-(away / (17 * size)) ** 1.25) * .72 * shine
-            core = np.maximum(core, np.clip((5.4 * size - away) / 1.6 + .5, 0, 1))
-    glow = np.clip(glow, 0, 1)
-    alpha = np.clip(np.maximum(core, glow * .9) + wire * .55 * (1 - glow), 0, 1)
-    lamp = np.array([255, 205, 122.]) * (1 - core[..., None]) + np.array([255, 249, 226.]) * core[..., None]
-    share = (np.maximum(core, glow) / np.maximum(alpha, .001))[..., None].clip(0, 1)
-    paint = lamp * share + np.array([72, 58, 46.]) * (1 - share)
-    save(Image.fromarray(np.dstack([paint, alpha * 255]).round().astype(np.uint8), 'RGBA'), 'strings', 70)
-
-
 JOBS = {
     'petals': petals, 'doves': doves, 'blooms': blooms, 'butterflies': butterflies, 'gardens': gardens, 'veil': veil, 'gold': gold, 'drift': drift,
-    'doors': doors, 'lanterns': lanterns, 'curtain': curtain, 'strings': strings,
-    'chandelier': lambda: save(deepen(fit(trim(real('chandelier')), 640)), 'chandelier', 82),
     'ornament': ornament, 'swag': swag, 'icons': icons, 'satin': satin,
     'arch': lambda: save(feather(fit(cut('arch'), 900), bottom=False), 'arch'),
     'gate': lambda: save(feather(fit(cut('arch2'), 900)), 'gate'),

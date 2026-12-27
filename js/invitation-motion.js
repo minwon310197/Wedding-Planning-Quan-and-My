@@ -200,7 +200,8 @@ window.InvitationMotion = (() => {
     }
     Scenes.enter(main, arriving && !reduced.matches)
     floatHero(main)
-    window.GateCanvas?.start()
+    // Đang mở thư thì playOpening() gọi sau, khi tấm ảnh đã bay về tới bìa.
+    if (!arriving || reduced.matches) window.GateCanvas?.start()
     Effects.enter(main, arriving && !reduced.matches)
   }
 
@@ -232,6 +233,50 @@ window.InvitationMotion = (() => {
     ])
   }
 
+  /*
+   * Bản sao của ảnh bìa để bay từ tấm thiệp ra màn hình. Đây là canvas đã vẽ sẵn, mép mờ cũng vẽ sẵn vào trong.
+   * Trước đây chính khung ảnh thật bay ra; Safari trên iPhone giải mã lại ảnh mỗi khi khung lớn thêm nên có lúc
+   * không kịp vẽ, khách chỉ thấy lớp nền mờ phía sau. Canvas thì luôn giữ sẵn hình, bay cỡ nào cũng có.
+   */
+  let flyer = null
+  function fadeStops(mask) {
+    // Đọc các dải mờ thẳng đứng hoặc nằm ngang trong mask-image đã tính: mỗi mốc là [vị trí, độ đục].
+    // Dải mờ từ trên xuống thì trình duyệt bỏ luôn phần hướng.
+    return Array.from(mask.matchAll(/linear-gradient\((?:(\d+)deg, |to (right), )?((?:rgba?\([^)]*\)[^,)]*,? ?)+)\)/g), ([, angle, right, list]) => {
+      const marks = Array.from(list.matchAll(/rgba?\(([^)]*)\)(?: ([\d.]+)%)?/g), ([, color, at], i, all) => [at === undefined ? null : at / 100, Number(color.split(',')[3] ?? 1)])
+      marks.forEach((mark, i) => { mark[0] ??= i ? 1 : 0 })
+      return { across: angle === '90' || Boolean(right), marks }
+    })
+  }
+  function paintFlyer(frame, cover) {
+    const area = frame.getBoundingClientRect(), box = cover.getBoundingClientRect()
+    if (!area.width || !cover.naturalWidth) return
+    const canvas = make('canvas', 'hero-flyer'), scale = Math.min(window.devicePixelRatio || 1, 2.5, Math.max(1, cover.naturalWidth / box.width))
+    canvas.width = Math.round(area.width * scale)
+    canvas.height = Math.round(area.height * scale)
+    const pen = canvas.getContext('2d')
+    pen.scale(canvas.width / area.width, canvas.height / area.height)
+    // Cùng cách cắt với object-fit: cover.
+    const zoom = Math.max(box.width / cover.naturalWidth, box.height / cover.naturalHeight), wide = cover.naturalWidth * zoom, high = cover.naturalHeight * zoom
+    const [px, py] = getComputedStyle(cover).objectPosition.split(' ').map(value => parseFloat(value) / 100)
+    pen.beginPath()
+    pen.rect(box.left - area.left, box.top - area.top, box.width, box.height)
+    pen.clip()
+    pen.drawImage(cover, box.left - area.left + (box.width - wide) * px, box.top - area.top + (box.height - high) * py, wide, high)
+    pen.globalCompositeOperation = 'destination-in'
+    const look = getComputedStyle(frame)
+    for (const { across, marks } of fadeStops(look.maskImage || look.webkitMaskImage || '')) {
+      const shade = pen.createLinearGradient(0, 0, across ? area.width : 0, across ? 0 : area.height)
+      for (const [at, value] of marks) shade.addColorStop(at, 'rgba(0,0,0,' + value + ')')
+      pen.fillStyle = shade
+      pen.fillRect(0, 0, area.width, area.height)
+    }
+    canvas.setAttribute('aria-hidden', 'true')
+    canvas.style.opacity = 0
+    frame.after(canvas)
+    flyer = canvas
+  }
+
   /* Các lớp chỉ lộ ra khi mở thư, cùng tấm ảnh bìa in trên thiệp. */
   async function loadLetter(screen) {
     const cover = $('#heroImage')
@@ -247,6 +292,7 @@ window.InvitationMotion = (() => {
     photo.style.objectPosition = getComputedStyle(cover).objectPosition
     photo.src = cover.currentSrc
     await photo.decode().catch(() => {})
+    paintFlyer(frame, cover)
   }
 
   // ---------- Ảnh bìa ----------
@@ -275,6 +321,14 @@ window.InvitationMotion = (() => {
       requestAnimationFrame(follow)
     }
     window.addEventListener('pointermove', event => lean(event.clientX / window.innerWidth * 2 - 1, event.clientY / window.innerHeight * 2 - 1), { passive: true })
+  }
+
+  /* Trong lúc khách ngắm phong bì, nạp trước các ảnh có chiều sâu để lúc mở thư và lúc cuộn không phải dựng gì nặng. */
+  async function rehearse() {
+    const cover = $('#heroImage')
+    if (reduced.matches || $('#envelopeScreen').classList.contains('is-opening')) return
+    if (cover.closest('.is-gate')) await window.GateCanvas?.prepare($('.hero-photo'), cover, WIND, DEPTH)
+    Effects.rehearse($('#main'))
   }
 
   // ---------- Phong bì ----------
@@ -310,6 +364,7 @@ window.InvitationMotion = (() => {
     // Gọi sẵn phần ruột thư trong lúc phong bì đang hiện ra.
     decode($$('[data-late], [data-late] *', screen).flatMap(paperUrls))
     decode([Effects.VEIL])
+    setTimeout(rehearse, 2600)
     if (splash.hidden) return
     splash.classList.add('is-done')
     splash.style.background = 'none'
@@ -494,14 +549,34 @@ window.InvitationMotion = (() => {
       await screen.animate([{ opacity: 1 }, { opacity: 0 }], { duration: leaving, easing: 'ease-in-out', fill: 'both' }).finished.catch(() => {})
       return
     }
-    const frame = $('.hero-frame')
-    const to = frame.getBoundingClientRect()
-    picture.style.opacity = 0
-    await frame.animate([
+    const frame = $('.hero-frame'), plane = flyer ?? frame
+    const to = plane.getBoundingClientRect(), long = hurried ? 620 : 1350
+    const flight = plane.animate([
       { transform: 'translate(' + (from.left + from.width / 2 - to.left - to.width / 2).toFixed(2) + 'px,' +
         (from.top + from.height / 2 - to.top - to.height / 2).toFixed(2) + 'px) scale(' + (from.width / to.width).toFixed(4) + ')' },
       { transform: 'none' }
-    ], { duration: hurried ? 620 : 1350, easing: 'cubic-bezier(.5,.02,.14,1)', fill: 'backwards' }).finished.catch(() => {})
+    ], { duration: long, easing: 'cubic-bezier(.5,.02,.14,1)', fill: 'backwards' })
+    if (!flyer) {
+      picture.style.opacity = 0
+      await flight.finished.catch(() => {})
+      window.GateCanvas?.start()
+      return
+    }
+    // Khung ảnh thật nằm yên tại chỗ, chỉ hiện ra bên dưới khi bản sao đã khớp vào chỗ nên không thấy ảnh đôi. Bản sao tan sau khi ảnh thật đã được vẽ.
+    flyer.style.opacity = 1
+    picture.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 240, fill: 'forwards' })
+    frame.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 340, delay: long * .84, easing: 'ease-in-out', fill: 'backwards' })
+    await flight.finished.catch(() => {})
+    await $('#heroImage').decode().catch(() => {})
+    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+    const copy = flyer
+    flyer = null
+    copy.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 700, delay: 250, easing: 'ease-in-out', fill: 'both' }).finished.catch(() => {}).then(() => {
+      // Trả lại bộ nhớ của canvas ngay, không đợi trình duyệt dọn.
+      copy.width = copy.height = 0
+      copy.remove()
+      window.GateCanvas?.start()
+    })
   }
 
   return Object.freeze({ prepare, measure, enter, soften, dressNames, loadEnvelope, loadLetter, paperUrls,

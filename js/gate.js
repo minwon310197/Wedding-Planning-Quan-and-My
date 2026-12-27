@@ -21,8 +21,9 @@ void main() {
 }`
   const FRAGMENT = `#version 300 es
 precision highp float;
+precision highp sampler2D;
 uniform sampler2D photo, wind, depth;
-uniform float time, power, wide, deep;
+uniform float time, power, wide, deep, dolly;
 uniform vec2 look, hand, push;
 in vec2 spot;
 out vec4 color;
@@ -32,12 +33,36 @@ float cloud(vec2 p) {
   f = f * f * (3. - 2. * f);
   return mix(mix(hash(i), hash(i + vec2(1., 0.)), f.x), mix(hash(i + vec2(0., 1.)), hash(i + 1.), f.x), f.y);
 }
+const float STEPS = 18.;
 void main() {
   // Tìm ngược điểm ảnh gốc của chỗ này khi góc nhìn dời đi: vật ở gần dời nhiều, vật ở xa dời ít, mép ảnh đứng yên.
   vec2 edge = smoothstep(vec2(0.), vec2(.07, .045), min(spot, 1. - spot));
-  vec2 view = look * edge.x * edge.y;
+  // dolly là quãng ống kính tiến vào khi khách bắt đầu kéo xuống. Hai nửa ảnh là hai cảnh chụp khác nhau nên mỗi cảnh có tâm riêng;
+  // tâm cảnh dưới nằm ngang lối đi, để lối đi sau lưng hai bạn vẫn thẳng.
+  vec2 heart = vec2(.5, mix(.26, .775, smoothstep(.4, .56, spot.y)));
+  vec2 view = look * edge.x * edge.y, into = (spot - heart) * dolly * edge.x * edge.y;
+  // Đi từ lớp gần nhất ra xa và dừng ở lớp đầu tiên chạm mặt ảnh, như js/space.js, nên quanh đầu và tay hai bạn không có mảnh ảnh thừa.
   vec2 at = spot;
-  for (int i = 0; i < 4; i++) at = spot - view * (texture(depth, at).r - .58);
+  if (deep > .01) {
+    vec2 stride = (view + into) / STEPS;
+    float layer = 1., gap = 1. / STEPS;
+    at = spot - view * .42 - into;
+    float found = textureLod(depth, at, 0.).r;
+    for (float i = 0.; i < STEPS; i++) {
+      if (found >= layer) break;
+      layer -= gap;
+      at += stride;
+      found = textureLod(depth, at, 0.).r;
+    }
+    for (int i = 0; i < 4; i++) {
+      stride *= .5;
+      gap *= .5;
+      float side = found >= layer ? 1. : -1.;
+      at -= stride * side;
+      layer += gap * side;
+      found = textureLod(depth, at, 0.).r;
+    }
+  }
   float cloth = texture(depth, at).g;
 
   // map: đỏ là voan, lục là tán hoa, lam là nơi nắng được lay động.
@@ -93,12 +118,12 @@ void main() {
 
   // Mỗi bậc là một mức nét. Hai bậc đầu vẽ cả tấm ảnh nên cần nét, bậc cuối chỉ vẽ voan và lá.
   const LEVELS = [{ sharp: 2.5, deep: 1 }, { sharp: 1.75, deep: 1 }, { sharp: 1.25, deep: 0 }]
-  let canvas, gl, uniforms, frame = 0, last = 0, clock = 0, seen = false, level = 0, deep = 1, late = 0, counted = 0
+  let canvas, gl, uniforms, frame = 0, last = 0, clock = 0, seen = false, level = 0, deep = 1, rise = 0, late = 0, counted = 0
 
   // ---------- Góc nhìn và gió theo tay khách ----------
   // look trôi chậm về aim. push là lò xo mềm: vuốt thì voan bay theo tay, buông ra thì đưa lại một nhịp rồi yên.
   const look = { x: 0, y: 0 }, aim = { x: 0, y: 0 }, hand = { x: .5, y: .3 }, push = { x: 0, y: 0, vx: 0, vy: 0 }
-  let box = null, touch = null, level0 = null
+  let box = null, touch = null, level0 = null, into = 0, began = 0
   function brush(x, y) {
     const now = performance.now()
     // Chỉ đo khung ảnh lúc bắt đầu một cú vuốt.
@@ -136,6 +161,8 @@ void main() {
     }
   }
   function steer(dt) {
+    // Vừa về chỗ thì góc nhìn đúng như tấm ảnh tĩnh, rồi chiều sâu mới dâng lên, nên không có lúc nào hai hình chồng lệch nhau.
+    rise = Math.min(1, rise + dt / 2.6)
     const ease = 1 - Math.exp(-dt * 3.2), passed = Math.min(1, scrollY / innerHeight)
     look.x += (aim.x * .7 + Math.sin(clock * .6) * .8 - look.x) * ease
     look.y += (aim.y * .5 + Math.sin(clock * .37 + 1) * .3 + passed * 1.5 - look.y) * ease
@@ -164,7 +191,7 @@ void main() {
     const corner = gl.getAttribLocation(program, 'corner')
     gl.enableVertexAttribArray(corner)
     gl.vertexAttribPointer(corner, 2, gl.FLOAT, false, 0, 0)
-    uniforms = Object.fromEntries(['photo', 'wind', 'depth', 'time', 'power', 'wide', 'deep', 'look', 'hand', 'push'].map(name => [name, gl.getUniformLocation(program, name)]))
+    uniforms = Object.fromEntries(['photo', 'wind', 'depth', 'time', 'power', 'wide', 'deep', 'dolly', 'look', 'hand', 'push'].map(name => [name, gl.getUniformLocation(program, name)]))
     for (const [unit, image] of images.entries()) {
       gl.activeTexture(gl.TEXTURE0 + unit)
       gl.bindTexture(gl.TEXTURE_2D, gl.createTexture())
@@ -200,11 +227,13 @@ void main() {
     gl.uniform1f(uniforms.time, clock)
     gl.uniform1f(uniforms.deep, deep)
     // Biên độ: vật gần nhất và xa nhất lệch nhau chừng 5% bề ngang ảnh khi góc nhìn dời hết cỡ.
-    gl.uniform2f(uniforms.look, look.x * DEPTH * deep, look.y * DEPTH * .6 * deep)
+    const amount = DEPTH * deep * rise * rise * (3 - 2 * rise)
+    gl.uniform2f(uniforms.look, look.x * amount, look.y * amount * .6)
+    into += (Math.min(1, scrollY / innerHeight) * .16 - into) * (1 - Math.exp(-dt * 7))
+    gl.uniform1f(uniforms.dolly, into * deep)
     gl.uniform2f(uniforms.hand, hand.x, hand.y)
     gl.uniform2f(uniforms.push, Math.max(-1.6, Math.min(1.6, push.x)), Math.max(-1, Math.min(1, push.y)))
-    // Gió nổi lên dần, không giật từ ảnh tĩnh sang ảnh động.
-    gl.uniform1f(uniforms.power, Math.min(1, clock / 2.4))
+    gl.uniform1f(uniforms.power, Math.min(1, (clock - began) / .6))
     gl.drawArrays(gl.TRIANGLES, 0, 3)
   }
   /* Máy chậm thì xuống từng bậc, vẫn chậm thì thôi hẳn để dành sức cho việc cuộn trang. */
@@ -253,15 +282,21 @@ void main() {
       gl = null
       canvas.hidden = true
     })
+    // Vẽ thử một khung trong suốt ngay lúc phong bì còn đóng: lần vẽ đầu bắt card đồ họa dịch mã nên hay khựng.
+    fit()
+    gl.uniform1f(uniforms.power, 0)
+    gl.drawArrays(gl.TRIANGLES, 0, 3)
     new ResizeObserver(fit).observe(canvas)
     document.addEventListener('visibilitychange', wake)
     if (called) start()
   }
-  /* Gọi khi thiệp đã mở. Chưa dựng xong thì prepare() tự gọi lại. */
-  let called = false
+  /* Gọi khi tấm ảnh đã về đúng chỗ trên bìa. Chưa dựng xong thì prepare() tự gọi lại. */
+  let called = false, running = false
   function start() {
     called = true
-    if (!gl || !canvas.isConnected) return
+    if (!gl || !canvas.isConnected || running) return
+    running = true
+    began = clock
     listen()
     // Ảnh vừa về chỗ thì một cơn gió đầu tiên lướt qua khăn voan.
     setTimeout(() => {

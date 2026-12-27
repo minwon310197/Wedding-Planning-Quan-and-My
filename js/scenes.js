@@ -80,7 +80,7 @@ window.InvitationScenes = (() => {
   // ---------- Hiện lên khi cuộn tới ----------
   const RISING = '.hero-note p, .letter, .section .eyebrow, .portrait, .big-date, .countdown-wrap, .calendar-card, .venue-card, ' +
     '.event-agenda > .card-title, .schedule-item, .dress-code .card-title, .swatches, .dress-note, .rsvp-heading .lead, .rsvp-grid, ' +
-    '.guestbook-spread, .wish-desk, .gifting, .milestone, .media-collections, #gallery[data-spread], .gallery-item, .media-more, .film-card, ' +
+    '.guestbook-spread, .wish-desk, .gifting, .milestone, .media-collections, .gallery-item, .media-more, .film-card, ' +
     '.photo-details-film'
   // Ảnh nằm trong khung cắt mép thì lùi nhẹ về đúng cỡ trong lúc khung hiện lên.
   const FRAMED = '.portrait-photo img, .venue-photo img, .gallery-sheet img, .film-frame img'
@@ -110,10 +110,12 @@ window.InvitationScenes = (() => {
     waiting.delete(node)
     return motions
   }
-  function show(node, delay) {
+  /* Khách kéo qua rất nhanh thì phần tử hiện nhanh gấp 4,5 lần: không phải chờ, mà cũng không bật ra đột ngột. */
+  function show(node, delay, rate = 1) {
     arm(node)
     for (const motion of settle(node)) {
       motion.effect.updateTiming({ delay })
+      motion.playbackRate = rate
       motion.play()
     }
   }
@@ -134,7 +136,7 @@ window.InvitationScenes = (() => {
       let turn = 0
       for (const { target, isIntersecting } of entries) {
         if (!isIntersecting || done.has(target)) continue
-        if (hurried) skip(target)
+        if (hurried) show(target, 0, 4.5)
         else show(target, Math.min(turn++, 5) * 110)
       }
     }, { rootMargin: '0px 0px -8% 0px' })
@@ -175,7 +177,7 @@ window.InvitationScenes = (() => {
       scene.classList.add('is-signed')
       // js/effects.js viết chữ "Thank you" đúng lúc này, để tên hai bạn được viết sau lời cảm ơn.
       scene.dispatchEvent(new Event('signed'))
-      window.PetalsCanvas?.shower(phone.matches ? 14 : 24)
+      window.PetalsCanvas?.shower(phone.matches ? 9 : 16)
     }
     // Viết khi khách kéo tới nơi, hoặc khi khách dừng tay mà chữ đã nằm trọn trong màn hình.
     const arrived = new IntersectionObserver(entries => {
@@ -220,8 +222,7 @@ window.InvitationScenes = (() => {
   // ---------- Nhảy tới một mục ----------
   function landing(target) {
     // Chừa chỗ cho thanh điều hướng và nút nhạc ở mép trên, để tiêu đề mục không bị che.
-    // Mục mở đầu bằng đèn chùm thì để đèn chạm mép trên, khách thấy ngay cả ảnh sảnh lẫn nút chỉ đường.
-    const room = target.id === 'main' || $('.chandelier', target) ? 0 : Math.max(0, 76 - parseFloat(getComputedStyle(target).paddingTop))
+    const room = target.id === 'main' ? 0 : Math.max(0, 76 - parseFloat(getComputedStyle(target).paddingTop))
     return Math.max(0, target.getBoundingClientRect().top + window.scrollY - room)
   }
   let travelling = false

@@ -109,7 +109,8 @@ def depth_map(plate, model):
     share = rise(790, 960, np.mgrid[0:H, 0:W][0].astype(np.float32))
     depth = upper * (1 - share) + lower * share
     # Nới lớp gần ra một chút rồi làm mềm mép, để viền tóc và voan đi cùng người chứ không dính lại nền.
-    return blur(cv2.dilate(depth.astype(np.float32), cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (9, 9))), 4.5)
+    # Mép mềm càng rộng thì lối đi và bãi cỏ sau lưng hai bạn càng bị uốn cong khi ống kính tiến vào.
+    return blur(cv2.dilate(depth.astype(np.float32), cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (13, 13))), 2.4)
 
 
 def side_glow(plate):

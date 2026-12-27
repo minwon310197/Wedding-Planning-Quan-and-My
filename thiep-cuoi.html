@@ -44,6 +44,7 @@
 <script src="./js/petals-canvas.js" defer></script>
 <script src="./js/silk.js" defer></script>
 <script src="./js/gate.js" defer></script>
+<script src="./js/space.js" defer></script>
 <script src="./js/scenes.js" defer></script>
 <script src="./js/effects.js" defer></script>
 <script src="./js/invitation-motion.js" defer></script>
@@ -197,7 +198,7 @@
       <div class="hero-frame"><div class="hero-photo">
         <picture>
           <source media="(max-width: 720px)" data-art-srcset="heroMobile">
-          <img id="heroImage" data-art="heroDesktop" alt="Quân nâng khăn voan bên My, bên dưới là hai bạn nắm tay khiêu vũ trong vườn hoa giấy" width="1440" height="2160" fetchpriority="high">
+          <img id="heroImage" data-art="heroDesktop" alt="Quân nâng khăn voan bên My, bên dưới là hai bạn nắm tay khiêu vũ trong vườn hoa giấy" width="1440" height="2160" fetchpriority="high" decoding="sync">
         </picture>
       </div></div>
       <div class="hero-lettering">
@@ -284,7 +285,6 @@
   </section>
 
   <section id="lich-trinh" class="section event-section" aria-labelledby="scheduleTitle">
-    <div class="chandelier" aria-hidden="true"><img src="./assets/generated/scene-chandelier.webp" alt="" width="640" height="708" loading="lazy" decoding="async"></div>
     <h2 class="section-title theatre-title" id="scheduleTitle">Thời gian &amp; Địa điểm</h2>
     <div class="theatre container" id="theatre">
       <img class="theatre-swag" src="./assets/generated/floral-swag.webp" alt="" width="1100" height="172" loading="lazy" decoding="async">
@@ -511,11 +511,6 @@
   </section>
 
   <footer id="loi-cam-on" class="finale" aria-labelledby="thanksTitle">
-    <div class="finale-scenery" aria-hidden="true">
-      <img class="finale-dove is-first" src="./assets/generated/scene-dove.webp" alt="" width="400" height="580" loading="lazy" decoding="async">
-      <img class="finale-dove" src="./assets/generated/scene-dove-mate.webp" alt="" width="400" height="574" loading="lazy" decoding="async">
-      <img class="finale-foliage" src="./assets/generated/scene-foliage.webp" alt="" width="440" height="1321" loading="lazy" decoding="async">
-    </div>
     <div class="finale-layout">
       <figure class="finale-media">
         <img class="finale-ambient" data-art="footer" alt="" width="1040" height="1560" loading="lazy" decoding="async">

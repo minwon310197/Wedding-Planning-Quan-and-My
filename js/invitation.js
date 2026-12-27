@@ -123,7 +123,7 @@
     D.film = {...D.film,title:film.name ?? D.film.title,external:film.url}
     for (const role of ['groom','bride']) {
       D.gifts[role] = { bankName:p[role+'Bank'], accountNumber:gift[role+'Account'],
-        accountName:gift[role+'Holder'], qrImage:'' }
+        accountName:gift[role+'Holder'], qrImage:'', qrFile:p[role+'QR'] }
     }
     const jobs = []
     function apply(id, assign, fallback) {
@@ -136,13 +136,8 @@
       if (!hidden.includes('couple')) apply(p[role+'Photo'],src=>{D.couple[role+'Photo'] = {src}},D.couple[role+'Photo'].src)
       if (!hidden.includes('gift')) apply(p[role+'QR'],src=>{D.gifts[role].qrImage = src})
     }
-    const storyDefaults = D.story
     D.story = p.story.map(({image,...entry}, index)=>{
-      if (index === 0 && entry.title === 'Lần đầu gặp nhau') {
-        entry.title = storyDefaults[0].title
-        if (entry.text === 'Hẹn một lần, rồi hẹn thêm nhiều lần nữa.') entry.text = storyDefaults[0].text
-      }
-      const original = !image && storyDefaults.find(item => item.title === entry.title)
+      const original = !image && model.storyDefault(p.story, index)
       return {...entry, image:original?.image || '', closePortrait:original?.closePortrait, objectPosition:entry.objectPosition || original?.objectPosition}
     })
     if (!hidden.includes('story')) p.story.forEach(({image},i)=>apply(image,src=>{D.story[i].image=src}))
@@ -429,6 +424,16 @@
       for (const { target, isIntersecting } of entries) dots.children[cards.indexOf(target)].classList.toggle('is-on', isIntersecting)
     }, { root: $('#story'), threshold: .7 })
     for (const card of cards) spy.observe(card)
+    // Tải sẵn cả dải khi khách sắp tới, để kéo ngang không gặp khung ảnh trống.
+    const early = new IntersectionObserver(entries => {
+      if (!entries.some(entry => entry.isIntersecting)) return
+      early.disconnect()
+      for (const photo of $$('img', list)) {
+        photo.loading = 'eager'
+        photo.decode?.().catch(() => {})
+      }
+    }, { rootMargin: '120% 0px' })
+    early.observe($('#story'))
   })()
 
   // ---------- Ảnh & thước phim ----------
@@ -1505,15 +1510,26 @@
     const showSamplesWhenEmpty = D.showDemoBadge === true && get('wishes.showSamplesWhenEmpty') !== false
     let own = storage.read(STORE_WISHES, [])
     if (!Array.isArray(own)) own = []
-    const perSpread = () => singlePage.matches ? 2 : 4
-    const spreadCount = () => Math.ceil(items.length / perSpread())
+    // Mỗi trang giấy có tối đa hai lời chúc. Lời dài thì được một trang riêng.
+    let sheets = []
+    let reading
+    const perSpread = () => singlePage.matches ? 1 : 2
+    const spreadCount = () => Math.ceil(sheets.length / perSpread())
+    function paginate() {
+      sheets = []
+      for (let i = 0; i < items.length;) {
+        const pair = items.slice(i, i + 2)
+        // Đo thẳng trên trang giấy. Thiệp chưa mở thì trang chưa có kích thước, ResizeObserver bên dưới sẽ chia lại.
+        paintPage(left, pair)
+        const page = left.scrollHeight > left.clientHeight ? pair.slice(0, 1) : pair
+        sheets.push(page)
+        i += page.length
+      }
+    }
 
     function pagesAt(index) {
-      const size = perSpread()
-      const wishes = items.slice(index * size, (index + 1) * size)
-      if (singlePage.matches) return [wishes, []]
-      const middle = Math.ceil(wishes.length / 2)
-      return [wishes.slice(0, middle), wishes.slice(middle)]
+      const first = index * perSpread()
+      return [sheets[first] ?? [], singlePage.matches ? [] : sheets[first + 1] ?? []]
     }
 
     function paintPage(page, wishes, fresh) {
@@ -1525,15 +1541,22 @@
       paintPage(left, pages[0], fresh)
       paintPage(right, pages[1], fresh)
       right.hidden = singlePage.matches
+      // Sổ còn trống thì trang trái là trang đề tên hai bạn, lời nhắn nằm bên trang phải.
+      if (!items.length && !singlePage.matches) {
+        const plate = el('li', 'guestbook-plate')
+        plate.append(el('b', '', D.couple.groomShort + ' & ' + D.couple.brideShort), el('span', '', D.event.displayDate))
+        left.replaceChildren(plate)
+      }
       left.setAttribute('aria-label', singlePage.matches ? 'Trang lời chúc' : 'Trang bên trái')
     }
 
     function showSpread(automatic = false, fresh) {
       const spreads = Math.max(1, spreadCount())
       pageIndex = Math.max(0, Math.min(pageIndex, spreads - 1))
-      paintSpread(pagesAt(pageIndex), fresh)
+      const pages = pagesAt(pageIndex)
+      reading = pages[0][0]
+      paintSpread(pages, fresh)
       empty.hidden = items.length > 0
-      list.hidden = items.length === 0
       previous.setAttribute('aria-disabled', String(pageIndex === 0))
       next.setAttribute('aria-disabled', String(pageIndex === spreads - 1))
       pageStatus.setAttribute('aria-live', automatic ? 'off' : 'polite')
@@ -1719,12 +1742,18 @@
       scheduleTurn()
       scheduleRefresh()
     }, { threshold: .28 }).observe(spread)
-    singlePage.addEventListener('change', () => {
+    // Đổi cỡ màn hình hay xoay máy thì chia lại trang, vẫn mở đúng trang có lời chúc đang xem.
+    let paperSize = ''
+    new ResizeObserver(() => {
+      const size = left.offsetWidth + 'x' + left.offsetHeight
+      if (size === paperSize) return
+      paperSize = size
       stopAnimation()
-      pageIndex = singlePage.matches ? pageIndex * 2 : Math.floor(pageIndex / 2)
+      paginate()
+      pageIndex = Math.max(0, Math.floor(sheets.findIndex(page => page.includes(reading)) / perSpread()))
       showSpread()
       scheduleTurn()
-    })
+    }).observe(left)
 
     function scheduleRefresh() {
       window.clearTimeout(refreshTimer)
@@ -1739,6 +1768,7 @@
       const showSamples = !real.length && sourceState === 'ready' && showSamplesWhenEmpty && samples.length > 0
       items = (showSamples ? samples : real).slice(0, 80)
       stopAnimation()
+      paginate()
       sampleNotice.hidden = !showSamples
       empty.textContent = sourceState === 'loading'
         ? 'Đang tải…'
@@ -1935,7 +1965,9 @@
       if (qrSrc) {
         const save = el('a', 'btn btn-outline', 'Tải mã QR')
         save.href = qrSrc
-        save.download = 'QR-mung-cuoi-' + (role === 'groom' ? 'chu-re' : 'co-dau') + (qrSrc.match(/\.\w+$/) || ['.png'])[0]
+        // Ảnh tải từ Cloud có địa chỉ blob không kèm đuôi, nên lấy đuôi theo tên tệp đã lưu.
+        const [, type = 'png'] = /\.(png|jpe?g|webp)(?:\?|$)/i.exec(info.qrFile || qrSrc) ?? []
+        save.download = 'QR-mung-cuoi-' + (role === 'groom' ? 'chu-re' : 'co-dau') + '.' + type.toLowerCase()
         save.addEventListener('click', () => toast('Đang tải mã QR…'))
         actions.append(save)
       }
@@ -2168,8 +2200,7 @@
     }
     for (const [role,label] of [['groom','Nhà trai'],['bride','Nhà gái']]) {
       const family = text(publication[role+'Family'])
-      // "Gia đình chú rể", "Gia đình cô dâu" là chữ mẫu, chưa phải tên bố mẹ nên không hiện.
-      if (family && family !== model.sample()[role+'Family']) {
+      if (family) {
         $('[data-portrait="'+role+'"]').append(el('p','portrait-bio',label+' · '+family))
       }
     }
@@ -2198,6 +2229,7 @@
   else {
     applyWebsiteFields(publication)
     $('#loi-moi').after(separate($('#chung-minh'), 'section-blush'))
+    $('#mung-cuoi').hidden = $('#quickNav [href="#mung-cuoi"]').hidden = D.gifts?.visible === false
   }
 
   // Combine adjacent sections without overriding the editor's visibility or ordering.
@@ -2205,22 +2237,14 @@
   const follows = (first, second) => !first.hidden && visibleSections[visibleSections.indexOf(first) + 1] === second
   const greeting = $('#loi-moi')
   if (follows($('#hero'), greeting)) {
-    const eyebrow = $('.hero-content > .eyebrow')
-    if (['Lễ Tân hôn', 'We’re getting married'].includes(eyebrow.textContent.trim())) eyebrow.hidden = true
     greeting.className = 'hero-invite'
     greeting.replaceChildren($('.eyebrow', greeting), $('#inviteTitle'), $('#guestInvite'), $('.lead', greeting))
     $('.hero-date').before(greeting)
   }
 
-  // Tiêu đề và tờ lịch ngay bên dưới đã nói đủ. Dòng do chủ thiệp tự viết thì giữ nguyên.
-  const dateLabel = $('.date-heading .eyebrow')
-  if (dateLabel.textContent.trim() === 'Save the date') dateLabel.hidden = true
-
   const book = $('#so-loi-chuc')
   const desk = $('.wish-desk')
   if (follows($('#rsvp'), book)) {
-    const label = $('.rsvp-heading .eyebrow')
-    if (label.textContent.trim() === 'RSVP') label.hidden = true
     $('.rsvp-stage').classList.add('paired')
     $('#rsvpCard').prepend($('.rsvp-heading'))
     $('.rsvp-stage').append(desk)

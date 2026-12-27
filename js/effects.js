@@ -374,19 +374,21 @@ window.InvitationEffects = (() => {
     stage(book, () => [play(book, [{ rotate: 'x 38deg', scale: '.86' }, { rotate: 'x 0deg', scale: '1' }], 1300)])
   }
   function story(main) {
-    const ribbon = $('.story-ribbon', main)
-    stage($('.story', main), () => [play(ribbon, [{ clipPath: 'inset(-20% 100% -20% 0)' }, { clipPath: 'inset(-20% 0 -20% 0)' }], 1900, 0, SOFT)])
-    for (const [i, item] of $$('.milestone', main).entries()) {
-      const photo = $('.milestone-photo', item), node = $('.milestone-node', item)
-      if (!photo || i > 4) continue
-      const sway = i % 2 ? 1 : -1
-      // Ảnh thả xuống dải lụa, đung đưa vài nhịp rồi yên.
-      const swing = [[-90, 16, 0], [6, -11, .4], [0, 7, .6], [0, -4, .78], [0, 1.6, .9], [0, 0, 1]]
-      stage(photo, () => [
-        play(photo, swing.map(([y, turn, offset]) => ({ transformOrigin: '50% -20%', opacity: offset ? 1 : 0, transform: 'translateY(' + y + 'px) rotate(' + turn * sway + 'deg)', offset })), 2100, 250 + i * 230, 'ease-in-out'),
-        node && play(node, [{ transform: 'scale(0) rotate(-200deg)' }, { transform: 'none' }], 1000, 700 + i * 230, SPRING)
-      ])
-    }
+    const strip = $('.story', main), ribbon = $('.story-ribbon', main)
+    // Ảnh thả xuống dải lụa, đung đưa vài nhịp rồi yên.
+    const swing = [[-90, 16, 0], [6, -11, .4], [0, 7, .6], [0, -4, .78], [0, 1.6, .9], [0, 0, 1]]
+    // Chỉ các mốc đang trong khung nhìn mới thả xuống. Mốc còn khuất bên phải đứng sẵn đủ hình, để khách
+    // kéo ngang tới đâu thấy ảnh ngay tới đó, không phải chờ hiệu ứng.
+    stage(strip, () => [
+      play(ribbon, [{ clipPath: 'inset(-20% 100% -20% 0)' }, { clipPath: 'inset(-20% 0 -20% 0)' }], 1300, 0, SOFT),
+      ...$$('.milestone', strip).filter(item => item.getBoundingClientRect().left < innerWidth).flatMap((item, i) => {
+        const photo = $('.milestone-photo', item), node = $('.milestone-node', item), sway = i % 2 ? 1 : -1
+        return [
+          photo && play(photo, swing.map(([y, turn, offset]) => ({ transformOrigin: '50% -20%', opacity: offset ? 1 : 0, transform: 'translateY(' + y + 'px) rotate(' + turn * sway + 'deg)', offset })), 1500, 120 + i * 130, 'ease-in-out'),
+          node && play(node, [{ transform: 'scale(0) rotate(-200deg)' }, { transform: 'none' }], 750, 380 + i * 130, SPRING)
+        ]
+      })
+    ])
   }
   function album(main) {
     // Ảnh album mở ra như kéo màn, so le từ dưới, trái, phải.

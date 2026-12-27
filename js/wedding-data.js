@@ -38,8 +38,6 @@ window.WEDDING_DATA = Object.freeze({
   event: {
     // Giờ bắt đầu đón khách, có múi giờ Việt Nam (+07:00). Đồng hồ đếm ngược dùng mốc này.
     dateISO: '2027-07-11T18:00:00+07:00',
-    // Giờ kết thúc dự kiến, trang quản trị lấy làm giá trị mặc định.
-    endISO: '2027-07-11T22:00:00+07:00',
     displayDate: '11.07.2027',
     weekday: 'Chủ nhật',
     lunarDate: 'Mùng 8 tháng 6 năm Đinh Mùi',
@@ -182,9 +180,11 @@ window.WEDDING_DATA = Object.freeze({
     duration: 180
   },
 
-  // Khi cả hai người chưa có số tài khoản hoặc mã QR, mục Mừng cưới hiện thông báo đang cập nhật.
+  // visible: false thì mục Mừng cưới ẩn khỏi thiệp. Bản đã đăng từ trình soạn thì theo ô bật/tắt của mục trong đó.
+  // Bật lên mà cả hai người chưa có số tài khoản hoặc mã QR thì mục này hiện thông báo đang cập nhật.
   // qrImage: ảnh QR do ngân hàng xuất, ví dụ './assets/photos/qr-chu-re.png'.
   gifts: {
+    visible: false,
     groom: { bankName: '', accountNumber: '', accountName: '', qrImage: '' },
     bride: { bankName: '', accountNumber: '', accountName: '', qrImage: '' }
   },

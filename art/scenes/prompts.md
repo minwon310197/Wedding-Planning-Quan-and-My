@@ -166,3 +166,51 @@ Dùng cho: `garden-dusk-wide-unlit`. Sửa từ `garden-dusk-wide`, giữ nguyê
 ```text
 Keep every object, position, size, framing, sky gradient and pastel colour exactly the same. Only change: every lantern and every string-light bulb is switched OFF (unlit paper/glass, no glow, no warm light spilled on nearby paper). Use the provided image as the edit target. This frame cross-fades into the source, so preserve the exact geometry, canvas aspect ratio, paper texture, silhouettes, and ambient light.
 ```
+
+## Sổ lời chúc
+
+Ảnh gốc là `guestbook-cover-wide`, `guestbook-cover-tall`, `guestbook-page`, `guestbook-ribbon`, `guestbook-ornament`; `python art/scenes/build.py guestbook` đổi tỉ lệ, làm nhẹ phần bị trang giấy che và xuất thành `scene-guestbook-*`. Ghép đoạn này vào đầu mỗi prompt của sổ, thay cho phong cách chung:
+
+```text
+Photorealistic luxury bookbinding, couture wedding stationery studio photograph seen EXACTLY from above, orthographic, no perspective, straight edges parallel to the image border, soft diffuse daylight from the upper left. Restrained, formal, symmetrical, quiet, timeless. Fine silk or linen bookcloth, thin champagne-gold foil lines, thick cotton paper. No text, no letters, no monogram, no logos, no people, no flowers lying around, no glitter, no stripes, no gingham, no cartoon, no bright saturated colours.
+```
+
+### cover-wide-b
+
+Dùng cho: `scene-guestbook-cover-wide` (máy tính, máy tính bảng).
+
+```text
+Transparent product cutout placed horizontally, entire silhouette visible, 2:1 open bookbinding CASE laid perfectly flat. Exactly four square-looking outer corners with very small radii; thin smooth rounded board bevel. Both boards and exact center narrow recessed spine made of matching fine dusty-blue #A6C3DA to #7E9BB8 silk bookcloth. One continuous double rectangular champagne gold #D8C29D / #BFA374 fine foil frame runs around all four outside edges, very close to the outside, x=2% and y=2%, no additional frames, a minute engraved corner leaf at each outer corner. Especially straight horizontal and vertical foil rules. No leaves elsewhere, no pages, no ribbon, no mat, no hardware, no shadow; true alpha outside.
+```
+
+### cover-tall
+
+Dùng cho: `scene-guestbook-cover-tall` (điện thoại).
+
+```text
+Isolated mobile right half of a couture open book case, silhouette exactly 4:3.9, true transparent outside. Precisely straight, tiny rounded outer corners. Dusty blue #A6C3DA to #7E9BB8 fine woven silk bookcloth, gentle soft bevel on top, right and bottom edges. On LEFT 7% only a slightly darker rounded vertical spine band and slim hinge groove. Delicate continuous double champagne gold #D8C29D / #BFA374 foil hairlines run near the top, right and bottom borders, ending along the spine in a quiet three-sided bracket. Tiny classical engraved flourishes near top-right and bottom-right only. A blank interior board, no paper, no ribbon, no cast shadow.
+```
+
+### page-a
+
+Dùng cho: `scene-guestbook-page-wide`, `scene-guestbook-page-tall`.
+
+```text
+A single flat untouched warm white ivory #FFFDF9 cotton stationery sheet, aspect 0.92:1, straight square edges, full bleed edge to edge; no tabletop visible. Tiny pale-copper-champagne #D8C29D / #BFA374 single rule rectangular frame 4.5% in from each edge. Each corner has a miniature refined engraved botanical sprig with extremely fine sparse curves. Hairline only, perfectly straight frame. Huge completely blank nearly-white center with very faint natural cotton fibres. Luxurious pale paper, nearly uniform. No gutter, shadow, curl, lighting gradient, crease or edge shading.
+```
+
+### ribbon
+
+Dùng cho: `scene-guestbook-ribbon`.
+
+```text
+Isolated single short straight narrow champagne-ivory-gold #D8C29D satin bookmark tail hanging vertically, a crisp clean V-cut swallowtail at the lower end, square-cut flat upper end, approximately 1:3.6 overall, gently luminous silk sheen, clean straight edges, only the faintest natural texture. Fill most of the height with room to crop. Nothing attached. True transparent background with no cast shadow.
+```
+
+### ornament
+
+Dùng cho: `scene-guestbook-ornament`.
+
+```text
+Isolated elegant extra-thin horizontal classical champagne-gold #D8C29D / #BFA374 hot-foil divider on true transparent background, about 7:1 wide-to-high bounding box. A tiny center lozenge joins one mirrored fine-line leaf sprig on each side, extended with simple thin horizontal hairlines tapered at each tip. Center the axis and preserve clean symmetrical readable forms at 120px display width, with sparse strokes, a subtle foil glint and no cast shadow.
+```

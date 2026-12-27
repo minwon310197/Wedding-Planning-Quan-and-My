@@ -7,7 +7,7 @@ Kết quả nằm trong assets/generated/scene-*.webp và được khai báo tro
 import sys
 from pathlib import Path
 import numpy as np
-from PIL import Image
+from PIL import Image, ImageFilter
 from scipy import ndimage
 
 RAW = Path('assets/generated/_raw/scenes')
@@ -162,6 +162,47 @@ def tears():
     finish('tear-cream', (252, 246, 241), layer(core) * np.clip(low[None] - 8 - y + .5, 0, 1), band)
 
 
+def stretch(image, size, margin):
+    """Đổi tỉ lệ mà không làm méo góc: giữ nguyên lề mỗi bên, chỉ kéo phần giữa."""
+    for axis in (0, 1):
+        old, new = image.size[axis], size[axis]
+        ends = [0, margin, old - margin, old]
+        goal = [margin, new - 2 * margin, margin]
+        parts = []
+        for a, b, length in zip(ends, ends[1:], goal):
+            box = (a, 0, b, image.height) if axis == 0 else (0, a, image.width, b)
+            parts.append(image.crop(box).resize((length, image.height) if axis == 0 else (image.width, length), Image.LANCZOS))
+        image = Image.new(image.mode, (new, image.height) if axis == 0 else (image.width, new))
+        at = 0
+        for part in parts:
+            image.paste(part, (at, 0) if axis == 0 else (0, at))
+            at += part.size[axis]
+    return image
+
+
+def guestbook():
+    # Bìa sổ: phần giữa bị trang giấy che nên làm mờ hẳn cho nhẹ tệp, chỉ giữ vân lụa và chỉ vàng ở lề.
+    def light(image, box):
+        soft = image.filter(ImageFilter.GaussianBlur(24))
+        image.paste(soft.crop(box), box[:2])
+        return image
+
+    raw = lambda name: Image.open(RAW / f'guestbook-{name}.png')
+    save(light(raw('cover-wide').convert('RGBA'), (90, 84, 1510, 716)), 'guestbook-cover-wide', 82)
+    tall = raw('cover-tall').convert('RGBA')
+    # Trên điện thoại trang giấy che mất nửa hoa văn góc, nên vá bằng lụa cùng hàng cho gọn.
+    for top in (38, 856):
+        patch = Image.new('L', (90, 78), 0)
+        patch.paste(255, (5, 0 if top < 100 else 5, 90, 73 if top < 100 else 78))
+        tall.paste(tall.crop((760, top, 850, top + 78)), (878, top), patch.filter(ImageFilter.GaussianBlur(1.5)))
+    save(fit(light(stretch(tall, (1000, 1053), 150), (120, 90, 930, 963)), 860), 'guestbook-cover-tall', 80)
+    page = raw('page').convert('RGB')
+    save(fit(page, 780), 'guestbook-page-tall', 84)
+    save(stretch(page, (1070, 1000), 130), 'guestbook-page-wide', 84)
+    save(raw('ribbon').convert('RGBA'), 'guestbook-ribbon', 84)
+    save(raw('ornament').convert('RGBA'), 'guestbook-ornament', 84)
+
+
 JOBS = {
     'petals': petals, 'swallows': swallows, 'blooms': blooms, 'satin': satin,
     'arch': lambda: save(feather(fit(cut('arch'), 900), bottom=False), 'arch'),
@@ -170,6 +211,7 @@ JOBS = {
     'foliage': lambda: save(fit(trim(cut('foliage')), 440), 'foliage', 74),
     'ribbon': lambda: save(loop(fit(cut('ribbon'), 1300)).crop((0, 260, 1200, 600)), 'ribbon'),
     'deckle': letter,
+    'guestbook': guestbook,
     'cover': lambda: save(fit(trim(cut('cover')), 760), 'cover', 80),
     'garden': lambda: save(fit(trim(cut('garden')), 1400), 'garden'),
     'tear': tears,

@@ -48,6 +48,37 @@ test('untouched former sample sentences are refreshed while edited ones stay',()
   assert.equal(model.refresh(draft),draft)
 })
 
+test('opening a published invitation in the editor matches what guests see',()=>{
+  const scope={window:{},structuredClone}
+  for(const file of ['js/wedding-data.js','invitation/model.js']) vm.runInNewContext(fs.readFileSync(file,'utf8'),scope)
+  const site=scope.window.WEDDING_DATA
+  const model=scope.window.InvitationModel
+  const part=(data,id)=>data.website.find(item=>item.id===id)
+
+  const published=model.useWebsite(model.sample())
+  assert.equal(part(published,'gift').visible,false)
+  assert.ok(published.website.every(item=>item.visible===(item.id!=='gift')))
+  Object.assign(published,{groomFamily:model.sample().groomFamily,brideFamily:'Ông Nam và bà Hoa'})
+  part(published,'cover').fields.eyebrow='We’re getting married'
+  part(published,'cover').fields.envelopeTitle='Thiệp mời cưới'
+  part(published,'date').fields.eyebrow='Save the date'
+  part(published,'rsvp').fields.eyebrow='RSVP'
+  published.story[0].title='Lần đầu gặp nhau'
+  const fresh=model.refresh(published)
+  for(const id of ['cover','date','rsvp']) assert.equal(part(fresh,id).fields.eyebrow,'')
+  assert.equal(part(fresh,'cover').fields.envelopeTitle,'Thiệp mời cưới')
+  assert.equal(fresh.groomFamily,'')
+  assert.equal(fresh.brideFamily,'Ông Nam và bà Hoa')
+  assert.equal(fresh.story[0].title,site.story[0].title)
+  assert.equal(part(fresh,'gift').visible,false)
+
+  // Mốc xếp lại thì ảnh đi theo tên, mốc đổi tên thì giữ ảnh của vị trí đó.
+  const [first,second,...rest]=site.story
+  assert.equal(model.storyDefault([second,first,...rest],0),second)
+  assert.equal(model.storyDefault([{title:'Tên khác'},second,...rest],0),first)
+  assert.equal(model.storyDefault([...site.story,{title:'Mốc mới'}],site.story.length),undefined)
+})
+
 test('website publication requires explicitly selected visible official text',()=>{
   const data={...model.sample(),sample:false,hidden:['gift'],websiteFields:['greeting']}
   assert.deepEqual([...model.validate(data)],[])

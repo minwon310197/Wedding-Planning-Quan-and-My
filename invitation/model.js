@@ -34,43 +34,48 @@ window.InvitationModel = (() => {
     return frame.x+'% '+frame.y+'%'
   }
   const sitePhoto = id => sitePhotos.get(id)
+  /*
+   * Mỗi mục: tên trong trình soạn, tiêu đề mặc định, các ô [nhãn, giá trị mặc định, loại].
+   * Loại 'unused' là ô thiệp không còn hiện: trình soạn bỏ qua, nhưng khóa vẫn hợp lệ để đọc được bản đã đăng.
+   */
   const siteSections = Object.freeze({
-    cover: ['Ảnh bìa', '', { eyebrow:['Dòng trên tiêu đề','We’re getting married'],
+    cover: ['Ảnh bìa', '', { eyebrow:['Dòng trên tên hai bạn',''],
       envelopeTitle:['Dòng tiêu đề phong bì','Wedding Invitation'], envelopeLine:['Dòng trên tấm thiệp bên trong','Lễ Tân hôn'],
       envelopeHint:['Lời nhắn trên phong bì','Bật loa để nghe nhạc nhé ♪'] }],
     greeting: ['Lời mời', 'Trân trọng kính mời', { eyebrow:['Dòng trên tiêu đề',''] }],
     couple: ['Cô dâu và chú rể', 'Cô dâu & Chú rể'],
-    date: ['Ngày cưới', 'Ngày cưới', { eyebrow:['Dòng trên tiêu đề','Save the date'],
-      countdown:['Nhãn đếm ngược','Đếm ngược'], startTime:['Giờ bắt đầu',''], endTime:['Giờ kết thúc',''], lunar:['Ngày âm',''],
+    date: ['Ngày cưới', 'Ngày cưới', { eyebrow:['Dòng trên tiêu đề',''],
+      countdown:['Nhãn đếm ngược','Đếm ngược'], startTime:['Giờ bắt đầu',''], endTime:['Giờ kết thúc','','unused'], lunar:['Ngày âm',''],
       showCalendar:['Hiện lịch tháng','yes','toggle'], showCountdown:['Hiện đếm ngược','yes','toggle'] }],
     event: ['Lịch trình và địa điểm', 'Thời gian & Địa điểm', {
       venueName:['Tên địa điểm',''], floor:['Tầng / khu vực','Tầng 3'], agendaTitle:['Tiêu đề lịch trình','Chương trình'],
       dressTitle:['Tiêu đề trang phục','Dress code'], dressNote:['Gợi ý trang phục',''],
       dressColors:['Màu trang phục, mỗi dòng dạng #MÃMÀU Tên màu',''], mapEmbed:['Liên kết nhúng Google Maps',''],
-      showVenue:['Hiện địa điểm','yes','toggle'], showTimeline:['Hiện lịch trình','yes','toggle'] }],
-    rsvp: ['Xác nhận tham dự', 'Xác nhận tham dự', { eyebrow:['Dòng trên tiêu đề','RSVP'],
+      showVenue:['Hiện địa điểm','yes','toggle'], showTimeline:['Hiện lịch trình, photobooth và trang phục','yes','toggle'] }],
+    rsvp: ['Xác nhận tham dự', 'Xác nhận tham dự', { eyebrow:['Dòng trên tiêu đề',''],
       intro:['Lời dẫn','Bạn xác nhận sớm giúp chúng mình để tiện xếp chỗ nhé.'] }],
     gift: ['Mừng cưới', 'Mừng cưới', { pending:['Lời nhắn khi chưa có thông tin','Thông tin sẽ được cập nhật sau.'],
       groomAccount:['Số tài khoản chú rể',''], groomHolder:['Chủ tài khoản chú rể',''],
       brideAccount:['Số tài khoản cô dâu',''], brideHolder:['Chủ tài khoản cô dâu',''] }],
     wishes: ['Sổ lời chúc', 'Sổ lời chúc', { empty:['Lời nhắn khi chưa có lời chúc','Chưa có lời chúc nào. Bạn viết lời đầu tiên nhé!'] }],
     story: ['Chuyện tình yêu', '', { eyebrow:['Dòng trên tiêu đề',''] }],
-    film: ['Phim cưới', 'Video lễ đính hôn', { name:['Tên video','Lễ đính hôn'], url:['Liên kết HTTPS tới video',''],
+    film: ['Video lễ đính hôn', 'Video lễ đính hôn', { name:['Tên video','Lễ đính hôn'], url:['Liên kết HTTPS tới video',''],
       caption:['Chú thích ảnh trang trí',''] }],
     album: ['Album ảnh', 'Album', { photosTitle:['Tiêu đề bộ ảnh',''] }],
-    thanks: ['Lời cảm ơn', '', { eyebrow:['Dòng trên tiêu đề','Thank you'] }]
+    thanks: ['Lời cảm ơn', '', { eyebrow:['Dòng chữ lớn','Thank you'] }]
   })
   /*
    * Câu mẫu cũ của website, khóa title là tiêu đề mục. Bản đã đăng hay bản nháp còn giữ y nguyên câu mẫu
-   * thì refresh() thay bằng câu mới; câu nào đã được sửa tay thì giữ nguyên.
+   * thì refresh() thay bằng câu mới; câu nào đã được sửa tay thì giữ nguyên. Chỉ ghi vào đây câu mà chủ thiệp
+   * sẽ không tự gõ lại, vì gõ đúng câu cũ thì thiệp vẫn đổi sang câu mới.
    */
   const formerSections = {
-    cover:{eyebrow:'Chúng mình sắp cưới',envelopeTitle:'Thiệp mời cưới',envelopeHint:'Bật âm thanh để nghe nhạc nền nhé ♪'},
+    cover:{eyebrow:['Chúng mình sắp cưới','We’re getting married'],envelopeHint:'Bật âm thanh để nghe nhạc nền nhé ♪'},
     greeting:{eyebrow:'Lời mời'},
     couple:{title:'Chúng mình'},
-    date:{title:'Ngày chung đôi',eyebrow:'Lưu ngày',countdown:'Đếm ngược đến ngày vui'},
+    date:{title:'Ngày chung đôi',eyebrow:['Lưu ngày','Save the date'],countdown:'Đếm ngược đến ngày vui'},
     event:{title:'Lịch trình & Địa điểm',agendaTitle:'Lịch trình buổi tiệc',dressTitle:'Gợi ý trang phục'},
-    rsvp:{title:'Bạn sẽ đến chứ?',eyebrow:'Xác nhận tham dự',intro:'Phản hồi giúp chúng mình chuẩn bị chỗ ngồi và món ăn chu đáo hơn.'},
+    rsvp:{title:'Bạn sẽ đến chứ?',eyebrow:['Xác nhận tham dự','RSVP'],intro:'Phản hồi giúp chúng mình chuẩn bị chỗ ngồi và món ăn chu đáo hơn.'},
     gift:{pending:'Thông tin mừng cưới đang được cập nhật.'},
     wishes:{empty:'Hãy viết lời chúc đầu tiên cho Quân và My.'},
     story:{title:'Chuyện chúng mình',eyebrow:['Hành trình','Love story']},
@@ -80,12 +85,14 @@ window.InvitationModel = (() => {
   }
   const formerDressNotes = ['dưới đây','trên đây'].map(place=>
     'Bạn có thể chọn một trong những tông màu '+place+' và mặc trang phục mình thấy thoải mái.')
+  // Mỗi dòng: số thứ tự của mốc trong WEDDING_DATA.story, tên cũ, lời kể cũ.
   const formerStory = [
-    ['Ngày đầu gặp nhau','Một cuộc hẹn giản dị, rồi những câu chuyện cứ nối dài lúc nào không hay.'],
-    ['Những chuyến đi cùng nhau','Cùng lên đường, thử những món mới và mang về nhiều câu chuyện để nhắc lại.'],
-    ['Lời cầu hôn','Một câu hỏi được chuẩn bị từ lâu và một lời đồng ý mở ra chặng đường mới.'],
-    ['Lễ Đính hôn','Một ngày ấm cúng bên hai gia đình.'],
-    ['Buổi chụp ảnh cưới','Những khoảnh khắc của Quân và My trong vườn và ở studio.']
+    [0,'Lần đầu gặp nhau','Hẹn một lần, rồi hẹn thêm nhiều lần nữa.'],
+    [0,'Ngày đầu gặp nhau','Một cuộc hẹn giản dị, rồi những câu chuyện cứ nối dài lúc nào không hay.'],
+    [1,'Những chuyến đi cùng nhau','Cùng lên đường, thử những món mới và mang về nhiều câu chuyện để nhắc lại.'],
+    [2,'Lời cầu hôn','Một câu hỏi được chuẩn bị từ lâu và một lời đồng ý mở ra chặng đường mới.'],
+    [3,'Lễ Đính hôn','Một ngày ấm cúng bên hai gia đình.'],
+    [4,'Buổi chụp ảnh cưới','Những khoảnh khắc của Quân và My trong vườn và ở studio.']
   ]
   const formerTimeline = [
     'Chụp ảnh lưu niệm và nhận những cái ôm thật chặt.',
@@ -98,6 +105,8 @@ window.InvitationModel = (() => {
     const data = structuredClone(source)
     const example = sample()
     for (const key of ['greeting','thanks']) if (data[key] === example[key]) data[key] = site[key]
+    // "Gia đình chú rể", "Gia đình cô dâu" là chữ mẫu, chưa phải tên bố mẹ nên thiệp không hiện.
+    for (const key of ['groomFamily','brideFamily']) if (data[key] === example[key]) data[key] = ''
     for (const part of data.website ?? []) {
       for (const [key,former] of Object.entries(formerSections[part.id] ?? {})) {
         const matches = current => Array.isArray(former) ? former.includes(current) : current === former
@@ -113,7 +122,7 @@ window.InvitationModel = (() => {
       }
     }
     for (const item of data.story ?? []) {
-      formerStory.forEach(([title,words],i) => {
+      formerStory.forEach(([i,title,words]) => {
         if (item.title === title) item.title = site.story[i].title
         if (item.text === words) item.text = site.story[i].text
       })
@@ -123,6 +132,13 @@ window.InvitationModel = (() => {
       if (i >= 0) item.desc = site.event.timeline[i].desc
     }
     return data
+  }
+  // Mốc chưa có ảnh riêng thì lấy ảnh có sẵn của mốc cùng tên. Mốc đổi tên vẫn giữ ảnh của vị trí đó.
+  function storyDefault(story, index) {
+    const items = window.WEDDING_DATA?.story ?? []
+    const spare = items[index]
+    return items.find(item => item.title === story[index].title) ??
+      (spare && !story.some(item => item.title === spare.title) ? spare : undefined)
   }
   const siteOrder = ['cover','greeting','couple','date','event','rsvp','gift','wishes','story','album','film','thanks']
   const siteLegacyKey = {cover:'cover',greeting:'greeting',couple:'couple',story:'story',gift:'gift',album:'album',thanks:'thanks'}
@@ -146,7 +162,7 @@ window.InvitationModel = (() => {
     const data = sample()
     Object.assign(data, {
       sample:false, groom:site.couple.groom, bride:site.couple.bride,
-      groomBio:site.couple.groomBio ?? '', brideBio:site.couple.brideBio ?? '',
+      groomBio:site.couple.groomBio ?? '', brideBio:site.couple.brideBio ?? '', groomFamily:'', brideFamily:'',
       greeting:site.greeting, thanks:site.thanks, date:site.event.dateISO.slice(0,10), lunar:site.event.lunarDate,
       venue:site.venue.hall, address:site.venue.address, map:site.venue.mapsUrl,
       cover:'', groomPhoto:'', bridePhoto:'', venuePhoto:'', endPhoto:'', album:[],
@@ -169,12 +185,12 @@ window.InvitationModel = (() => {
         frames:indices.map(({index})=>albumFrame(draft,index)) }
     }
     data.website = siteOrder.map(id=>({
-      id, title:siteSections[id][1], visible:draft.sample || !draft.hidden.includes(siteLegacyKey[id]),
+      id, title:siteSections[id][1],
+      visible:draft.sample ? id !== 'gift' || site.gifts.visible !== false : !draft.hidden.includes(siteLegacyKey[id]),
       fields:Object.fromEntries(Object.entries(siteSections[id][2] ?? {}).map(([key,[,value]])=>[key,value]))
     }))
     Object.assign(websiteFieldsFor(data,'date'), {
-      startTime:data.timeline[0]?.time || site.event.dateISO.slice(11,16),
-      endTime:site.event.endISO.slice(11,16), lunar:data.lunar
+      startTime:data.timeline[0]?.time || site.event.dateISO.slice(11,16), lunar:data.lunar
     })
     Object.assign(websiteFieldsFor(data,'event'), {
       venueName:site.venue.name, dressNote:site.dressCode.note, mapEmbed:site.venue.embedUrl,
@@ -241,11 +257,9 @@ window.InvitationModel = (() => {
     }
     if (!validWebsite(d.website) || d.website?.every(part=>!part.visible)) errors.push('Kiểm tra các mục trên thiệp và bật ít nhất một mục.')
     if (d.website) {
-      const {startTime,endTime} = websiteFieldsFor(d,'date')
+      const {startTime} = websiteFieldsFor(d,'date')
       const validTime = value => /^([01]\d|2[0-3]):[0-5]\d$/.test(value)
       if (!validTime(startTime)) errors.push('Kiểm tra giờ bắt đầu ngày cưới.')
-      if (endTime && (!validTime(endTime) || endTime <= startTime))
-        errors.push('Giờ kết thúc cần sau giờ bắt đầu.')
       const {mapEmbed} = websiteFieldsFor(d,'event')
       if (mapEmbed && !/^https:\/\/(?:www\.google\.com|maps\.google\.com)\/maps(?:\/embed\?|\?)/.test(mapEmbed))
         errors.push('Dùng liên kết nhúng Google Maps HTTPS hợp lệ.')
@@ -274,5 +288,5 @@ window.InvitationModel = (() => {
   }
   return Object.freeze({sections,websiteFields,validWebsiteFields,sample,validate,image,validMap,
     albumLayouts,defaultFrame,validAlbumSettings,albumFrame,albumPosition,sitePhoto,
-    siteSections,validWebsite,useWebsite,refresh,websiteFieldsFor,siteHidden})
+    siteSections,validWebsite,useWebsite,refresh,storyDefault,websiteFieldsFor,siteHidden})
 })()

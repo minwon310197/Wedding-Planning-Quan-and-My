@@ -51,6 +51,10 @@ test('release is fail-closed; staging uses synthetic public configuration only',
   for(const file of ['invitation/model.js','dashboard.css','invitation/theme.css','invitation/fonts.css','css/app-components.css']){
     assert(read(path.join(folder,file)).includes('?v='+version))
   }
+  // Đóng gói thêm ?v= vào mọi đường dẫn ảnh, nhưng tên tệp QR khách tải về không được dính theo.
+  const downloads=read(path.join(folder,'js/invitation.js')).split('\n').filter(line=>/\.download = |\[, type = /.test(line))
+  assert(downloads.some(line=>line.includes('QR-mung-cuoi-')))
+  assert(downloads.every(line=>!line.includes('?v=')),downloads.join('\n'))
   assert(read(path.join(folder,'supabase-config.js')).includes('sb_publishable_fixture_only'))
   const closed=pack('--maintenance')
   assert.deepEqual(fs.readdirSync(path.join(__dirname,closed)),['index.html'])

@@ -304,11 +304,19 @@
       return label
     }
 
-    function thumbnail(id, small = false) {
+    // Ảnh có sẵn mà thiệp đang hiện khi một ô ảnh còn để trống.
+    function builtInPhoto(key) {
+      const site = window.WEDDING_DATA
+      if (!site || !data.website) return ''
+      return { cover:site.art?.heroMobile, endPhoto:site.art?.footerMobile, venuePhoto:site.venue?.image?.src,
+        groomPhoto:site.couple?.groomPhoto?.src, bridePhoto:site.couple?.bridePhoto?.src }[key] ?? ''
+    }
+
+    function thumbnail(id, small = false, builtIn = '') {
       const image = node('img')
       image.alt = ''
       const thumb = node('div', 'ied-thumb')
-      const fallback = node('span', '', id ? 'Đang tải ảnh…' : 'Chưa có ảnh thay thế')
+      const fallback = node('span', '', id || builtIn ? 'Đang tải ảnh…' : 'Chưa có ảnh thay thế')
       thumb.append(fallback, image)
       image.hidden = true
       image.addEventListener('load', () => {
@@ -317,7 +325,7 @@
       })
       const unavailable = () => { fallback.textContent = 'Ảnh không tải được' }
       image.addEventListener('error', unavailable)
-      const source = small && model.sitePhoto(id)?.thumb
+      const source = id ? small && model.sitePhoto(id)?.thumb : builtIn
       if (source) image.src = source
       else if (id) previewMedia(id).then(url => {
         if (url && image.isConnected) image.src = url
@@ -326,11 +334,13 @@
       return { thumb, image }
     }
 
-    function photo(owner, key, title) {
+    function photo(owner, key, title, builtIn = builtInPhoto(key)) {
       const panel = node('div', 'ied-media')
-      const { thumb } = thumbnail(owner[key])
+      const { thumb } = thumbnail(owner[key], false, builtIn)
       const info = node('div', 'ied-media-info')
       info.append(node('strong', '', title))
+      const usesBuiltIn = builtIn && (!owner[key] || model.sitePhoto(owner[key])?.src === builtIn)
+      if (usesBuiltIn) info.append(node('p', 'ied-field-hint', 'Đang dùng ảnh có sẵn. Chọn tệp để thay.'))
       const input = node('input')
       input.type = 'file'
       input.accept = 'image/jpeg,image/png,image/webp'
@@ -342,8 +352,8 @@
         await upload([file], id => { owner[key] = id })
       })
       info.append(input)
-      if (owner[key] && !Array.isArray(owner)) {
-        info.append(button('Gỡ ảnh', () => {
+      if (owner[key] && !Array.isArray(owner) && !usesBuiltIn) {
+        info.append(button(builtIn ? 'Dùng lại ảnh có sẵn' : 'Gỡ ảnh', () => {
           owner[key] = ''
           edit(true)
         }, 'ied-remove'))
@@ -572,9 +582,19 @@
       } else {
         panel.append(node('p','ied-field-hint','Thêm một bộ ảnh có sẵn hoặc tải ảnh của bạn lên.'))
       }
+      const state = node('p', 'ied-field-hint')
+      function describe() {
+        const bundled = (window.WEDDING_DATA?.collections ?? []).map(item => item.title+' ('+item.photos.length+' ảnh)').join(' và ')
+        state.textContent = data.albumSettings?.publish
+          ? 'Thiệp đang dùng album bên dưới. Album tự chọn xếp theo thứ tự ảnh, không chia 3 cột theo 3 concept. Bỏ chọn để trở lại bộ ảnh có sẵn.'
+          : 'Thiệp đang dùng bộ ảnh có sẵn'+(bundled ? ': '+bundled : '')+'. Pre-wedding chia 3 cột theo 3 concept.'
+      }
+      describe()
       return [
+        state,
         checkbox('Dùng album này trên thiệp công khai', data.albumSettings?.publish ?? false, checked => {
           settings().publish = checked
+          describe()
           edit()
         }),
         label('Bố cục album', layout),
@@ -668,19 +688,31 @@
         album:buildAlbum,
         thanks:()=>[textField(data,'thanks','Lời cảm ơn','textarea'),photo(data,'endPhoto','Ảnh kết')]
       }
+      // Vài điều trên thiệp không nhìn thấy được từ các ô nhập.
+      const note = {
+        greeting:'Khi đứng ngay sau Ảnh bìa, lời mời nằm trên bìa, dưới tên hai bạn.',
+        date:'Giờ bắt đầu hiện trên bìa và dùng để đếm ngược.',
+        event:'Hướng dẫn photobooth có sẵn dưới lịch trình, không cần nhập.',
+        rsvp:'Khi Sổ lời chúc đứng ngay sau, ô Gửi lời chúc nằm cạnh phiếu xác nhận.',
+        gift:'Bỏ chọn Hiện Mừng cưới ở danh sách trên để ẩn cả mục. Khi hiện mà chưa có số tài khoản hay mã QR, khách chỉ thấy lời nhắn.',
+        story:'Khi đứng cạnh Album ảnh, dải ảnh này nằm chung trong mục Album.',
+        film:'Để trống liên kết thì thiệp phát video lễ đính hôn có sẵn.'
+      }[part.id]
       return [
-        section('Tên trên phong bì và thiệp',[textField(data,'groom','Tên chú rể'),textField(data,'bride','Tên cô dâu')]),
+        section('Tên trên phong bì và thiệp',[textField(data,'groom','Tên chú rể'),textField(data,'bride','Tên cô dâu'),
+          node('p','ied-field-hint','Phong bì và chân dung ghi đủ họ tên. Bìa và lời cảm ơn ghi hai chữ cuối.')]),
         section('Nội dung và thứ tự các mục',[
           node('p','ied-field-hint','Kéo tên mục để đổi thứ tự. Trên điện thoại, chọn mục rồi dùng Vị trí mục.'),
           order, card('Chỉnh '+name.toLowerCase(),[
+            ...(note ? [node('p','ied-field-hint',note)] : []),
             positionLabel, textField(part,'title','Tiêu đề mục'),
             ...(['cover','thanks'].includes(part.id) ? [
               node('p','ied-field-hint','Để trống tiêu đề để dùng tên hoặc chữ ký của hai bạn.')
             ] : []),
-            ...Object.entries(additional ?? {}).map(([key,[label,,kind]])=>kind==='toggle'
+            ...Object.entries(additional ?? {}).filter(([,[,,kind]])=>kind!=='unused').map(([key,[label,,kind]])=>kind==='toggle'
               ? checkbox(label,part.fields[key]!=='no',checked=>{part.fields[key]=checked?'yes':'no';edit()})
               : textField(part.fields,key,label,key==='dressColors' || key==='intro' ? 'textarea'
-                : ['startTime','endTime'].includes(key) ? 'time' : 'text')),
+                : key==='startTime' ? 'time' : 'text')),
             ...(content[part.id]?.() ?? [])
           ])
         ])
@@ -693,7 +725,7 @@
         [
           textField(item, 'title', 'Tên cột mốc'),
           ...(!data.website ? [textField(item, 'text', 'Nội dung', 'textarea')] : []),
-          photo(item, 'image', 'Ảnh cột mốc ' + (index + 1)),
+          photo(item, 'image', 'Ảnh cột mốc ' + (index + 1), data.website && model.storyDefault(data.story, index)?.image || ''),
           button('Xóa mốc', () => {
             data.story.splice(index, 1)
             edit(true)

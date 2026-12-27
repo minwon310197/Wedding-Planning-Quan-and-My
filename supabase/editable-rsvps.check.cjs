@@ -47,7 +47,7 @@ async function browserCheck(send, db) {
   let browser
   try {
     browser = await chromium.launch({ headless: true, executablePath: process.env.WEDDING_BROWSER_EXECUTABLE })
-    const context = await browser.newContext({ reducedMotion: 'reduce' })
+    const context = await browser.newContext({ reducedMotion: 'reduce', viewport: { width: 390, height: 844 } })
     const requests = []
     let loseReply = true
     let rejectSubmission = false
@@ -68,7 +68,13 @@ async function browserCheck(send, db) {
         await assert.rejects(send(body.expected_revision, invalid, body.response_id, body.edit_secret), { code: '22023' })
         return route.fulfill({ status: 400, headers, json: { code: '22023' } })
       }
-      const result = await send(body.expected_revision, body.submission, body.response_id, body.edit_secret)
+      let result
+      try {
+        result = await send(body.expected_revision, body.submission, body.response_id, body.edit_secret)
+      } catch (error) {
+        if (error.code !== 'PT404') throw error
+        return route.fulfill({ status: 404, headers, json: { code: error.code } })
+      }
       if (loseReply) {
         loseReply = false
         return route.abort('timedout')
@@ -85,9 +91,10 @@ async function browserCheck(send, db) {
     }
     const choose = async (name, attending) => {
       await page.locator('#rsvpName').fill(name)
-      await page.locator('#rsvpForm select[name=attending]').selectOption(attending)
-      if (attending === 'yes') await page.locator('#rsvpForm select[name=guests]').selectOption('3')
-      await page.locator('#rsvpForm select[name=side]').selectOption('Nhà Trai')
+      const pick = (field, value) => page.locator(`#rsvpForm label:has(input[name="${field}"][value="${value}"])`).click()
+      await pick('attending', attending)
+      if (attending === 'yes') await pick('guests', '3')
+      await pick('side', 'Nhà Trai')
       await page.locator('#rsvpForm button[type=submit]').click()
     }
     await visit('Liên kết thử A')
@@ -97,7 +104,8 @@ async function browserCheck(send, db) {
     assert.equal(requests.length, 1)
     await page.reload()
     await open()
-    await page.getByRole('button', { name: 'Thử gửi lại' }).click()
+    assert(await page.locator('#rsvpBack').isEnabled())
+    await page.locator('#rsvpSend').click()
     await page.locator('#rsvpDone').waitFor()
     assert.deepEqual(requests[0], requests[1])
     assert.match(await page.locator('#rsvpDoneText').innerText(), /3 người/)
@@ -108,16 +116,16 @@ async function browserCheck(send, db) {
     await choose('Khách trùng tên', 'no')
     await page.locator('#rsvpSend').click()
     await page.locator('#rsvpDone').waitFor()
-    assert.equal(await page.locator('#toast').textContent(), 'Đã gửi phản hồi đến Quân & My!')
-    assert.equal(requests[2].response_id, requests[0].response_id)
-    assert.equal(requests[2].expected_revision, 1)
+    assert.notEqual(requests[2].response_id, requests[0].response_id)
+    assert.notEqual(requests[2].edit_secret, requests[0].edit_secret)
+    assert.equal(requests[2].expected_revision, 0)
     await page.reload()
     await open()
-    assert.match(await page.locator('#rsvpDoneText').innerText(), /tiếc vì không gặp được bạn/)
+    assert.match(await page.locator('#rsvpDoneText').innerText(), /Tiếc quá/)
     assert.equal(requests.length, 3)
     await db.exec('reset role')
-    const { rows } = await db.query('select attending, guest_count from public.wedding_rsvps where id = $1', [requests[0].response_id])
-    assert.deepEqual(rows, [{ attending: false, guest_count: 0 }])
+    const { rows } = await db.query('select attending, guest_count from public.wedding_rsvps where invited_as = $1 order by created_at', ['Liên kết thử A'])
+    assert.deepEqual(rows, [{ attending: true, guest_count: 3 }, { attending: false, guest_count: 0 }])
     await db.exec('set role anon')
 
     await visit('Liên kết thử B')
@@ -129,15 +137,14 @@ async function browserCheck(send, db) {
     assert.notEqual(requests[3].edit_secret, requests[0].edit_secret)
     assert.equal(requests[3].expected_revision, 0)
     await visit('Liên kết thử A')
-    assert.match(await page.locator('#rsvpDoneText').innerText(), /tiếc vì không gặp được bạn/)
+    assert.match(await page.locator('#rsvpDoneText').innerText(), /Tiếc quá/)
 
     await page.evaluate(() => localStorage.setItem('wedding-qm:rsvp:v1', JSON.stringify({
       invitedAs: 'Liên kết cũ', name: 'Khách cũ', attending: 'yes', guests: 2, side: 'Nhà Trai'
     })))
     await visit('Liên kết cũ')
     await page.locator('#rsvpDone').waitFor()
-    assert(await page.locator('#rsvpEdit').isHidden())
-    assert.match(await page.locator('#rsvpDoneText').innerText(), /liên hệ Quân & My/)
+    assert(await page.locator('#rsvpEdit').isVisible())
     assert.equal(requests.length, 4)
 
     await visit('Liên kết nhập sai')
@@ -149,7 +156,7 @@ async function browserCheck(send, db) {
     await choose('Khách kiểm tra lỗi', 'no')
     await page.locator('#rsvpSend').click()
     await page.locator('#rsvpDone').waitFor()
-    assert.equal(requests[4].response_id, requests[5].response_id)
+    assert.notEqual(requests[4].response_id, requests[5].response_id)
     assert.equal(requests[5].expected_revision, 0)
     const otherTab = await context.newPage()
     await otherTab.goto(page.url())
@@ -162,11 +169,49 @@ async function browserCheck(send, db) {
     await page.locator('#rsvpDone').waitFor()
     await otherTab.locator('#rsvpSend').click()
     await otherTab.locator('#rsvpDone').waitFor()
-    assert.match(await otherTab.locator('#rsvpDoneText').innerText(), /3 người/)
-    assert.equal(requests.length, 7, 'A stale tab must display the latest response without overwriting it')
+    assert.match(await otherTab.locator('#rsvpDoneText').innerText(), /Tiếc quá/)
+    assert.equal(requests.length, 8)
+    assert.notEqual(requests[6].response_id, requests[7].response_id)
     await otherTab.close()
-    console.log('Two tabs: stale edit preserved the latest confirmed response without another write.')
-    console.log('Headless browser: reply lost after database commit, retry after reload, edit and reload, distinct same-name links on one browser, legacy guidance, and recovery after validation error passed.')
+
+    // Previously a lost reply followed by moderator deletion left the guest stuck on PT404.
+    await visit('Đã gỡ')
+    loseReply = true
+    await choose('Khách đã gỡ', 'no')
+    await page.locator('#rsvpSend').click()
+    await page.locator('#rsvpSendError').waitFor()
+    const deleted = requests.at(-1).response_id
+    await db.exec('reset role')
+    await db.query('delete from public.wedding_rsvps where id = $1', [deleted])
+    await db.exec('set role anon')
+    await page.reload()
+    await open()
+    await page.locator('#rsvpSend').click()
+    await page.locator('#rsvpDone').waitFor()
+    assert.equal(requests.at(-2).response_id, deleted)
+    assert.notEqual(requests.at(-1).response_id, deleted)
+    await db.exec('reset role')
+    assert.deepEqual((await db.query('select id from public.wedding_rsvps where invited_as = $1', ['Đã gỡ'])).rows,
+      [{ id: requests.at(-1).response_id }])
+    await db.exec('set role anon')
+
+    // Older clients saved failed edits with a positive revision and locked Back.
+    const oldDraft = { name: 'Khách đã gỡ', attending: 'no', guests: 0, side: 'Nhà Trai', note: '', invitedAs: 'Đã gỡ' }
+    await page.evaluate(({ cloud, receipt }) => localStorage.setItem(
+      'wedding-qm:rsvp:v1:receipt:' + cloud + ':Đã gỡ', JSON.stringify(receipt)
+    ), { cloud, receipt: { responseId: deleted, editSecret: requests.at(-2).edit_secret, revision: 1, pending: oldDraft } })
+    await page.reload()
+    await open()
+    await page.locator('#rsvpBack').click()
+    assert.equal(await page.locator('#rsvpName').inputValue(), oldDraft.name)
+    assert(await page.locator('input[name=attending][value=no]').isChecked())
+    await choose(oldDraft.name, 'yes')
+    await page.locator('#rsvpSend').click()
+    await page.locator('#rsvpDone').waitFor()
+    assert.notEqual(requests.at(-1).response_id, deleted)
+    assert.equal(requests.at(-1).expected_revision, 0)
+    assert.equal(requests.at(-1).submission.guest_count, 3)
+    console.log('Mobile RSVP: retry after lost reply, separate confirmations, two tabs, validation recovery and deleted response passed.')
   } finally {
     if (browser) await browser.close()
     server.close()

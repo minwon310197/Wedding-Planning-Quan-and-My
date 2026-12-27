@@ -1211,8 +1211,7 @@
     const sendError = $('#rsvpSendError')
     const edit = $('#rsvpEdit')
     const url = endpoint('rsvpEndpoint')
-    // Only the browser storage namespace follows the displayed invitation.
-    // The server verifies the independent edit credential on every request.
+    // Keep the most recent confirmation and any unfinished send for this link.
     const receiptKey = STORE_RSVP + ':receipt:' + window.weddingConfig?.url + ':' + guestName
     let receipt = useCloud ? storage.read(receiptKey, null) : null
     let pending
@@ -1276,6 +1275,7 @@
       showDone(saved, false)
     }
     if (receipt?.pending) {
+      fillForm(receipt.pending)
       showReview(receipt.pending)
       showRetry()
     }
@@ -1326,6 +1326,7 @@
 
     function showReview(record) {
       pending = record
+      send.textContent = retrying(record) ? 'Gửi lại' : 'Gửi xác nhận'
       const summary = [
         ['Họ và tên', pending.name],
         ['Tham dự', pending.attending === 'yes' ? 'Có' : 'Không'],
@@ -1342,65 +1343,56 @@
     }
 
     function showRetry() {
-      back.disabled = true
       send.textContent = 'Gửi lại'
       keepCompounds(send)
-      sendError.textContent = 'Chưa gửi được. Bạn thử gửi lại nhé.'
+      sendError.textContent = 'Chưa nhận được xác nhận từ hệ thống. Bạn thử gửi lại nhé.'
       keepCompounds(sendError)
       sendError.hidden = false
     }
 
+    function retrying(record) {
+      return receipt?.pending && receipt.revision === 0 &&
+        ['name', 'attending', 'guests', 'side', 'note', 'invitedAs'].every(key => receipt.pending[key] === record[key])
+    }
+
+    function saveReceipt(next) {
+      // If storage is blocked, retries still work within the current tab.
+      receipt = next
+      storage.write(receiptKey, next)
+    }
+
+    function startSubmission(record) {
+      saveReceipt({
+        responseId: crypto.randomUUID(), editSecret: crypto.randomUUID(), revision: 0,
+        record: receipt?.record || null, pending: record
+      })
+    }
+
     async function sendCloud(record) {
-      const latest = storage.read(receiptKey, null)
-      // Another tab may have had its first submission rejected before saving a record.
-      if (latest && !latest.pending && !latest.record) receipt = latest
-      if (latest && JSON.stringify(latest) !== JSON.stringify(receipt)) {
-        receipt = latest
-        if (receipt.pending) {
-          showReview(receipt.pending)
-          showRetry()
-          review.focus()
-        } else {
-          fillForm(receipt.record)
-          showDone(receipt.record, false)
-          edit.focus()
-          toast('Bạn đã cập nhật phản hồi này ở một tab khác.')
-        }
-        return
+      // A deliberate resubmission gets its own row. Only retry an unfinished
+      // insert with the same ID. Old pending edits must never overwrite a row.
+      if (!retrying(record)) startSubmission(record)
+      const submission = {
+        guest_name: record.name,
+        attending: record.attending === 'yes',
+        guest_count: record.guests,
+        side: record.side === 'Nhà Gái' ? 'bride' : 'groom',
+        note: record.note,
+        invited_as: record.invitedAs
       }
-      if (!receipt?.pending) {
-        const next = {
-          responseId: receipt?.responseId || crypto.randomUUID(),
-          editSecret: receipt?.editSecret || crypto.randomUUID(),
-          revision: receipt?.revision || 0,
-          record: receipt?.record || null,
-          pending: record
-        }
-        if (!storage.write(receiptKey, next)) {
-          throw Error('Trình duyệt đang chặn lưu dữ liệu. Bạn tắt chế độ ẩn danh rồi gửi lại nhé.')
-        }
-        receipt = next
-      }
-      record = receipt.pending
       let result
       try {
-        result = await window.InvitationAPI.submitRsvp({
-          guest_name: record.name,
-          attending: record.attending === 'yes',
-          guest_count: record.guests,
-          side: record.side === 'Nhà Gái' ? 'bride' : 'groom',
-          note: record.note,
-          invited_as: record.invitedAs
-        }, receipt)
+        result = await window.InvitationAPI.submitRsvp(submission, receipt)
       } catch (err) {
-        if (['22023', '22P02', '23502', '23514'].includes(err?.code)) {
-          const corrected = { ...receipt, pending: null }
-          if (storage.write(receiptKey, corrected)) {
-            receipt = corrected
-            throw Error('Thông tin chưa hợp lệ. Bạn bấm “Sửa lại” để kiểm tra nhé.')
-          }
-        }
-        throw err
+        if (err?.code === 'PT404') {
+          // The first insert succeeded but its reply was lost, then the
+          // organizer removed it. Leave the deleted ID retired.
+          startSubmission(record)
+          result = await window.InvitationAPI.submitRsvp(submission, receipt)
+        } else if (['22023', '22P02', '23502', '23514'].includes(err?.code)) {
+          saveReceipt({ record: receipt.record, pending: null })
+          throw Error('Thông tin chưa hợp lệ. Bạn bấm “Sửa lại” để kiểm tra nhé.')
+        } else throw err
       }
       const current = result.record
       const confirmed = {
@@ -1411,11 +1403,7 @@
         note: current.note,
         invitedAs: current.invited_as
       }
-      const next = { ...receipt, record: confirmed, revision: result.revision, pending: null }
-      if (!storage.write(receiptKey, next)) {
-        throw Error('Quân & My đã nhận phản hồi, nhưng trình duyệt đang chặn lưu nên bạn chưa sửa lại được trên máy này.')
-      }
-      receipt = next
+      saveReceipt({ record: confirmed, pending: null })
       fillForm(confirmed)
       showDone(confirmed, !result.conflict)
       if (result.conflict) edit.focus()
@@ -1453,8 +1441,7 @@
         keepCompounds(sendError)
         sendError.hidden = false
       } finally {
-        send.disabled = false
-        back.disabled = Boolean(receipt?.pending)
+        send.disabled = back.disabled = false
         send.textContent = receipt?.pending ? 'Gửi lại' : 'Gửi xác nhận'
         keepCompounds(send)
       }

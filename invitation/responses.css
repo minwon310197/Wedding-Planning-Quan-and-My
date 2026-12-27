@@ -177,6 +177,11 @@
   border-radius: 10px;
   background: #fff;
 }
+.wr-rsvp-info {
+  margin: 0 0 12px;
+  color: var(--muted);
+  font-size: 13px;
+}
 .wr-table-wrap {
   overflow-x: auto;
   border: 1px solid var(--line);
@@ -205,9 +210,16 @@
   border-bottom: 0;
 }
 .wr-name-cell {
-  display: grid;
-  gap: 2px;
   min-width: 150px;
+  overflow-wrap: anywhere;
+}
+.wr-name-cell > small {
+  display: block;
+  margin-top: 2px;
+}
+.wr-rsvp-host .wr-card {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 .wr-note-cell {
   white-space: pre-line;
@@ -219,9 +231,17 @@
   color: var(--muted);
   font-size: 13px;
 }
+.wr-rsvp-host time {
+  font-variant-numeric: tabular-nums;
+}
 .wr-action-cell {
   white-space: nowrap;
   text-align: right;
+}
+.wr-action-cell .wr-match {
+  margin-right: 10px;
+  padding: 6px 12px;
+  min-height: 36px;
 }
 .wr-badge {
   display: inline-flex;

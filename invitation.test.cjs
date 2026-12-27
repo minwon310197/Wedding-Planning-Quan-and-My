@@ -59,28 +59,30 @@ test('website publication requires explicitly selected visible official text',()
   assert.deepEqual([...model.validate({...data,websiteFields:[]})],[])
 })
 
-test('invitation edits survive remount and an intervening cloud update blocks saving', async () => {
-  class Element {
-    constructor(tag) {
-      this.tagName = tag.toUpperCase()
-      this.children = []
-      this.events = {}
-      this.dataset = {}
-    }
-    append(...children) { this.children.push(...children) }
-    replaceChildren(...children) { this.children = children }
-    setAttribute() {}
-    addEventListener(name, handler) { this.events[name] = handler }
-    querySelector() { return null }
-    remove() {}
-    find(predicate) {
-      if (predicate(this)) return this
-      for (const child of this.children) {
-        const match = child.find(predicate)
-        if (match) return match
-      }
+class Element {
+  constructor(tag) {
+    this.tagName = tag.toUpperCase()
+    this.children = []
+    this.events = {}
+    this.dataset = {}
+    this.classList = { toggle() {} }
+  }
+  append(...children) { this.children.push(...children) }
+  replaceChildren(...children) { this.children = children }
+  setAttribute() {}
+  addEventListener(name, handler) { this.events[name] = handler }
+  querySelector() { return null }
+  remove() {}
+  find(predicate) {
+    if (predicate(this)) return this
+    for (const child of this.children) {
+      const match = child.find(predicate)
+      if (match) return match
     }
   }
+}
+
+test('invitation edits survive remount and an intervening cloud update blocks saving', async () => {
   const container = new Element('div')
   let version = 2
   let cached
@@ -304,6 +306,25 @@ test('InvitationAPI handles Supabase RSVP, unapproved wishes, approved list and 
 
   await assert.rejects(api.adminDeleteRsvp('not-a-uuid'), /không hợp lệ/)
   await assert.rejects(api.adminSetWishApproved(idA, 'yes'), /không hợp lệ/)
+
+  // Same name and timestamp across a page boundary must not hide a response.
+  const time = '2026-12-27T22:04:05.123456+00:00'
+  const batch = Array.from({ length: 501 }, (_, i) => ({
+    id: '00000000-0000-4000-8000-' + String(501 - i).padStart(12, '0'),
+    created_at: time, guest_name: 'Anh Minh'
+  }))
+  let pages = 0
+  apiCtx.fetch = async (url, opts) => {
+    const params = new URL(url).searchParams
+    assert.equal(opts.headers.Authorization, 'Bearer ' + token)
+    assert.equal(params.get('order'), 'created_at.desc,id.desc')
+    assert.equal(params.get('or'), pages === 0 ? null :
+      `(created_at.lt.${time},and(created_at.eq.${time},id.lt.${batch[499].id}))`)
+    const rows = pages++ === 0 ? batch.slice(0, 500) : batch.slice(500)
+    return { ok: true, status: 200, text: async () => JSON.stringify(rows) }
+  }
+  const all = await api.adminListRsvps()
+  assert.deepEqual(Array.from(all, row => row.id), batch.map(row => row.id))
 })
 
 test('InvitationResponses computes stats and filters RSVPs and wishes accurately', () => {
@@ -338,6 +359,54 @@ test('InvitationResponses computes stats and filters RSVPs and wishes accurately
   assert.equal(mod._filterWishes(wishes, 'pending').length, 2)
   assert.equal(mod._filterWishes(wishes, 'approved').length, 1)
   assert.equal(mod._filterWishes(wishes, 'all').length, 3)
+})
+
+test('RSVP admin shows every matching submission newest first in Vietnam time and deletes by request ID', async () => {
+  const container = new Element('div')
+  const ctx = vm.createContext({ window: {}, document: { createElement: tag => new Element(tag) } })
+  vm.runInContext(fs.readFileSync('invitation/responses.js', 'utf8'), ctx)
+  const older = { id: 'previous', guest_name: 'Đặng Mỹ', attending: false, created_at: '2026-12-28T22:00:00+07:00' }
+  const newer = { id: 'recent', guest_name: 'Đặng Mỹ', attending: true, guest_count: 2, created_at: '2026-12-28T17:01:09Z' }
+  const another = { id: 'different', guest_name: 'Bình', attending: true, guest_count: 1, created_at: '2026-12-28T16:00:00Z' }
+  let removed
+  let undo
+  ctx.window.InvitationResponses.mount(container, {
+    api: {
+      async adminListRsvps() { return [older, another, newer] },
+      async adminListWishes() { return [] }
+    },
+    queue: {
+      entries() { return [] },
+      enqueue(key, payload) {
+        removed = { key, ...payload }
+        return 4
+      },
+      cancel(id) { return id === 4 }
+    },
+    undoToast(message, callback) { undo = callback }
+  })
+  await new Promise(resolve => setImmediate(resolve))
+
+  const findTag = tag => node => node.tagName === tag
+  const time = row => row.find(findTag('TIME'))
+  const mobileRows = () => container.find(node => node.className === 'wr-mobile-list').children
+  const desktopRows = () => container.find(findTag('TBODY')).children
+  assert.equal(mobileRows().length, 3)
+  const search = container.find(findTag('INPUT'))
+  search.value = '  dang   my  '
+  search.events.input()
+
+  for (const rows of [mobileRows(), desktopRows()]) {
+    assert.equal(rows.length, 2)
+    assert.deepEqual(rows.map(row => time(row).dateTime), [newer.created_at, older.created_at])
+    assert.match(time(rows[0]).textContent, /00:01:09/)
+    assert.match(time(rows[0]).textContent, /29\/12\/2026/)
+  }
+  mobileRows()[0].find(findTag('BUTTON')).events.click()
+  assert.deepEqual(removed, { key: 'rsvp:recent', id: newer.id, remove: true })
+  assert.deepEqual(mobileRows().map(row => time(row).dateTime), [older.created_at])
+  assert.equal(undo(), true)
+  assert.deepEqual(mobileRows().map(row => time(row).dateTime), [newer.created_at, older.created_at])
 })
 
 test('RSVP and wishes migration enforces RLS policies and default unapproved wishes', () => {

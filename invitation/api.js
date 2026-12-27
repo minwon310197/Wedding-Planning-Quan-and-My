@@ -47,7 +47,11 @@
         if (response.status === 403) throw Error('Bạn không có quyền thực hiện thao tác này.')
         if (response.status === 429) throw Error('Quá nhiều yêu cầu. Hãy đợi rồi thử lại.')
         const details = await response.json().catch(() => null)
-        if (details?.code === 'PT404') throw Error('Phản hồi đã được gỡ. Bạn liên hệ Quân & My để điều chỉnh nhé.')
+        if (details?.code === 'PT404') {
+          const error = Error('Phản hồi cũ đã được gỡ. Bạn có thể gửi xác nhận mới.')
+          error.code = details.code
+          throw error
+        }
         if (response.status === 404) throw Error('Chưa khởi tạo bảng RSVP/Lời chúc trên Supabase hoặc bản ghi không tồn tại.')
         if (details?.code === '40001') throw Error(conflictMessage || 'Thiệp đã thay đổi ở nơi khác. Hãy tải lại bản nháp trước khi tiếp tục.')
         const error = Error(image ? 'Không tải được ảnh thiệp.' : 'Cloud trả về lỗi ' + response.status + '.')
@@ -186,12 +190,22 @@
       return { ok: true, published: false }
     },
     async adminListRsvps() {
-      const rows = await request(
-        '/rest/v1/wedding_rsvps?select=id,guest_name,attending,guest_count,side,note,invited_as,created_at,linked_guest_id,linked_guest_name&order=created_at.desc&limit=500',
-        { admin: true }
-      )
-      if (!Array.isArray(rows)) throw Error('Phản hồi RSVP không hợp lệ.')
-      return rows
+      const pageSize = 500
+      const path = '/rest/v1/wedding_rsvps?select=id,guest_name,attending,guest_count,side,note,invited_as,created_at,linked_guest_id,linked_guest_name&order=created_at.desc,id.desc&limit=' + pageSize
+      const rows = []
+      let cursor = ''
+      for (;;) {
+        const page = await request(path + cursor, { admin: true })
+        if (!Array.isArray(page)) throw Error('Phản hồi RSVP không hợp lệ.')
+        rows.push(...page)
+        if (page.length < pageSize) return rows
+        // Page from the last row so new confirmations cannot shift older pages.
+        const last = page[page.length - 1]
+        const time = encodeURIComponent(last.created_at)
+        const next = `&or=(created_at.lt.${time},and(created_at.eq.${time},id.lt.${requireUuid(last.id)}))`
+        if (next === cursor) throw Error('Không tải được trang phản hồi RSVP tiếp theo.')
+        cursor = next
+      }
     },
     async adminLinkRsvp(id, version, { guestId = null, name = null, side = null }) {
       const result = await rpc('link_rsvp', {

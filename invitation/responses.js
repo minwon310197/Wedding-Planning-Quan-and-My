@@ -36,6 +36,33 @@
     }
   }
 
+  const rsvpTimeFormat = new Intl.DateTimeFormat('vi-VN', {
+    timeZone: 'Asia/Ho_Chi_Minh',
+    day: '2-digit', month: '2-digit', year: 'numeric',
+    hour: '2-digit', minute: '2-digit', second: '2-digit',
+    hourCycle: 'h23'
+  })
+
+  function rsvpTimeElement(iso) {
+    const ms = Date.parse(iso)
+    if (!Number.isFinite(ms)) return el('span', '', '—')
+    const time = el('time', '', rsvpTimeFormat.format(ms))
+    time.dateTime = iso
+    return time
+  }
+
+  function rsvpNewestFirst(a, b) {
+    const aTime = Date.parse(a.created_at)
+    const bTime = Date.parse(b.created_at)
+    if (!Number.isFinite(aTime)) return Number.isFinite(bTime) ? 1 : 0
+    if (!Number.isFinite(bTime)) return -1
+    if (aTime !== bTime) return bTime - aTime
+    // Postgres can return more fractional second digits than Date.parse preserves.
+    const aFraction = Number('0' + (a.created_at.match(/\.\d+/)?.[0] || ''))
+    const bFraction = Number('0' + (b.created_at.match(/\.\d+/)?.[0] || ''))
+    return bFraction - aFraction || String(b.id).localeCompare(String(a.id))
+  }
+
   function computeRsvpStats(rsvps) {
     let attendingCount = 0
     let declinedCount = 0
@@ -63,16 +90,21 @@
     }
   }
 
+  function normalizeRsvpSearch(text) {
+    return String(text || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+      .replace(/đ/g, 'd').trim().replace(/\s+/g, ' ')
+  }
+
   function filterRsvps(rsvps, filterKey, searchText) {
-    const query = String(searchText || '').trim().toLowerCase()
+    const query = normalizeRsvpSearch(searchText)
     return rsvps.filter(row => {
       if (filterKey === 'yes' && !row.attending) return false
       if (filterKey === 'no' && row.attending) return false
       if (filterKey === 'groom' && row.side !== 'groom') return false
       if (filterKey === 'bride' && row.side !== 'bride') return false
       if (query) {
-        const haystack = [row.guest_name, row.note, row.invited_as, row.linked_guest_name, row.linked_guest_id].filter(Boolean).join(' ').toLowerCase()
-        if (!haystack.includes(query)) return false
+        const fields = [row.guest_name, row.note, row.invited_as, row.linked_guest_name, row.linked_guest_id]
+        if (!fields.some(field => normalizeRsvpSearch(field).includes(query))) return false
       }
       return true
     })
@@ -161,10 +193,10 @@
       render()
       options.undoToast('Đã xóa '+name,()=>{
         if(!pending.cancel(id))return false
-        const restore=items=>items.some(item=>item.id===row.id)?items:
-          [...items,row].sort((a,b)=>String(b.created_at).localeCompare(String(a.created_at)))
-        if(kind==='wish')wishes=restore(wishes)
-        else rsvps=restore(rsvps)
+        const restore=(items, compare)=>items.some(item=>item.id===row.id)?items:
+          [...items,row].sort(compare)
+        if(kind==='wish')wishes=restore(wishes,(a,b)=>String(b.created_at).localeCompare(String(a.created_at)))
+        else rsvps=restore(rsvps,rsvpNewestFirst)
         if(active)render()
         else if(current?.reload)current.reload()
         return true
@@ -177,10 +209,10 @@
 
       const metrics = el('div', 'wr-metrics')
       const cards = [
-        ['Tổng phản hồi', String(stats.totalResponses), ''],
-        ['Tham dự', String(stats.attendingCount), 'phản hồi đồng ý'],
-        ['Tổng khách dự kiến', String(stats.totalGuests), `Nhà Trai: ${stats.groomGuests} · Nhà Gái: ${stats.brideGuests}`],
-        ['Không tham dự', String(stats.declinedCount), 'phản hồi cáo lỗi']
+        ['Tổng lượt gửi', String(stats.totalResponses), ''],
+        ['Lượt đồng ý', String(stats.attendingCount), ''],
+        ['Số người theo lượt gửi', String(stats.totalGuests), `Nhà Trai: ${stats.groomGuests} · Nhà Gái: ${stats.brideGuests}`],
+        ['Lượt cáo lỗi', String(stats.declinedCount), '']
       ]
       for (const [label, value, sub] of cards) {
         const card = el('div', 'wr-stat')
@@ -209,7 +241,7 @@
       const search = el('input', 'wr-search')
       search.type = 'search'
       search.placeholder = 'Tìm theo tên, mã khách hoặc ghi chú…'
-      search.setAttribute('aria-label', 'Tìm kiếm phản hồi RSVP')
+      search.setAttribute('aria-label', 'Tìm RSVP theo tên, mã khách hoặc ghi chú')
       search.value = rsvpSearch
       search.addEventListener('input', () => {
         rsvpSearch = search.value
@@ -218,7 +250,8 @@
       toolbar.append(filterGroup, search)
 
       const listHost = el('div', 'wr-rsvp-host')
-      panel.append(metrics, toolbar, listHost)
+      const listInfo = el('p', 'wr-rsvp-info', 'Mỗi lượt gửi được hiển thị và tính riêng. Danh sách xếp từ mới đến cũ theo giờ Việt Nam (UTC+7).')
+      panel.append(metrics, toolbar, listInfo, listHost)
 
       function sideLabel(side) {
         return side === 'bride' ? 'Nhà Gái' : 'Nhà Trai'
@@ -269,9 +302,10 @@
         const table = el('table', 'wr-table')
         const thead = el('thead')
         const headRow = el('tr')
-        for (const col of ['Họ tên', 'Trạng thái', 'Số người', 'Khách phía', 'Ghi chú', 'Thời gian', '']) {
+        for (const col of ['Họ tên', 'Ngày giờ gửi', 'Trạng thái', 'Số người', 'Khách phía', 'Ghi chú', '']) {
           const th = el('th', '', col)
           th.scope = 'col'
+          if (col === 'Ngày giờ gửi') th.setAttribute('aria-sort', 'descending')
           headRow.append(th)
         }
         thead.append(headRow)
@@ -290,9 +324,10 @@
           const statusBadge = el('span', 'wr-badge ' + (row.attending ? 'is-yes' : 'is-no'), row.attending ? 'Tham dự' : 'Không tham dự')
           const statusCell = el('td')
           statusCell.append(statusBadge)
-          const countText = row.attending ? String(row.guest_count) + ' người' : '0'
+          const countText = row.attending ? String(row.guest_count) + ' người' : '0 người'
           const noteText = row.note || '—'
-          const timeText = formatTime(row.created_at)
+          const timeCell = el('td', 'wr-time-cell')
+          timeCell.append(rsvpTimeElement(row.created_at))
           const actionCell = el('td', 'wr-action-cell')
           const delBtn = button('Xóa', 'wr-btn-danger', () => removeRsvp(row, delBtn))
           if (options.match && !loading && !row.linked_guest_id) actionCell.append(matchButton(row))
@@ -300,11 +335,11 @@
 
           tr.append(
             nameCell,
+            timeCell,
             statusCell,
             el('td', '', countText),
             el('td', '', sideLabel(row.side)),
             el('td', 'wr-note-cell', noteText),
-            el('td', 'wr-time-cell', timeText),
             actionCell
           )
           tbody.append(tr)
@@ -312,8 +347,10 @@
           const mCard = el('article', 'wr-card')
           const mHead = el('div', 'wr-card-head')
           mHead.append(el('strong', '', row.guest_name), el('span', 'wr-badge ' + (row.attending ? 'is-yes' : 'is-no'), row.attending ? 'Tham dự' : 'Không tham dự'))
-          const mMeta = el('p', 'wr-card-meta', [sideLabel(row.side), countText, timeText].join(' · '))
-          mCard.append(mHead, mMeta)
+          const mMeta = el('p', 'wr-card-meta', [sideLabel(row.side), countText].join(' · '))
+          const mTime = el('p', 'wr-card-meta', 'Gửi lúc ')
+          mTime.append(rsvpTimeElement(row.created_at))
+          mCard.append(mHead, mMeta, mTime)
           if (row.note) mCard.append(el('p', 'wr-card-note', row.note))
           if (row.invited_as && row.invited_as !== row.guest_name) {
             mCard.append(el('small', 'wr-card-invited', 'Link mời: ' + row.invited_as))
@@ -464,7 +501,7 @@
           api.adminListWishes()
         ])
         if (!active) return
-        rsvps = Array.isArray(nextRsvps) ? nextRsvps : []
+        rsvps = Array.isArray(nextRsvps) ? [...nextRsvps].sort(rsvpNewestFirst) : []
         wishes = Array.isArray(nextWishes) ? nextWishes : []
         if(pending){
           for(const {key,payload} of pending.entries()){

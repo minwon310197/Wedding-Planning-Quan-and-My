@@ -40,7 +40,7 @@ window.WEDDING_DATA = Object.freeze({
     dateISO: '2027-07-11T18:00:00+07:00',
     // Giờ kết thúc dự kiến, trang quản trị lấy làm giá trị mặc định.
     endISO: '2027-07-11T22:00:00+07:00',
-    displayDate: '11 · 07 · 2027',
+    displayDate: '11.07.2027',
     weekday: 'Chủ nhật',
     lunarDate: 'Mùng 8 tháng 6 năm Đinh Mùi',
     timeline: [
@@ -53,6 +53,7 @@ window.WEDDING_DATA = Object.freeze({
   venue: {
     hall: 'SẢNH TOPAZ',
     name: 'Trung Tâm Hội Nghị & Tiệc Cưới Tân Sơn Nhất Pavillon',
+    floor: 'Tầng 3',
     address: 'Số 202 Hoàng Văn Thụ, Phường Đức Nhuận, TP. Hồ Chí Minh',
     mapsQuery: 'Tan Son Nhat Pavillon 202 Hoang Van Thu',
     // Nút "Chỉ đường" mở liên kết này trong tab mới.

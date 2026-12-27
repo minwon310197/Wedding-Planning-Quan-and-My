@@ -47,7 +47,9 @@ async function browserCheck(send, db) {
   let browser
   try {
     browser = await chromium.launch({ headless: true, executablePath: process.env.WEDDING_BROWSER_EXECUTABLE })
-    const context = await browser.newContext({ reducedMotion: 'reduce', viewport: { width: 390, height: 844 } })
+    const context = await browser.newContext({ viewport: { width: 390, height: 844 } })
+    // Thiệp mở đủ hiệu ứng trên mọi máy, nên chọn sẵn mức ít chuyển động để kiểm tra chạy nhanh.
+    await context.addInitScript(() => localStorage.setItem('wedding-qm:motion:v1', 'calm'))
     const requests = []
     let loseReply = true
     let rejectSubmission = false

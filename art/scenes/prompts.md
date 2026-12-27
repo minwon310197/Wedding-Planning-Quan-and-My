@@ -134,3 +134,35 @@ Dùng cho: `scene-garden`
 ```text
 landscape 1536x1024. The bottom layer of a paper theatre: gentle overlapping paper hills in powder blue, dusty blue, pale blush and ivory stacked in five layers across the full width, with slim paper cypress trees, round topiary, a few tiny paper blossoms bushes and a small ivory garden pavilion with columns right of centre; everything sits in the lower 45% of the picture and runs off the left, right and bottom edges; the upper part is empty sky: flat green.
 ```
+
+## buom-xanh
+
+Dùng cho: `scene-butterfly-blue`. Nền trong suốt.
+
+```text
+One isolated paper butterfly on a genuinely transparent square canvas with alpha. Seen EXACTLY from above, perfectly left-right symmetrical, body straight on the vertical centre line, wings fully open and flat, both antennae pointing up. The complete silhouette fills about 88% of the width. Wings in powder blue #CFE0EC to dusty blue #A6C3DA, with ivory inner layers. Luxury paper-craft / paper sculpture, matte cotton paper, crisp die-cut edges, 3 stacked layers per wing with delicate die-cut lace veins, soft contact shadows between layers only, hairline champagne gold edge, elegant, no glitter, no text, no ground shadow. Preserve clean alpha around the silhouette and through open cutouts.
+```
+
+## buom-hong
+
+Dùng cho: `scene-butterfly-pink`. Nền trong suốt.
+
+```text
+One isolated paper butterfly on a genuinely transparent square canvas with alpha. Seen EXACTLY from above, perfectly left-right symmetrical, body straight on the vertical centre line, wings fully open and flat, both antennae pointing up. The complete silhouette fills about 88% of the width. Wings in pale blush #F2D8D9 to dusty rose #D99BA8, with ivory inner layers. Luxury paper-craft / paper sculpture, matte cotton paper, crisp die-cut edges, 3 stacked layers per wing with delicate die-cut lace veins, soft contact shadows between layers only, hairline champagne gold edge, elegant, no glitter, no text, no ground shadow. Preserve clean alpha around the silhouette and through open cutouts.
+```
+
+## vuon-cao-tat-den
+
+Dùng cho: `garden-dusk-tall-unlit`. Sửa từ `garden-dusk-tall`, giữ nguyên khung hình vì hai ảnh chồng khít lên nhau rồi mờ dần.
+
+```text
+Keep every object, position, size, framing, sky gradient and pastel colour exactly the same. Only change: every lantern and every string-light bulb is switched OFF (unlit paper/glass, no glow, no warm light spilled on nearby paper). Use the provided image as the edit target. This frame cross-fades into the source, so preserve the exact geometry, canvas aspect ratio, paper texture, silhouettes, and ambient light.
+```
+
+## vuon-ngang-tat-den
+
+Dùng cho: `garden-dusk-wide-unlit`. Sửa từ `garden-dusk-wide`, giữ nguyên khung hình vì hai ảnh chồng khít lên nhau rồi mờ dần.
+
+```text
+Keep every object, position, size, framing, sky gradient and pastel colour exactly the same. Only change: every lantern and every string-light bulb is switched OFF (unlit paper/glass, no glow, no warm light spilled on nearby paper). Use the provided image as the edit target. This frame cross-fades into the source, so preserve the exact geometry, canvas aspect ratio, paper texture, silhouettes, and ambient light.
+```

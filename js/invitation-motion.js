@@ -7,8 +7,9 @@
 window.InvitationMotion = (() => {
   const $ = (selector, root = document) => root.querySelector(selector)
   const $$ = (selector, root = document) => Array.from(root.querySelectorAll(selector))
-  const reduced = window.matchMedia('(prefers-reduced-motion: reduce)')
+  const reduced = window.MotionChoice
   const Scenes = window.InvitationScenes
+  const Effects = window.InvitationEffects
   const finePointer = window.matchMedia('(hover: hover) and (pointer: fine)')
   const OUT = 'cubic-bezier(.19,.84,.24,1)'
   const SOFT = 'cubic-bezier(.45,.05,.2,1)'
@@ -59,7 +60,7 @@ window.InvitationMotion = (() => {
   // ---------- Ảnh tải chậm ----------
   /* Ảnh chưa tải xong thì chờ đủ rồi mới hiện dần, không để khách thấy ảnh rơi xuống từng dải. */
   function soften(img) {
-    if (Scenes.compact.matches || reduced.matches || !img || img.complete && img.naturalWidth) return
+    if (reduced.matches || !img || img.complete && img.naturalWidth) return
     const settle = async event => {
       if (event.type === 'load') await img.decode().catch(() => {})
       img.style.opacity = ''
@@ -96,6 +97,7 @@ window.InvitationMotion = (() => {
         shown = past
         toTop.classList.toggle('is-shown', past)
         nav.classList.toggle('is-shown', past)
+        document.body.classList.toggle('is-past', past)
       })
     }
     new ResizeObserver(() => { heroHeight = hero.offsetHeight }).observe(hero)
@@ -180,6 +182,7 @@ window.InvitationMotion = (() => {
     }
     Scenes.enter(main, arriving && !reduced.matches)
     floatHero(main)
+    Effects.enter(main)
   }
 
   // ---------- Tải cảnh đầu ----------
@@ -206,8 +209,7 @@ window.InvitationMotion = (() => {
     const layers = $$('.envelope-scenery *, .envelope-body *', screen).filter(node => !node.closest('[data-late]'))
     return Promise.all([
       decode(layers.flatMap(paperUrls)),
-      ...['400 40px "Pinyon Names"', '500 20px "Cormorant Garamond"'].map(font =>
-        document.fonts?.load(font, words).catch(() => {}))
+      document.fonts?.load('500 40px "Cormorant Garamond"', words).catch(() => {})
     ])
   }
 
@@ -230,12 +232,11 @@ window.InvitationMotion = (() => {
   const SILK = { angle: 152, glow: [.5, .6, .5, 1], stops: [['#f6e0e0', 0], ['#fcf1ee', .3], ['#fffbf8', .5], ['#e6eff8', .72], ['#cadeee', 1]] }
 
   /*
-   * Chiều sâu của ảnh bìa: ảnh, cành hoa và đôi én dịch nhẹ theo con trỏ, hoặc theo độ nghiêng của
-   * điện thoại nếu máy cho đọc mà không phải hỏi khách (iPhone hỏi quyền nên bỏ qua).
+   * Chiều sâu của ảnh bìa: ảnh, cành hoa và đôi én dịch nhẹ theo con trỏ.
    */
   function floatHero(main) {
     const scene = $('#hero', main)
-    if (Scenes.compact.matches || !finePointer.matches || scene.hidden || reduced.matches) return
+    if (!finePointer.matches || scene.hidden || reduced.matches) return
     let aim = [0, 0]
     let now = [0, 0]
     let moving = false
@@ -287,7 +288,7 @@ window.InvitationMotion = (() => {
     fitNames(screen)
     // Gọi sẵn phần ruột thư trong lúc phong bì đang hiện ra.
     decode($$('[data-late], [data-late] *', screen).flatMap(paperUrls))
-    if (!Scenes.compact.matches) window.SilkCanvas?.lay($('.envelope-scenery', screen), SILK)
+    window.SilkCanvas?.lay($('.envelope-scenery', screen), SILK)
     if (splash.hidden) return
     splash.classList.add('is-done')
     splash.style.background = 'none'
@@ -412,6 +413,7 @@ window.InvitationMotion = (() => {
       petals?.burst(window.innerWidth / 2, mouth, amount, { power: .62, spread: .36, reach: width * .3 })
       await until(gap)
     }
+    if (!hurried) Effects.hatch(body)
     await Promise.race([slide.finished.catch(() => {}), rush])
     // ?? kh?ch ??c tr?n hai l? r?i m?i ph?ng ?nh b?a qua v?ng ch?.
     const captions = '.card-monogram, .card-copy'

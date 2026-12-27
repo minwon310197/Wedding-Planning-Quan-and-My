@@ -6,7 +6,7 @@
 (async () => {
   const $ = (selector, root = document) => root.querySelector(selector)
   const $$ = (selector, root = document) => Array.from(root.querySelectorAll(selector))
-  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)')
+  const reducedMotion = window.MotionChoice
   const Motion = window.InvitationMotion
   const Petals = window.PetalsCanvas
   const Scenes = window.InvitationScenes
@@ -55,8 +55,7 @@
       Promise.race([contentBound, pause(2600)])
     ])
     await Motion.presentEnvelope(splash, screen)
-    if (Scenes.compact.matches) Petals.initLight($('#petalsCanvas'))
-    else if (!reducedMotion.matches) Petals.init($('#petalsCanvas'), bundled.art.petals)
+    Petals.init($('#petalsCanvas'), bundled.art.petals)
   })()
   async function readPublication() {
     if (preview) return preview.data
@@ -110,7 +109,7 @@
     D.thanks = p.thanks
     Object.assign(D.event, {
       dateISO:p.date+'T'+baseStart+':00+07:00',
-      displayDate:p.date.split('-').reverse().join(' · '), lunarDate:date.lunar ?? p.lunar,
+      displayDate:p.date.split('-').reverse().join('.'), lunarDate:date.lunar ?? p.lunar,
       weekday:new Date(p.date+'T12:00:00+07:00').toLocaleDateString('vi-VN',{weekday:'long',timeZone:'Asia/Ho_Chi_Minh'}),
       timeline:p.timeline
     })
@@ -307,12 +306,14 @@
     const value = get(node.dataset.bind)
     node.textContent = typeof value === 'string' ? value : ''
   }
+  // Họ tên đầy đủ nằm trên phong bì và dưới ảnh chân dung. Bìa và chữ ký dùng tên gọi cho gọn.
+  for (const name of $$('.hero-title .name, .signature .name')) name.textContent = name.textContent.trim().split(/\s+/).slice(-2).join(' ')
   // Chỉ chia dòng trên tấm thiệp nhỏ, giữ nguyên ngày và tên ở các mục khác.
   const initials = $('.card-monogram', screen)
   const pair = initials.textContent.split('&').map(value => value.trim())
   if (pair.length === 2) initials.replaceChildren(el('span', '', pair[0]), el('span', 'amp', '&'), el('span', '', pair[1]))
   const cardDate = $('.card-date', screen)
-  const parts = cardDate.textContent.split('·').map(value => value.trim())
+  const parts = cardDate.textContent.split('.').map(value => value.trim())
   if (parts.length === 3) cardDate.replaceChildren(el('span', '', parts[0] + ' · ' + parts[1]), el('span', '', parts[2]))
   for (const img of $$('img[data-art]')) setImage(img, D.art && D.art[img.dataset.art])
   for (const source of $$('source[data-art-srcset]')) {
@@ -366,7 +367,9 @@
       if (photo.zoom) img.style.scale = photo.zoom
       if (photo.zoomOrigin) img.style.transformOrigin = photo.zoomOrigin
       if (setImage(img, photo.src, label + ' ' + text(couple[role]), photo.objectPosition, photo.small)) frame.append(img)
-      card.append(arch, el('p', 'portrait-role', label), el('h3', 'portrait-name', text(couple[role])))
+      // Tên dài xuống dòng thì tên gọi luôn đi liền nhau: Nguyễn Châu / Trà My.
+      const name = text(couple[role]).replace(/\s+/g, ' ').replace(/ (\S+)$/, '\u00a0$1')
+      card.append(arch, el('p', 'portrait-role', label), el('h3', 'portrait-name', name))
       if (text(couple[role + 'Bio'])) card.append(el('p', 'portrait-bio', text(couple[role + 'Bio'])))
       host.append(card)
     }
@@ -487,8 +490,9 @@
     const around = index => (index + photos.length) % photos.length
     const tileAt = index => $('[data-photo="' + index + '"]', $('#album'))
 
-    function fitPhoto(node) {
-      const ratio = node.naturalWidth / node.naturalHeight || .8
+    // Vừa đổi nguồn thì node có thể chưa có kích thước, nên đo từ ảnh đã tải xong (loaded).
+    function fitPhoto(node, loaded = node) {
+      const ratio = loaded.naturalWidth / loaded.naturalHeight || .8
       const width = Math.min(stage.clientWidth, stage.clientHeight * ratio, 1200)
       node.style.width = width + 'px'
       node.style.height = width / ratio + 'px'
@@ -505,7 +509,7 @@
       node.hidden = !instant
       if (instant) {
         node.src = instant
-        fitPhoto(node)
+        fitPhoto(node, thumb)
       }
       if (node === image) photoStatus.hidden = Boolean(instant)
       photoStatus.textContent = 'Đang tải ảnh…'
@@ -517,7 +521,7 @@
         if (!current()) return
         node.src = src
         node.hidden = false
-        fitPhoto(node)
+        fitPhoto(node, full)
         if (node === image) photoStatus.hidden = true
       } catch {
         if (!current() || node !== image || instant) return
@@ -945,8 +949,7 @@
     }
     const { year, month, day } = eventDate
     $('#bigDate').append(...[day, month, year].map(figure => el('span', null, String(figure).padStart(2, '0'))))
-    host.append(el('h3', 'calendar-head', 'Tháng ' + month + ' · ' + year))
-    host.append(el('p', 'calendar-sub', text(get('event.weekday')) + ', ' + text(get('event.displayDate'))))
+    host.append(el('h3', 'calendar-head', 'Tháng ' + month + ', ' + year))
     const table = el('table')
     table.setAttribute('aria-label', 'Lịch tháng ' + month + ' năm ' + year)
     const headRow = el('tr')
@@ -1018,6 +1021,8 @@
     let inView = false
     let timer = 0
     function tick() {
+      // Số đang chạy vọt lên lúc khách vừa cuộn tới (js/effects.js).
+      if ('rolling' in host.dataset) return
       const remaining = Math.max(0, Math.floor((eventStart - Date.now()) / 1000))
       if (remaining <= 0) {
         window.clearInterval(timer)
@@ -1091,8 +1096,6 @@
     const venue = D.venue || {}
     const image = $('#venueImage')
     if (custom) {
-      $('.venue-floor').textContent = text(venue.floor)
-      $('.venue-floor').hidden = !text(venue.floor)
       if (publication.venuePhoto) $('.venue-photo figcaption').hidden = true
       $('#mapTitle').textContent = [venue.name,venue.hall,venue.floor].filter(Boolean).join(' · ')
     }
@@ -1109,7 +1112,7 @@
       for (const node of $$('[data-bind="venue.hall"]')) node.textContent = calm
     }
     const place = text(venue.name).replace(/^Trung tâm hội nghị & tiệc cưới\s+/i, '')
-    $('.venue-name').textContent = place
+    $('.venue-name').textContent = [text(venue.floor), place].filter(Boolean).join(', ')
     $('#heroPlace').textContent = [$('#venueTitle').textContent, place].filter(Boolean).join(' · ')
     const directions = $('#directionsLink')
     directions.href = httpsUrl(venue.mapsUrl, GOOGLE_HOSTS) ||
@@ -1541,8 +1544,7 @@
     function scheduleTurn() {
       window.clearTimeout(autoplayTimer)
       const count = spreadCount()
-      if (!reducedMotion.matches && inView && !swipe && !document.hidden &&
-          (count === 1 || (count > 1 && !Scenes.compact.matches))) {
+      if (!reducedMotion.matches && inView && !swipe && !document.hidden && count > 0) {
         autoplayTimer = window.setTimeout(() => turnPage(1, true), turnInterval())
       }
     }
@@ -1707,7 +1709,6 @@
       scheduleTurn()
       scheduleRefresh()
     })
-    Scenes.compact.addEventListener('change', scheduleTurn)
     reducedMotion.addEventListener('change', () => {
       stopAnimation()
       showSpread()
@@ -2210,6 +2211,10 @@
     greeting.replaceChildren($('.eyebrow', greeting), $('#inviteTitle'), $('#guestInvite'), $('.lead', greeting))
     $('.hero-date').before(greeting)
   }
+
+  // Tiêu đề và tờ lịch ngay bên dưới đã nói đủ. Dòng do chủ thiệp tự viết thì giữ nguyên.
+  const dateLabel = $('.date-heading .eyebrow')
+  if (dateLabel.textContent.trim() === 'Save the date') dateLabel.hidden = true
 
   const book = $('#so-loi-chuc')
   const desk = $('.wish-desk')

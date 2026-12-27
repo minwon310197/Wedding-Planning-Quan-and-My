@@ -3,7 +3,8 @@
  * - scene-petals.webp có 8 cánh 160 × 160 xếp dọc. Mỗi cánh là một tấm lưới cong, xoay ba chiều, có sáng tối.
  * - Cánh gần thì to và mờ, chỉ bay hai bên mép; cánh xa thì nhỏ. Cuộn trang làm chúng trôi theo như có gió.
  * - Tự giảm độ nét rồi số cánh khi máy không giữ được nhịp khung hình. Dừng khi tab ẩn, khi đang xem ảnh/phim;
- *   tắt hẳn khi khách bật "giảm chuyển động" hoặc máy không có WebGL2.
+ *   tắt hẳn khi khách chọn "Giảm chuyển động".
+ * - Máy không có WebGL2 thì dùng vài cánh hoa CSS thay cho canvas.
  */
 'use strict';
 window.PetalsCanvas = (() => {
@@ -11,7 +12,7 @@ window.PetalsCanvas = (() => {
   const LAYERS = 8
   const FIELDS = 12
   const LIMIT = 260
-  const reduced = window.matchMedia('(prefers-reduced-motion: reduce)')
+  const reduced = window.MotionChoice
   const phone = window.matchMedia('(max-width: 720px)')
   const VERTEX = `#version 300 es
 layout(location = 0) in vec2 corner;
@@ -218,8 +219,10 @@ void main() {
     cancelAnimationFrame(frame)
   }
 
-  // Điện thoại dùng vài sprite nhỏ, không vẽ lại canvas toàn màn hình theo từng khung.
+  // light: lớp cánh hoa CSS, luôn có trên màn hình cảm ứng để hoa nở ở chỗ khách chạm.
+  // plain: máy không chạy được canvas, nên lớp này lo luôn phần hoa bay.
   let light
+  let plain = false
   function lightPetal(size) {
     const petal = document.createElement('i')
     petal.style.setProperty('--size', size + 'px')
@@ -227,17 +230,13 @@ void main() {
     light.append(petal)
     return petal
   }
-  function initLight(node) {
-    if (!node || light) return
-    node.hidden = true
-    light = document.createElement('div')
-    light.className = 'petal-layer'
-    light.setAttribute('aria-hidden', 'true')
-    node.after(light)
-    const sync = () => { light.hidden = paused || reduced.matches || document.hidden }
-    reduced.addEventListener('change', sync)
-    document.addEventListener('visibilitychange', sync)
-    sync()
+  function fallBack() {
+    if (plain) return
+    stop()
+    ready = false
+    canvas.hidden = true
+    plain = true
+    initTouch()
     // Bay dọc hai mép để không che chữ.
     const lanes = [2, 9, 18, 80, 88, 95]
     lanes.forEach((x, i) => {
@@ -249,6 +248,17 @@ void main() {
       petal.style.setProperty('--period', period + 's')
       petal.style.setProperty('--phase', -period * ((i * 3 + .5) / lanes.length % 1) + 's')
     })
+  }
+  function initTouch() {
+    if (light) return
+    light = document.createElement('div')
+    light.className = 'petal-layer'
+    light.setAttribute('aria-hidden', 'true')
+    canvas.after(light)
+    const sync = () => { light.hidden = paused || reduced.matches || document.hidden }
+    reduced.addEventListener('change', sync)
+    document.addEventListener('visibilitychange', sync)
+    sync()
 
     // Trình duyệt hủy pointer khi bắt đầu cuộn. Không chặn vuốt, phóng to hay nhập liệu.
     let tap
@@ -331,7 +341,7 @@ void main() {
 
   /* Tung hoa từ một điểm. spread: độ mở của chùm hoa, 1 = tỏa đều mọi hướng. reach: bề ngang của nơi hoa bay ra. */
   function burst(x, y, amount = 40, { power = 1, spread = .6, reach = 0 } = {}) {
-    if (light) return scatter(x, y, Math.min(amount, 8), reach)
+    if (plain) return scatter(x, y, Math.min(amount, 8), reach)
     if (!running) return
     for (let i = Math.round(amount * quality); i > 0; i--) {
       const angle = -Math.PI / 2 + (Math.random() - .5) * Math.PI * 2 * spread
@@ -346,7 +356,7 @@ void main() {
 
   /* Rắc hoa từ mép trên xuống, dùng cho lời cảm ơn. */
   function shower(amount = 60) {
-    if (light) return scatter(window.innerWidth / 2, -10, Math.min(amount, 12), window.innerWidth / 2, true)
+    if (plain) return scatter(window.innerWidth / 2, -10, Math.min(amount, 12), window.innerWidth / 2, true)
     if (!running) return
     for (let i = Math.round(amount * quality); i > 0; i--) {
       toss({ x: random(-.05, 1.05) * width, y: random(-.25, -.03) * height, vx: random(-30, 60), vy: random(90, 240), wait: random(0, 2.4),
@@ -416,10 +426,8 @@ void main() {
     canvas = node
     // Máy phải giả lập WebGL bằng CPU thì thôi, để dành sức cho việc cuộn trang.
     gl = canvas.getContext('webgl2', { alpha: true, antialias: false, depth: false, premultipliedAlpha: true, failIfMajorPerformanceCaveat: true })
-    if (!gl || !setup()) {
-      canvas.hidden = true
-      return
-    }
+    if (!gl || !setup()) return fallBack()
+    if (window.matchMedia('(pointer: coarse)').matches) initTouch()
     const image = new Image()
     image.onload = async () => {
       await image.decode().catch(() => {})
@@ -431,13 +439,9 @@ void main() {
       start()
       if (!reduced.matches) canvas.animate([{ opacity: 0 }, { opacity: 1 }], 1600)
     }
-    image.onerror = () => { canvas.hidden = true }
+    image.onerror = fallBack
     image.src = sheetUrl
-    canvas.addEventListener('webglcontextlost', () => {
-      ready = false
-      stop()
-      canvas.hidden = true
-    })
+    canvas.addEventListener('webglcontextlost', fallBack)
     // Thanh địa chỉ trên điện thoại co giãn liên tục khi cuộn, chỉ dựng lại khi đã đứng yên.
     let resizeTimer = 0
     window.addEventListener('resize', () => {
@@ -452,7 +456,6 @@ void main() {
     }
     document.addEventListener('visibilitychange', () => (document.hidden ? stop() : start()))
     reduced.addEventListener('change', () => {
-      canvas.hidden = reduced.matches
       if (reduced.matches) stop()
       else start()
     })
@@ -460,11 +463,11 @@ void main() {
 
   function setPaused(value) {
     paused = value
-    if (light) { light.hidden = paused || reduced.matches || document.hidden; return }
+    if (light) light.hidden = paused || reduced.matches || document.hidden
     if (paused) stop()
     else start()
   }
   function setDensity(value) { density = value }
 
-  return Object.freeze({ init, initLight, burst, burstFrom, shower, setDensity, setPaused, setLight })
+  return Object.freeze({ init, burst, burstFrom, shower, setDensity, setPaused, setLight })
 })()

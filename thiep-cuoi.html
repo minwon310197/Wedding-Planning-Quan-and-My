@@ -25,8 +25,6 @@
 <link rel="preload" as="style" href="./css/tokens.css">
 <link rel="preload" as="style" href="./css/envelope.css">
 <link rel="preload" as="style" href="./css/invitation.css">
-<link rel="preload" as="font" type="font/woff2" crossorigin href="./assets/fonts/pinyon-names-latin.woff2">
-<link rel="preload" as="font" type="font/woff2" crossorigin href="./assets/fonts/pinyon-names-vietnamese.woff2">
 <link rel="preload" as="font" type="font/woff2" crossorigin href="./invitation/fonts/cormorant-garamond-latin-wght-normal.woff2">
 <link rel="preload" as="font" type="font/woff2" crossorigin href="./invitation/fonts/cormorant-garamond-vietnamese-wght-normal.woff2">
 <link rel="preload" as="image" href="./assets/generated/envelope-pocket.webp">
@@ -40,9 +38,11 @@
 <script src="./supabase-config.js" defer></script>
 <script src="./invitation/api.js" defer></script>
 <script src="./js/music.js" defer></script>
+<script src="./js/motion-choice.js" defer></script>
 <script src="./js/petals-canvas.js" defer></script>
 <script src="./js/silk.js" defer></script>
 <script src="./js/scenes.js" defer></script>
+<script src="./js/effects.js" defer></script>
 <script src="./js/invitation-motion.js" defer></script>
 <script src="./js/invitation.js" defer></script>
 <script src="./update.js" defer></script>
@@ -74,7 +74,7 @@
   @keyframes splash-out { to { opacity: 0; } }
   @keyframes splash-draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: .06; } }
   @keyframes splash-turn { to { transform: rotate(1turn); } }
-  @media (prefers-reduced-motion: reduce) { .splash-comet { animation: none; opacity: 0; } }
+  .is-calm .splash-comet { animation: none; opacity: 0; }
 </style>
 </head>
 <body class="is-sealed">
@@ -160,6 +160,8 @@
         Mở thiệp
       </button>
       <p class="envelope-hint">Bật loa để nghe nhạc nhé ♪</p>
+      <!-- Chỉ hiện khi máy của khách đang bật chế độ giảm chuyển động (js/motion-choice.js). -->
+      <button type="button" class="motion-choice" data-motion-choice="asked" hidden>Giảm chuyển động</button>
     </div>
   </div>
 </section>
@@ -193,7 +195,7 @@
         <span class="amp">&amp;</span>
         <span class="name" data-bind="couple.bride"></span>
       </h1>
-      <p class="hero-date"><span id="heroTime"></span><span data-bind="event.weekday"></span><span class="dot" aria-hidden="true">·</span><span data-bind="event.displayDate"></span></p>
+      <p class="hero-date"><span data-bind="event.weekday"></span> <span class="hero-day" data-bind="event.displayDate"></span> <span id="heroTime"></span></p>
       <p class="hero-place" id="heroPlace"></p>
       <p class="hero-lunar">Âm lịch: <span data-bind="event.lunarDate"></span></p>
       <div class="hero-actions">
@@ -240,10 +242,15 @@
         <source media="(max-width: 720px)" srcset="./assets/generated/garden-dusk-tall.webp">
         <img src="./assets/generated/garden-dusk-wide.webp" alt="" width="1920" height="1280" loading="lazy" decoding="async">
       </picture>
+      <!-- Cùng khu vườn lúc chưa lên đèn, tan đi khi khách đọc tới phần đếm ngược (js/effects.js). -->
+      <picture class="date-garden is-unlit">
+        <source media="(max-width: 720px)" srcset="./assets/generated/garden-dusk-tall-unlit.webp">
+        <img src="./assets/generated/garden-dusk-wide-unlit.webp" alt="" width="1672" height="941" loading="lazy" decoding="async">
+      </picture>
       <div class="container">
         <div class="date-grid">
           <div class="date-heading">
-            <p class="eyebrow">Save the date</p>
+            <p class="eyebrow"></p>
             <h2 class="section-title" id="dateTitle">Ngày cưới</h2>
             <p class="big-date" id="bigDate" aria-hidden="true"></p>
           </div>
@@ -270,7 +277,6 @@
           </figure>
           <div class="venue-info">
             <h3 class="venue-hall" id="venueTitle" data-bind="venue.hall"></h3>
-            <p class="venue-floor">Tầng 3</p>
             <p class="venue-name" data-bind="venue.name"></p>
             <p class="venue-address" data-bind="venue.address"></p>
             <p class="venue-time"><span data-bind="event.weekday"></span> · <span data-bind="event.displayDate"></span> · <span id="venueTime"></span></p>
@@ -517,6 +523,7 @@
           <span class="name" data-bind="couple.bride"></span>
         </p>
         <a class="btn btn-outline" href="#hero">Lên đầu trang ↑</a>
+        <button type="button" class="motion-choice" data-motion-choice>Giảm chuyển động</button>
       </div>
     </div>
   </footer>

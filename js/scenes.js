@@ -1,17 +1,19 @@
 /*
  * Chuyển cảnh của thiệp cưới: nền lụa đổi sắc theo từng mục, nội dung nhẹ nhàng hiện lên, nhảy giữa các mục.
- * - Cả thiệp dùng đúng một kiểu xuất hiện, mỗi phần chạy một lần. Không cảnh nào giữ màn hình hay chạy theo tay cuộn.
+ * Hiệu ứng riêng của từng phần (tiêu đề, bướm, cánh hoa, rèm, đèn lồng) nằm trong js/effects.js.
+ * - Mỗi phần chạy một lần. Không cảnh nào giữ màn hình hay chạy theo tay cuộn.
  * - Chỉ dùng transform và opacity nên trình duyệt tự chạy trên GPU; xong thì trả lại phần tử như chưa có gì.
- * - Khách vuốt thật nhanh hoặc bật "giảm chuyển động" thì nội dung hiện ngay, không phải chờ.
+ * - Khách vuốt thật nhanh hoặc chọn "Giảm chuyển động" thì nội dung hiện ngay, không phải chờ.
  * - File này chỉ thêm lớp trình bày. Nội dung và thứ tự mục do js/invitation.js quyết định.
  */
 'use strict';
 window.InvitationScenes = (() => {
   const $ = (selector, root = document) => root.querySelector(selector)
   const $$ = (selector, root = document) => Array.from(root.querySelectorAll(selector))
-  const reduced = window.matchMedia('(prefers-reduced-motion: reduce)')
+  const reduced = window.MotionChoice
   const phone = window.matchMedia('(max-width: 720px)')
   const tall = window.matchMedia('(max-width: 720px), (max-width: 1024px) and (orientation: portrait)')
+  // Chỉ dùng cho bố cục. Hiệu ứng giống nhau trên mọi thiết bị.
   const compact = window.matchMedia('(max-width: 1024px), (pointer: coarse)')
   const wait = ms => new Promise(resolve => setTimeout(resolve, ms))
   const OUT = 'cubic-bezier(.19,.84,.24,1)'
@@ -76,10 +78,10 @@ window.InvitationScenes = (() => {
   }
 
   // ---------- Hiện lên khi cuộn tới ----------
-  const RISING = '.letter, .section-title, .section .eyebrow, .portrait, .big-date, .countdown-wrap, .calendar-card, .theatre-swag, .venue-card, ' +
+  const RISING = '.letter, .section .eyebrow, .portrait, .big-date, .countdown-wrap, .calendar-card, .venue-card, ' +
     '.event-agenda > .card-title, .schedule-item, .dress-code .card-title, .swatches, .dress-note, .rsvp-heading .lead, .rsvp-grid, ' +
     '.guestbook-spread, .wish-desk, .gifting, .milestone, .media-collections, .gallery-item, .media-more, #filmTitle, .film-card, ' +
-    '.photo-details-film, .finale .eyebrow, .finale .lead'
+    '.photo-details-film, .finale .lead'
   // Ảnh nằm trong khung cắt mép thì lùi nhẹ về đúng cỡ trong lúc khung hiện lên.
   const FRAMED = '.portrait-photo img, .venue-photo img, .gallery-sheet img, .film-frame img'
   const waiting = new Map()
@@ -183,12 +185,10 @@ window.InvitationScenes = (() => {
   function enter(main, arriving) {
     if (!arriving) setTone('dawn')
     followTones(main)
-    if (!compact.matches) {
-      setTimeout(() => {
-        silky = true
-        window.SilkCanvas?.lay($('.backdrop-silk', backdrop), look(tone), 2400)
-      }, arriving ? 3200 : 0)
-    }
+    setTimeout(() => {
+      silky = true
+      window.SilkCanvas?.lay($('.backdrop-silk', backdrop), look(tone), 2400)
+    }, arriving ? 3200 : 0)
     sign($('#loi-cam-on', main))
     if (!on) return
     // Hiệu ứng lặp chỉ chạy khi đang được nhìn thấy, để máy nghỉ trong lúc khách đọc phần khác.

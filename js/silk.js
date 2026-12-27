@@ -3,11 +3,11 @@
  * - Vẽ bằng WebGL ở độ phân giải thấp rồi để trình duyệt phóng mượt, nên gần như không tốn máy.
  * - Màu trung bình trùng với nền CSS cùng chỗ: máy không có WebGL chỉ thấy nền tĩnh, không thiếu gì.
  * - tint() chuyển dần sang sắc nền của cảnh kế tiếp, nên cả trang là một dải lụa liền mạch.
- * - Tự nghỉ khi khuất màn hình, khi tab ẩn, khi khách bật "giảm chuyển động" hoặc tiết kiệm dữ liệu.
+ * - Tự nghỉ khi khuất màn hình, khi tab ẩn, khi khách chọn "Giảm chuyển động" hoặc tiết kiệm dữ liệu.
  */
 'use strict';
 window.SilkCanvas = (() => {
-  const reduced = window.matchMedia('(prefers-reduced-motion: reduce)')
+  const reduced = window.MotionChoice
   const FRAME = 1000 / 30
   const VERTEX = 'attribute vec2 a;void main(){gl_Position=vec4(a,0.,1.);}'
   // Ba lớp gợn chồng nhau làm nếp lụa; đạo hàm của nếp cho vệt bóng; hạt nhiễu nhỏ xóa sọc chuyển màu.

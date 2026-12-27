@@ -27,6 +27,7 @@ const paths={
  list:'M8 5h13M8 12h13M8 19h13M3 5h.2M3 12h.2M3 19h.2',
  chart:'M4 20V10M10 20V4M16 20v-7M22 20H2',
  sliders:'M4 7h10M18 7h2M4 17h2M10 17h10M16 5v4M8 15v4',
+ print:'M6 9V3h12v6M6 17H3V9h18v8h-3M6 14h12v7H6zM17 11h1',
  panel:'M3 4h18v16H3zM15 4v16'
 }
 const icon=name=>`<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="${name==='more'?4:1.75}"><path d="${paths[name]}"/></svg>`
@@ -190,6 +191,7 @@ function clearView(){
   selectedGuests.clear()
   room?.dispose();room=null
   hideSeatInfo()
+  document.getElementById('seatingPrint')?.remove()
   dialog.replaceChildren()
   $('.heading').hidden=true
   $('#add').hidden=true
@@ -417,6 +419,7 @@ async function openPage(key,tableId,guestFilter){
   selected=tableId
   const generation=viewGeneration
   await loadPlan(fullPlan()?'full':key)
+  if(generation===viewGeneration&&key==='seating'&&tableId&&statsById.has(tableId))revealTable(tableId)
   if(generation===viewGeneration&&key==='guests'&&guestFilter){
     $('#content .view-chip[aria-pressed="true"]')?.focus()
   }
@@ -548,20 +551,29 @@ function verifyTableLayout(tables){
 
 function editTable(id){
   const adding=id==null
-  if(adding&&!tableManagementAvailable())return
+  if(planScope==='seating'){
+    // The seating endpoint accepts seat assignments only.
+    if(!adding&&sync.allowed('tables',true))openPage('tables').then(()=>{
+      if(page===3&&planScope==='tables'&&editable())editTable(id)
+    })
+    return
+  }
+  if(!editable()||!['full','tables'].includes(planScope)||adding&&!tableManagementAvailable())return
   const table=adding?{type:'Bàn tròn',side:'Dự phòng',note:''}:statsById.get(id)
   if(!table)return
-  const canRemove=!adding&&tableRemovalAvailable(id)&&!table.used
-  const message=!adding&&table.used?'Chuyển khách sang bàn khác hoặc bỏ xếp chỗ trước khi xóa bàn này.':''
+  const removable=!adding&&!$('#room.editing-layout')&&tableRemovalAvailable(id)
+  const canRemove=removable&&!table.used
+  const message=removable&&table.used?'Chuyển khách sang bàn khác hoặc bỏ xếp chỗ trước khi xóa bàn này.':''
   modal(adding?'Thêm bàn tiệc':'Chỉnh sửa bàn '+tableLabel(id),`<form id="editTable">
     <div class="field-with-choices"><label>Loại bàn<input name="type" value="${esc(table.type)}"></label></div>
     <div class="field-with-choices"><label>Khu vực<input name="side" value="${esc(table.side)}"></label></div>
-    <label>Nhóm khách hoặc ghi chú<textarea name="note">${esc(table.note)}</textarea></label>
-    <p>Mỗi bàn có <strong>10 ghế</strong>.</p>
+    <label>Nhóm khách hoặc ghi chú<textarea name="note" rows="3" placeholder="Nhập nhóm khách hoặc ghi chú">${esc(table.note)}</textarea></label>
+    <button class="type-note" type="button">${icon('edit')}Nhập trực tiếp</button>
+    <p>${adding?'Mỗi bàn có 10 ghế.':`Đã xếp <strong>${table.used}/${table.capacity}</strong> ghế. Sửa thông tin bàn sẽ giữ nguyên chỗ của từng khách.`}</p>
     ${message?'<p>'+message+'</p>':''}
     <div class="buttons">
       ${canRemove?'<button class="btn-danger" type="button" data-act="deleteTable" data-i="'+id+'" data-confirm>Xóa bàn</button>':''}
-      ${!adding&&sync.allowed('seating')?'<button type="button" data-act="table" data-i="'+id+'">Mở sơ đồ</button>':''}
+      ${page!==2&&!adding&&sync.allowed('seating')?'<button type="button" data-act="table" data-i="'+id+'">Mở sơ đồ</button>':''}
       <button type="button" data-act="close" data-discard>Hủy</button>
       <button class="primary">${adding?'Thêm bàn':'Lưu thay đổi'}</button>
     </div>
@@ -569,7 +581,12 @@ function editTable(id){
   const used=key=>state.tables.map(t=>t[key])
   presetField($('#editTable [name=type]'),'Chọn loại bàn',[...weddingPresets.tableType,...used('type')])
   presetField($('#editTable [name=side]'),'Chọn khu vực',[...weddingPresets.tableSide,...used('side')])
-  presetField($('#editTable [name=note]'),'Chọn nhóm khách của bàn',[...weddingPresets.tableNote,...used('note')])
+  const note=$('#editTable [name=note]')
+  const choices=presetField(note,'Chọn nhóm khách của bàn',[...weddingPresets.tableNote,...used('note')])
+  $('#editTable .type-note').onclick=()=>{
+    choices.selectedIndex=choices.options.length-1
+    choices.dispatchEvent(new Event('change'))
+  }
   if(!adding)trackForm($('#editTable'),'table',id,'Bàn '+tableLabel(id))
   $('#editTable').onsubmit=event=>{
     event.preventDefault()
@@ -579,8 +596,9 @@ function editTable(id){
       if(adding){
         const newId=state.tables.reduce((maximum,item)=>Math.max(maximum,item.id),lastNewTableId)+1
         if(newId>Model.maxTableId)throw Error('Đã hết mã bàn khả dụng.')
-        save({...state,tables:[...state.tables,{id:newId,capacity:10,...values}]},'Đã thêm bàn '+pad(state.tables.length+1))
+        if(!save({...state,tables:[...state.tables,{id:newId,capacity:10,...values}]},'Đã thêm bàn tiệc'))return
         lastNewTableId=newId
+        if(page===2)revealTable(newId)
       }else{
         const tables=state.tables.map(item=>item.id===id?{...item,...values}:item)
         save({...state,tables},'Đã lưu bàn tiệc')
@@ -686,19 +704,36 @@ function filtersBar(){
     {side:['Phía',values('side')],group:['Nhóm',values('group')],rsvp:['RSVP',values('rsvp')]}
   if(page===1)sets.invite=['Thiệp',inviteStates]
   const open=$('#filters').classList.contains('filters-open')
-  $('#filters').innerHTML=`<label class="search">${icon('search')}<input type="search" aria-label="Tìm kiếm" placeholder="${page===3?'Tìm bàn tiệc...':'Tìm tên, mã khách, mã nhóm...'}" value="${esc(filters.q)}"></label>`+
+  $('#filters').innerHTML=`<label class="search">${icon('search')}<input type="search" aria-label="Tìm kiếm" placeholder="${page===3?'Tìm số bàn, khu vực, nhóm khách…':page===2?'Tìm khách, mã nhóm…':'Tìm tên, mã khách, mã nhóm...'}" value="${esc(filters.q)}"></label>`+
     '<button id="filterToggle" type="button" aria-controls="filterMore" aria-expanded="'+open+'">'+icon('sliders')+'<span>Lọc</span></button><div id="filterMore">'+
     Object.entries(sets).map(([k,[title,items]])=>`<label class="select"><select aria-label="${title}" data-filter="${k}"><option value="">${title==='Phía'?'Cả hai phía':title==='Nhóm'?'Tất cả nhóm':title}</option>${items.map((v,i)=>`<option ${filters[k]===v?'selected':''} value="${i+1}">${esc(v||'Chưa ghi')}</option>`).join('')}</select>${icon('down')}</label>`).join('')+
     '</div><button id="clear" data-act="clear">Xóa lọc</button>'
+  if(page===2||page===3&&canPrintSeating()){
+    const actions=dashboardElement('div','hall-actions')
+    actions.innerHTML=(page===2?`<select id="findTable" aria-label="Đến bàn"></select>${tableManagementAvailable()?'<button id="newTable" type="button">'+icon('plus')+'Thêm bàn</button>':''}`:'')+`<button id="printRoom" type="button">${icon('print')}In sơ đồ</button>`
+    $('#filters').append(actions)
+    if(page===2)$('#findTable').onchange=event=>revealTable(Number(event.target.value))
+    $('#printRoom').onclick=previewSeating
+    if($('#newTable'))$('#newTable').onclick=()=>editTable()
+  }
   $('#filterToggle').onclick=event=>{
     event.currentTarget.setAttribute('aria-expanded',String($('#filters').classList.toggle('filters-open')))
   }
-  $('#filters input')?.addEventListener('input',e=>{filters.q=e.target.value;resultsFirst=true;refresh()})
+  $('#filters input')?.addEventListener('input',e=>{filters.q=e.target.value;showMatches()})
   document.querySelectorAll('[data-filter]').forEach(el=>el.onchange=()=>{
     const k=el.dataset.filter
     if(el.value)filters[k]=sets[k][1][+el.value-1];else delete filters[k]
-    refresh()
+    showMatches()
   })
+}
+function showMatches(){
+  if(page===2){
+    tab=0
+    resultsFirst=true
+    if($('.layout.panel-hidden'))$('#togglePanel').click()
+  }
+  refresh()
+  if(page===2)$('#seatingDetails .sheet-body')?.scrollTo(0,0)
 }
 function render(){
   $('.heading').className='heading heading-'+routes[page]
@@ -719,40 +754,88 @@ function render(){
     const editableLayout=showNames&&fullPlan()&&editable()
     $('#content').innerHTML=`<div class="layout"><div class="mapcard">
     <div class="nameTools">
-      <div class="segmented" role="group" aria-label="Cách xem"><button id="hallView" type="button">${icon('map')}Sơ đồ</button><button id="listView" type="button">${icon('list')}Danh sách</button></div>
+      <div class="segmented" role="group" aria-label="Cách xem"><button id="hallView" type="button" aria-label="Sơ đồ">${icon('map')}<span>Sơ đồ</span></button><button id="listView" type="button" aria-label="Danh sách">${icon('list')}<span>Danh sách</span></button></div>
       <div id="roomOptions"></div>
-      ${editableLayout?'<button id="editLayout" type="button" aria-label="Đổi vị trí bàn" title="Đổi vị trí bàn">'+icon('move')+'<span>Đổi vị trí bàn</span></button>':''}
+      ${editableLayout?'<button id="editLayout" type="button" aria-label="Đổi vị trí bàn" title="Đổi vị trí bàn">'+icon('move')+'<span>Đổi vị trí</span></button>':''}
       ${showNames&&editable()?'<button id="groupMove" type="button" data-act="moveGroup">'+icon('users')+'<span>Chuyển nhóm</span></button>':''}
       <button id="showGuests" type="button"></button>
-      <button id="togglePanel" type="button" aria-expanded="true" aria-controls="seatingDetails">${icon('panel')}<span>Ẩn chi tiết</span></button>
+      <button id="togglePanel" type="button" aria-label="Ẩn chi tiết" aria-expanded="true" aria-controls="seatingDetails">${icon('panel')}<span>Ẩn chi tiết</span></button>
     </div>
-    <div id="seatChips"></div>
+    <div class="hall-filters"><div id="seatChips"></div>${showNames?'<div id="hallCount"></div>':''}</div>
     ${editableLayout?`<div class="room-edit-tools" hidden>
-      <p id="layoutStatus" role="status"></p>
+      <div class="layout-message"><strong id="layoutNumber"></strong><p id="layoutStatus" role="status"></p></div>
       <div class="room-direction" role="group" aria-label="Di chuyển bàn đang chọn">
         <button type="button" data-direction="ArrowLeft" aria-label="Sang trái">←</button><button type="button" data-direction="ArrowUp" aria-label="Lên trên">↑</button><button type="button" data-direction="ArrowDown" aria-label="Xuống dưới">↓</button><button type="button" data-direction="ArrowRight" aria-label="Sang phải">→</button>
       </div>
+      <select id="swapTable" aria-label="Đổi chỗ bàn đang chọn với bàn khác"></select>
       <div class="room-edit-actions"><button id="undoLayout" type="button">Hoàn tác</button><button id="cancelLayout" type="button">Hủy</button><button id="saveLayout" type="button" class="primary">Lưu bố trí</button></div>
     </div>`:''}
     <div class="room-scroll" data-scroll-position="room" tabindex="0" role="region" aria-label="Sơ đồ bàn tiệc"><div id="room"></div></div>
     <div id="roomLegend" class="legend"></div></div>
     <aside id="seatingDetails" class="card" tabindex="-1" aria-label="Chi tiết bàn"></aside></div>`
-    $('#showGuests').onclick=()=>{tab=showNames?1:0;refresh();openSeatPanel(true)}
+    $('#showGuests').onclick=()=>{
+      tab=showNames&&!$('#showGuests').classList.contains('matches')?1:0
+      resultsFirst=!tab
+      refresh()
+      openSeatPanel(true)
+    }
     room=createRoom($('#room'),(id,reveal=true)=>{
-      const editing=$('.layout').classList.contains('is-editing')
       const changed=id!==selected||tab!==0||resultsFirst
       selected=id
       tab=0
       resultsFirst=false
       refresh()
-      if(editing&&changed)$('#seatingDetails .sheet-body').scrollTop=0
+      if(changed)$('#seatingDetails .sheet-body').scrollTop=0
       if(reveal){
-        if(editing&&$('.layout').classList.contains('panel-hidden'))$('#togglePanel').click()
+        if($('.layout').classList.contains('panel-hidden'))$('#togglePanel').click()
         openSeatPanel()
       }
     },{showNames,savePositions:editableLayout?saveRoomPositions:null})
   }else if(page!==2){room?.dispose();room=null}
   refresh()
+}
+function canPrintSeating(){
+  return ready()&&sync.allowed('seating')&&sync.status().access.role!=='viewer'&&
+    (page===2||page===3&&planScope==='full')
+}
+function previewSeating(){
+  if(!canPrintSeating()||!state.tables.length)return
+  if($('#room.editing-layout'))return toast('Lưu hoặc hủy bố trí trước khi in.')
+  modal('In sơ đồ bàn tiệc',`<div class="print-options">
+    <p>In toàn sảnh theo vị trí đã lưu, kể cả các bàn đang lọc. Khổ A4 dọc.</p>
+    <label><input id="printNotes" type="checkbox">Hiện nhóm khách và ghi chú bàn</label>
+    <label><input id="printNames" type="checkbox">Kèm danh sách tên và số ghế (nội bộ)</label>
+    <div class="buttons"><span id="pageCount" role="status"></span><button class="primary" id="printNow">${icon('print')}In / Lưu PDF</button></div>
+  </div><div id="printPreview" tabindex="0" aria-label="Xem trước bản in"></div>`,true)
+  const preview=$('#printPreview')
+  function draw(){
+    const pages=buildSeatingPrint(state.tables,state.guests,{includeNames:$('#printNames').checked,includeNotes:$('#printNotes').checked})
+    preview.replaceChildren(pages)
+    $('#pageCount').textContent=pages.childElementCount+' trang'
+  }
+  $('.print-options').onchange=draw
+  draw()
+  $('#printNow').onclick=()=>window.print()
+  dialog.addEventListener('close',()=>preview.replaceChildren(),{once:true})
+}
+// Ctrl+P uses the same anonymized map unless a preview is open.
+window.addEventListener('beforeprint',()=>{
+  const preview=$('dialog[open] #printPreview #seatingPrint')
+  if(!canPrintSeating()||(!preview&&!room)||$('body > #seatingPrint'))return
+  document.body.append(preview||buildSeatingPrint(state.tables,state.guests))
+})
+window.addEventListener('afterprint',()=>{
+  const pages=$('body > #seatingPrint')
+  if(!pages)return
+  const preview=$('dialog[open] #printPreview')
+  if(preview)preview.append(pages)
+  else pages.remove()
+})
+function revealTable(id){
+  if(!statsById.has(id))return
+  const card=$('#room .banquet[data-id="'+id+'"]')
+  card.querySelector('.seat').click()
+  card.scrollIntoView({block:'center',inline:'nearest'})
 }
 function canLeaveSeating(){
   return !room||room.canLeave()
@@ -795,10 +878,11 @@ function refreshPlanContents(){
   statsById=new Map(stats.map(table=>[table.id,table]))
   if(!statsById.has(selected))selected=stats[0]?.id
   $('#summary').innerHTML=`<span>${icon('table')}${tables.length} bàn</span><span>${icon('users')}${guests.length} khách</span><span>${icon('seat')}${guests.length-free}/${capacity} ghế đã xếp</span>`
+  if($('#printRoom'))$('#printRoom').disabled=!stats.length
   if(planScope==='tables')$('#summary').textContent=tables.length+' bàn · '+stats.reduce((n,t)=>n+t.used,0)+'/'+capacity+' ghế đã xếp'
   if(page===2){
     room.update(stats,selected,active?new Set(matched.map(g=>g.id)):null)
-    drawSeatChips(free)
+    drawSeatChips(free,active,capacity)
     panel(active,free)
   }else if(page===1){
     const onlyUnseated=filters.quick==='unseated'&&!q&&Object.keys(filters).every(key=>key==='quick'||key==='q')
@@ -862,39 +946,48 @@ function panel(active,free){
   const t=statsById.get(selected)
   const close=`<button class="sheet-close" type="button" data-act="showMap" aria-label="Đóng chi tiết bàn">${icon('close')}</button>`
   if(!t){
-    $('aside').innerHTML=close+'<p class="empty">Chưa có bàn tiệc.</p>'
+    $('#seatingDetails').innerHTML=close+'<p class="empty">Chưa có bàn tiệc.</p>'
     return
   }
   const showNames=!guestSeating()
-  const list=matched.filter(g=>active&&!tab?true:g.table===(tab?null:selected))
-    .sort((a,b)=>active&&!tab?0:(a.seat??0)-(b.seat??0))
+  const results=active&&resultsFirst&&!tab
+  const list=results?matched:tab?matched.filter(g=>!g.table):
+    state.guests.filter(g=>g.table===selected).sort((a,b)=>a.seat-b.seat)
   const canMove=showNames&&editable()
   const full=t.used>=t.capacity
-  const assignReason=!free?'Không còn khách chưa xếp.':full?'Bàn đã đầy.':''
+  const assignReason=full?'Bàn đã đầy.':state.guests.length===t.used?'Chưa có khách ở ngoài bàn này.':''
+  const editButton=showNames&&(fullPlan()?canMove&&sync.allowed('tables'):sync.allowed('tables',true))?`<button class="edit-current-table" data-act="editTable" data-i="${t.id}">${icon('edit')}Sửa bàn</button>`:''
   const person=g=>{
     const i=state.guests.indexOf(g)
     const place=tab?[g.side,g.group].filter(Boolean).join(' · '):
-      [g.seat&&'Ghế '+g.seat,active&&(g.table?'Bàn '+tableLabel(g.table):'Chưa xếp'),g.group].filter(Boolean).join(' · ')
+      [results&&(g.table?'Bàn '+tableLabel(g.table):'Chưa xếp'),g.seat&&'Ghế '+g.seat,g.group].filter(Boolean).join(' · ')
     const identity=`<span class="avatar" style="background:${color(g.side)};color:#142e52">${esc(initials(g.name))}</span>
-    <span class="identity"><strong>${esc(g.name)}</strong><small>${esc(place)}</small>${Model.hasSpecialNeeds(g.needs)?'<small class="need">'+esc(g.needs)+'</small>':''}</span>`
+    <span class="identity"><strong>${esc(g.name)}</strong><small>${esc(place)}</small>${g.table&&g.rsvp==='Từ chối'?'<small class="need">Từ chối · vẫn giữ ghế</small>':''}${Model.hasSpecialNeeds(g.needs)?'<small class="need">'+esc(g.needs)+'</small>':''}</span>`
+    const locate=results&&g.table?`<button class="action seat-here" data-act="locate" data-i="${g.table}" aria-label="Xem bàn ${tableLabel(g.table)} của ${esc(g.name)}">${icon('map')}${tableLabel(g.table)}</button>`:''
     const seatHere=tab&&!full?`<button class="action seat-here" data-act="assign" data-i="${i}" aria-label="Xếp ${esc(g.name)} vào bàn ${tableLabel(selected)}">Xếp bàn ${tableLabel(selected)}</button>`:''
     return `<div class="person" ${canMove?'data-guest="'+i+'"':''}>${canMove
-      ?`<button class="person-identity" data-act="${fullPlan()?'edit':'move'}" data-i="${i}">${identity}</button>${seatHere}
+      ?`<button class="person-identity" data-act="${fullPlan()?'edit':'move'}" data-i="${i}">${identity}</button>${locate}${seatHere}
         <button class="action" data-act="move" data-i="${i}" aria-label="Chuyển ghế cho ${esc(g.name)}" title="Chuyển hoặc đổi ghế">${icon('move')}</button>`
-      :'<div class="person-identity">'+identity+'</div>'}</div>`
+      :'<div class="person-identity">'+identity+'</div>'+locate}</div>`
   }
-  $('aside').innerHTML=close+(showNames?`<div class="tabs"><button data-act="tab" data-i="0" aria-pressed="${!tab}">Bàn ${tableLabel(selected)}</button><button data-act="tab" data-i="1" aria-pressed="${!!tab}">Chưa xếp <b>${free}</b></button></div>`:'')+
-  `<div class="sheet-body${active&&resultsFirst&&!tab?' results-first':''}" data-scroll-position="seating-guests">${tab?'':`<div class="detail">${roundTable(t,showNames)}
-    <div class="detail-copy"><h2>Bàn ${tableLabel(selected)}</h2>${t.note?'<p>'+esc(t.note)+'</p>':''}
-    <p><strong>${t.used}/${t.capacity}</strong> khách · ${full?'Đã đầy':'còn '+(t.capacity-t.used)+' ghế'}</p>
-    <p class="seat-preview"><span class="seat-preview-hint hint">${canMove?'Chạm ghế trống để xếp khách. Kéo ghế có khách sang bàn khác để chuyển.':'Chọn ghế để xem thông tin.'}</span><span id="seatInfo" role="tooltip" hidden></span></p></div></div>`}
+  $('#seatingDetails').innerHTML=close+(showNames?`<div class="tabs">
+    <button data-act="tab" data-i="0" aria-pressed="${!tab&&!results}">Bàn ${tableLabel(selected)}</button>
+    <button data-act="tab" data-i="1" aria-pressed="${!!tab}">Chưa xếp <b>${free}</b></button>
+    ${active?`<button data-act="tab" data-i="2" aria-pressed="${results}">Kết quả <b>${matched.length}</b></button>`:''}</div>`:'')+
+  `<div class="sheet-body" data-scroll-position="seating-guests">${tab||results?'':`<div class="detail">
+    <div class="detail-copy"><div class="between"><h2>Bàn ${tableLabel(selected)}</h2>${editButton}</div>
+    ${t.note?'<p class="table-note">'+esc(t.note)+'</p>':''}
+    <p>${esc([t.side,t.type].filter(Boolean).join(' · '))}</p>
+    <p><strong>${t.used}/${t.capacity}</strong> ghế · ${full?'Đã đầy':'còn '+(t.capacity-t.used)+' ghế'}</p></div>
+    ${roundTable(t,showNames)}
+    <div class="seat-preview"><span class="seat-preview-hint hint">${canMove?'Chọn ghế trống để xếp khách, ghế có khách để đổi chỗ.':'Chọn ghế để xem thông tin.'}</span><span id="seatInfo" role="tooltip" hidden></span></div></div>`}
   ${!showNames?`<ul class="seat-summary">${Array.from({length:t.capacity},(_,index)=>{
     const guest=occupant(t.id,index+1)
     return `<li><i style="--family:${guest?color(guest.side):'transparent'}"></i>Ghế ${index+1}<span>${guest?seatFamily(guest.side)||'Đã xếp':'Trống'}</span></li>`
   }).join('')}</ul>`:
-  `${active?`<div class="result">${list.length} khách phù hợp ${tab?'chưa xếp':'trong toàn danh sách'}</div>`:''}
-  <div class="people">${list.map(person).join('')||'<p class="empty">'+(tab&&!active?'Mọi khách đã có chỗ.':'Không có khách phù hợp.')+'</p>'}</div>`}</div>
-  ${canMove?`<div class="bottom seating-actions"><button data-act="pick" ${assignReason?'disabled title="'+assignReason+'"':''}>${icon('plus')}Xếp khách</button><button data-act="moveGroup">${icon('users')}Chuyển nhóm</button>${sync.allowed('tables')?'<button data-act="editTable" data-i="'+t.id+'">'+icon('edit')+'Sửa bàn</button>':''}</div>`:''}`
+  `${results?'<div class="result">Kết quả tìm khách trong toàn sảnh</div>':tab?`<div class="result">Bàn ${tableLabel(selected)} · ${full?'Đã đầy':'còn '+(t.capacity-t.used)+' ghế'}${active?' · '+list.length+' khách phù hợp':''}</div>`:''}
+  <div class="people">${list.map(person).join('')||'<p class="empty">'+(!tab&&!results?'Bàn này chưa có khách.':tab&&!active?'Mọi khách đã có chỗ.':'Không có khách phù hợp.')+'</p>'}</div>`}</div>
+  ${canMove?`<div class="bottom seating-actions"><button data-act="pick" ${assignReason?'disabled title="'+assignReason+'"':''}>${icon('plus')}Xếp khách</button><button data-act="moveGroup">${icon('users')}Chuyển nhóm</button></div>`:''}`
 }
 const guestHeaders=['Mã khách','Họ và tên','Phía','Nhóm / Quan hệ','Độ tuổi','Mã nhóm (Party Key)','Trạng thái thiệp','Trạng thái RSVP','Bàn số','Nhu cầu đặc biệt','Ghi chú']
 const tableHeaders=['Bàn số','Loại bàn','Khu vực / Phía','Sức chứa','Số ghế đã xếp','Ghế còn trống','Tình trạng sức chứa','Gần lối đi / Hỗ trợ đặc biệt']
@@ -915,7 +1008,7 @@ function guestEmptyState(total,onlyUnseated){
 function grid(rows,isTable,interactive,plan=state){
   if(!rows.length)return noListResults
   const tableNumbers=new Map(plan.tables.map((table,index)=>[table.id,index+1]))
-  const headers=isTable?tableHeaders:guestHeaders
+  const headers=isTable?['Bàn số','Nhóm khách / Ghi chú','Khu vực','Loại bàn','Đã xếp','Còn trống']:guestHeaders
   const intro=`<div class="list-toolbar"><span role="status">${rows.length} ${isTable?'bàn':'khách'}</span></div>`
   const mobile=`<div class="mobile-records ${isTable?'table-records':'guest-records'}" aria-label="${isTable?'Danh sách bàn':'Danh sách khách mời'}">${rows.map(r=>{
     const used=isTable?r.used??plan.guests.filter(g=>g.table===r.id).length:0
@@ -936,13 +1029,15 @@ function grid(rows,isTable,interactive,plan=state){
   }).join('')}</div>`
   const table=`<div class="card scroll desktop-records" data-scroll-position="records" tabindex="0" role="region" aria-label="${isTable?'Bảng bàn tiệc':'Bảng khách mời'}"><table><thead><tr>${!isTable&&interactive?'<th class="selection-cell" scope="col"><input id="guestSelectAll" type="checkbox" aria-label="Chọn tất cả khách đang hiển thị"> </th>':''}<th scope="col">STT</th>${headers.map((h,i)=>'<th scope="col"'+(!isTable&&i===0?' class="guest-code"':'')+'>'+(columnTitles[h]??h)+'</th>').join('')}</tr></thead><tbody>${rows.map(r=>{
     const used=isTable?r.used??plan.guests.filter(g=>g.table===r.id).length:0
-    const data=isTable?[pad(tableNumbers.get(r.id)),r.type,r.side,r.capacity,used,r.capacity-used,r.status||tableStatus(used,r.capacity),r.note]:keys.map(k=>k==='table'&&r.table?pad(tableNumbers.get(r.table)):k==='invite'?currentInvite(r.invite):r[k])
+    const data=isTable?[pad(tableNumbers.get(r.id)),r.note||'—',r.side,r.type,used,r.capacity-used]:keys.map(k=>k==='table'&&r.table?pad(tableNumbers.get(r.table)):k==='invite'?currentInvite(r.invite):r[k])
     return '<tr>' + (!isTable&&interactive?'<td class="selection-cell">'+guestSelection(state.guests.indexOf(r),r)+'</td>':'') + '<td class="guest-order">'+(isTable?tableNumbers.get(r.id):plan.guests.indexOf(r)+1)+'</td>'+data.map((v,i)=>{
       if(isTable&&i===0&&interactive){
         const action=editable()?'editTable':'table'
         const label=editable()?'Sửa':'Xem'
-        return `<td><div class="table-row-actions"><button data-act="${action}" data-i="${r.id}" aria-label="${label} bàn ${esc(v)}">${esc(v)}</button>${tableRemoveAction(r,used)}</div></td>`
+        return `<td><div class="table-row-actions"><button class="table-number" data-act="${action}" data-i="${r.id}" aria-label="${label} bàn ${esc(v)}">${esc(v)}${editable()?icon('edit'):''}</button>${editable()&&sync.allowed('seating')?`<button class="record-map" data-act="table" data-i="${r.id}" aria-label="Mở bàn ${esc(v)} trên sơ đồ">${icon('map')}</button>`:''}${tableRemoveAction(r,used)}</div></td>`
       }
+      if(isTable&&i===4)return `<td><span class="record-seats"><b>${used}/${r.capacity}</b><progress max="${r.capacity}" value="${used}" aria-label="Số ghế đã xếp"></progress></span></td>`
+      if(isTable&&i===5)return `<td><span class="seat-balance" data-status="${used===0?'empty':v?'open':'full'}">${v===0?'Đã đầy':used===0?'Trống cả bàn':v+' ghế'}</span></td>`
       const content=!isTable&&interactive&&i===1?`<button data-act="edit" data-i="${state.guests.indexOf(r)}">${esc(v)}</button>`:
         !isTable&&interactive&&[6,7,8].includes(i)?guestAction(r,keys[i],state.guests.indexOf(r)):esc(v??'—')
       return (!isTable&&i===0?'<td class="guest-code">':'<td>')+content+'</td>'
@@ -1002,12 +1097,21 @@ function focusOrderControl(number){
   if(details)details.open=true
   ;[...handles].find(handle=>handle.getClientRects().length)?.focus({preventScroll:true})
 }
-function drawSeatChips(free){
+function drawSeatChips(free,active,capacity){
+  if(!guestSeating()){
+    const seated=state.guests.length-free
+    $('#hallCount').innerHTML=`<strong>${seated}/${capacity}</strong> ghế đã xếp <span>· Còn ${capacity-seated} ghế</span>`
+    const find=$('#findTable')
+    find.replaceChildren(new Option('Đến bàn…',''),...stats.map(t=>new Option(
+      ['Bàn '+pad(t.number),t.note,t.side,t.used+'/'+t.capacity].filter(Boolean).join(' · '),t.id)))
+    find.disabled=!stats.length
+  }
   $('#seatChips').hidden=guestSeating()
   const chips=[['','Tất cả bàn',stats.length],...tableStatuses.map(key=>[key,key==='Trống'?'Bàn trống':key,stats.filter(t=>t.status===key).length])]
   $('#seatChips').replaceChildren(filterChips('Lọc bàn',chips,seatStatus,key=>{seatStatus=key;refresh()}))
   const button=$('#showGuests')
-  button.innerHTML=icon(!guestSeating()?'users':'seat')+'<span>'+(!guestSeating()?'Chưa xếp <b>'+free+'</b>':'Ghế theo bàn')+'</span>'
+  button.classList.toggle('matches',active)
+  button.innerHTML=icon(active?'search':guestSeating()?'seat':'users')+'<span>'+(active?'Kết quả <b>'+matched.length+'</b>':!guestSeating()?'Chưa xếp <b>'+free+'</b>':'Ghế theo bàn')+'</span>'
 }
 const noGuestResponse=guest=>/^(cho|chua|dang cho|$)/.test(norm(guest.rsvp))
 const sentAndWaiting=guest=>noGuestResponse(guest)&&currentInvite(guest.invite)!=='Chưa mời'
@@ -1164,10 +1268,11 @@ function pick(seat=null){
   input.oninput();input.focus()
 }
 const seatLocation=g=>g.table?'Bàn '+tableLabel(g.table)+' · Ghế '+g.seat:'Chưa xếp'
-const moveTableLabel=t=>'Bàn '+pad(t.number)+' · '+t.side
+const moveTableLabel=t=>['Bàn '+pad(t.number),t.side,t.note].filter(Boolean).join(' · ')
 function saveTransfer(ids,table,seat,message){
   if(!ready()||!editable())return
   const guests=Model.transfer(state.guests,ids,table,seat,state.tables)
+  resultsFirst=false
   if(table!==null)selected=table
   tab=table===null?1:0
   save({...state,guests},message)
@@ -1458,7 +1563,7 @@ document.addEventListener('click',e=>{
   const i=+btn.dataset.i,g=state.guests?.[i]
   const action=btn.dataset.act
   if(['data','export','review'].includes(action)&&(!fullPlan()||!dataSnapshot||dataSnapshot.owner!==sync.status().owner))return
-  if(['edit','add','delete','pick','assign','move','moveGroup','editTable','deleteTable'].includes(action)&&!editable())return
+  if(['edit','add','delete','pick','assign','move','moveGroup','deleteTable'].includes(action)&&!editable())return
   switch(action){
     case 'home':goWorkspace('');break
     case 'page':openPage(routes[i]);break
@@ -1476,7 +1581,14 @@ document.addEventListener('click',e=>{
       break
     case 'clear':filters={};seatStatus='';filtersBar();refresh();break
     case 'showMap':closeSeatPanel();break
-    case 'tab':tab=i;refresh();$('aside .tabs').children[i].focus({preventScroll:true});break
+    case 'locate':if(page===2)revealTable(i);break
+    case 'tab':
+      resultsFirst=i===2
+      tab=i===1?1:0
+      refresh()
+      $('#seatingDetails .sheet-body').scrollTop=0
+      $('#seatingDetails .tabs').children[i].focus({preventScroll:true})
+      break
     case 'close':{
       const discard=btn.hasAttribute('data-discard')
       if(discard&&formDraft?.saved&&!confirm('Bỏ nội dung đang nhập và xóa nháp trên thiết bị?'))break

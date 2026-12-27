@@ -28,7 +28,7 @@ test('release is fail-closed; staging uses synthetic public configuration only',
   const version = html.match(/name="wedding-release" content="(\d{13})"/)[1]
   const bootScripts=[...html.matchAll(/<script src="\.\/([^"?]+)\?v=(\d+)" (async|defer)><\/script>/g)]
   assert.deepEqual(bootScripts.map(([,file])=>file),[
-    'js/boot.js','model.js','csv.js','room.js','supabase-config.js','migration.js','oauth.js','sync.js',
+    'js/boot.js','model.js','csv.js','room.js','js/seating-print.js','supabase-config.js','migration.js','oauth.js','sync.js',
     'invitation/api.js','js/wedding-data.js','invitation/model.js','invitation/editor.js','invitation/responses.js',
     'dashboard.js','js/view-kit.js','reference-costs.js','costs.js','expense-form.js','expenses.js','tasks.js','timeline.js',
     'batch.js','workbook.js','stages.js','home-dates.js','admin-home.js','drafts.js','js/sync-queue.js','js/workspace.js','app.js','update.js'

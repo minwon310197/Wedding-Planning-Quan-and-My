@@ -98,7 +98,9 @@ function createRoom(host,choose,{savePositions,showNames}){
   $id('togglePanel').onclick=()=>{
     const hidden=layout.classList.toggle('panel-hidden')
     $id('togglePanel').setAttribute('aria-expanded',String(!hidden))
-    $id('togglePanel').querySelector('span').textContent=hidden?'Hiện chi tiết':'Ẩn chi tiết'
+    const label=hidden?'Hiện chi tiết':'Ẩn chi tiết'
+    $id('togglePanel').setAttribute('aria-label',label)
+    $id('togglePanel').querySelector('span').textContent=label
   }
   function apply(){
     const map=prefs.view==='map'||!!draft
@@ -207,12 +209,20 @@ function createRoom(host,choose,{savePositions,showNames}){
     const bottom=Math.max(2,...[...current.values()].map(point=>point.y+2))
     board.style.setProperty('--rows',Math.min(Model.maxPositionY+2,bottom+(draft?2:0)))
     if(!tools)return
+    if(draft){
+      const swap=$id('swapTable')
+      swap.replaceChildren(new Option('Đổi chỗ với…',''),...shownTables.filter(t=>t.id!==selectedId)
+        .map(t=>new Option(['Bàn '+pad(t.number),t.note,t.side].filter(Boolean).join(' · '),t.id)))
+      swap.disabled=swap.options.length===1
+      const newNumber=Model.roomOrder(shownTables,draft).findIndex(t=>t.id===selectedId)+1
+      $id('layoutNumber').textContent='Bàn '+tableLabel(selectedId)+(history.length?' → Bàn '+pad(newNumber)+' khi lưu':'')
+    }
     tools.querySelector('#undoLayout').disabled=!history.length
     tools.querySelector('#saveLayout').disabled=!history.length
     for(const arrow of tools.querySelectorAll('[data-direction]'))arrow.disabled=!selectedId
   }
   function announceEditSelection(id){
-    announce(id?'Bàn '+tableLabel(id)+' · Kéo đến chỗ mới, thả lên bàn khác để đổi chỗ, hoặc dùng các nút mũi tên.':'Chọn bàn cần di chuyển.')
+    announce(id?'Kéo bàn, dùng mũi tên hoặc chọn bàn để đổi chỗ. Số bàn sẽ theo vị trí mới.':'Chọn bàn cần di chuyển.')
   }
   function collisions(id,point){
     return [...draft].filter(([other,position])=>other!==id&&Model.overlapsPosition(point,position))
@@ -267,6 +277,12 @@ function createRoom(host,choose,{savePositions,showNames}){
     editButton.focus({preventScroll:true})
   }
   if(editButton){
+    $id('swapTable').onchange=event=>{
+      const target=draft?.get(Number(event.target.value))
+      if(!target)return
+      move(selectedId,target)
+      cards.get(selectedId)?.scrollIntoView({block:'nearest',inline:'nearest'})
+    }
     editButton.onclick=()=>{
       draft=new Map(positions)
       baseSignature=signature(shownTables)
@@ -370,7 +386,7 @@ function createRoom(host,choose,{savePositions,showNames}){
       if(guest.table)occupants.set(guest.table+'-'+guest.seat,guest)
     }
     // Saved places decide the side of the aisle and the order from the stage.
-    const arranged=map&&tables.some(table=>table.position)
+    const arranged=map&&(prefs.columns==='auto'||tables.some(table=>table.position))
     const ordered=arranged?Model.roomOrder(tables,positions):tables
     for(const [index,t] of ordered.entries()){
       const zone=!map?0:arranged?Number(positions.get(t.id).x>=8):Number(index%(2*columns)>=columns)

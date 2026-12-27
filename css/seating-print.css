@@ -1,0 +1,316 @@
+.seating-print {
+  --seating-print-ink: #252c38;
+  --seating-print-muted: #4f5968;
+  --seating-print-accent: #78364a;
+  --seating-print-border: #c9b6ba;
+  color: var(--seating-print-ink);
+  font: 10pt/1.35 system-ui, sans-serif;
+}
+
+.seating-print-page {
+  box-sizing: border-box;
+  width: 210mm;
+  min-height: 296mm;
+  padding: 12mm;
+  margin-inline: auto;
+  background: #fff;
+}
+
+.seating-print-header {
+  display: flex;
+  background: transparent;
+  justify-content: space-between;
+  align-items: end;
+  gap: 5mm;
+  padding-bottom: 4mm;
+  margin-bottom: 6mm;
+  border-bottom: .45mm solid var(--seating-print-accent);
+}
+
+.seating-print .seating-print-couple {
+  margin: 0 0 1.5mm;
+  font-weight: 700;
+  color: var(--seating-print-accent);
+}
+
+.seating-print .seating-print-title {
+  margin: 0;
+  color: var(--seating-print-ink);
+  font: 23pt/1.1 Georgia, serif;
+  letter-spacing: normal;
+}
+
+.seating-print .seating-print-summary {
+  margin: 0;
+  color: var(--seating-print-muted);
+  font-size: 9pt;
+  text-align: right;
+}
+
+.seating-print .seating-print-stage,
+.seating-print .seating-print-entrance {
+  position: relative;
+  z-index: 1;
+  width: max-content;
+  min-width: 58mm;
+  padding: 2mm 6mm;
+  margin: 0 auto;
+  border: .3mm solid var(--seating-print-border);
+  border-radius: 1.5mm;
+  background: #f7edf0;
+  color: var(--seating-print-accent);
+  font-size: 10pt;
+  font-weight: 700;
+  text-align: center;
+}
+
+.seating-print-board {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(18, minmax(0, 1fr));
+  grid-template-rows: repeat(var(--seating-print-rows), var(--seating-print-unit));
+  isolation: isolate;
+}
+
+.seating-print-aisle {
+  position: absolute;
+  inset: 0 calc(100% * 8 / 18 + 1mm);
+  display: grid;
+  place-items: center;
+  border-inline: .3mm dashed var(--seating-print-border);
+  background: #fbf5f6;
+  color: var(--seating-print-accent);
+  font: 700 8pt/1 system-ui, sans-serif;
+}
+
+.seating-print-aisle span { writing-mode: vertical-rl; }
+
+.seating-print-table {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  min-height: 0;
+  padding: .7mm .55mm;
+  margin: .8mm .6mm;
+  overflow: hidden;
+  border: .25mm solid #acb4c0;
+  border-radius: 2mm;
+  background: #fafafa;
+  text-align: center;
+}
+
+.seating-print-ring {
+  --radius: 6.7mm;
+  display: grid;
+  place-items: center;
+  position: relative;
+  flex: none;
+  width: 15mm;
+  height: 15mm;
+  margin-bottom: .7mm;
+}
+.seating-print-ring i {
+  position: absolute;
+  width: 1.9mm;
+  height: 1.9mm;
+  border: .25mm solid #9895a2;
+  border-radius: 50%;
+  transform: rotate(var(--angle)) translateY(calc(-1 * var(--radius)));
+}
+.seating-print-ring i.filled { background: var(--seating-print-accent); border-color: var(--seating-print-accent); }
+.dense .seating-print-ring { height: 6mm; margin: 0; }
+.dense .seating-print-ring i { display: none; }
+.seating-print-board:not(.dense) .seating-print-number { width: 10mm; height: 10mm; font-size: 13pt; }
+.seating-print-number {
+  display: grid;
+  place-items: center;
+  min-width: 6mm;
+  height: 6mm;
+  padding-inline: 1mm;
+  flex: none;
+  border: .25mm solid #9c8c98;
+  border-radius: 20mm;
+  font: 700 11pt/1 system-ui, sans-serif;
+}
+
+.seating-print-label {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  max-width: 100%;
+  margin-top: .45mm;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  font-size: 7pt;
+  font-weight: 600;
+  line-height: 1.1;
+}
+
+.seating-print-side {
+  max-width: 100%;
+  overflow: hidden;
+  color: var(--seating-print-muted);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: 6.5pt;
+  line-height: 1.1;
+}
+
+.seating-print-count {
+  color: var(--seating-print-muted);
+  white-space: nowrap;
+  font-size: 7pt;
+  line-height: 1.2;
+}
+
+.seating-print .seating-print-empty {
+  align-self: center;
+  grid-column: 1 / span 8;
+  grid-row: 1 / -1;
+  margin: 0;
+  color: var(--seating-print-muted);
+  text-align: center;
+}
+
+.seating-print-footer {
+  display: flex;
+  justify-content: space-between;
+  gap: 5mm;
+  padding-top: 2.5mm;
+  margin-top: 6mm;
+  border-top: .25mm solid var(--seating-print-border);
+  color: var(--seating-print-muted);
+  font-size: 8pt;
+}
+
+.seating-print-roster {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: 5mm;
+}
+
+.seating-print-measure {
+  position: fixed;
+  inset: 0 auto auto 0;
+  visibility: hidden;
+  overflow: hidden;
+  width: 186mm;
+  height: 240mm;
+  align-content: start;
+  grid-auto-rows: max-content;
+}
+
+.seating-print-roster-table {
+  padding: 2.5mm 3mm 3mm;
+  border: .25mm solid var(--seating-print-border);
+  border-radius: 1.5mm;
+  overflow-wrap: anywhere;
+  break-inside: avoid;
+}
+
+.seating-print .seating-print-roster-heading {
+  margin: 0 0 1mm;
+  color: var(--seating-print-accent);
+  font: 700 10pt/1.3 system-ui, sans-serif;
+}
+
+.seating-print .seating-print-roster-label {
+  margin: 0 0 1mm;
+  color: var(--seating-print-muted);
+  font-size: 8pt;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+
+.seating-print-roster-seats {
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+.seating-print-roster-seat {
+  display: grid;
+  grid-template-columns: 12mm minmax(0, 1fr);
+  gap: 1mm;
+  padding-block: .65mm;
+  border-top: .2mm solid #e7dfe1;
+  font-size: 9pt;
+  line-height: 1.25;
+  break-inside: avoid;
+}
+
+.seating-print-roster-seat > :first-child {
+  color: var(--seating-print-muted);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+@media screen {
+  body > #seatingPrint { display: none; }
+  #editorDialog:has(#printPreview) { width:min(850px,96vw); padding:16px; }
+  .print-options { padding:4px 0 12px; }
+  .print-options p { margin:6px 0 12px; font-size:14px; }
+  dialog .print-options label:not(.search) { display:flex; align-items:center; gap:8px; cursor:pointer; }
+  .print-options input[type=checkbox] { width:18px; height:18px; margin:0; accent-color:var(--wine); }
+  .print-options .buttons { align-items:center; margin-top:8px; }
+  #pageCount { margin-right:auto; font-size:13px; color:var(--muted); }
+  #printNow { min-height:40px; }
+  #printPreview { max-height:52dvh; overscroll-behavior:contain; border-radius:10px; }
+
+  #printPreview {
+    container-type: inline-size;
+    overflow: auto;
+    background: #f2ecef;
+  }
+
+  #printPreview .seating-print-page {
+    margin-block: 10px;
+    box-shadow: 0 1px 4px #332a3130;
+    zoom: .32;
+  }
+
+  @container (min-width: 390px) { #printPreview .seating-print-page { zoom: .46; } }
+  @container (min-width: 525px) { #printPreview .seating-print-page { zoom: .62; } }
+  @container (min-width: 660px) { #printPreview .seating-print-page { zoom: .79; } }
+  @container (min-width: 815px) { #printPreview .seating-print-page { zoom: 1; } }
+
+  @supports (zoom: calc(100px / 100px)) {
+    #printPreview .seating-print-page { zoom: min(1, calc((100cqw - 16px) / 210mm)); }
+  }
+}
+
+@page seating-plan {
+  size: A4 portrait;
+  margin: 0;
+}
+
+@media print {
+  html:has(body > #seatingPrint),
+  body:has(> #seatingPrint) {
+    margin: 0 !important;
+    padding: 0 !important;
+    background: white !important;
+    overflow: visible !important;
+  }
+
+  body:has(> #seatingPrint) > :not(#seatingPrint) {
+    display: none !important;
+  }
+
+  body > #seatingPrint {
+    page: seating-plan;
+    display: block;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+
+  body > #seatingPrint .seating-print-page + .seating-print-page {
+    break-before: page;
+  }
+}

@@ -180,7 +180,7 @@ window.InvitationMotion = (() => {
     const below = $('#hero', main).nextElementSibling
     for (const node of [below, below?.nextElementSibling]) node?.classList.add('after-hero')
     Scenes.prepare(main)
-    for (const img of $$('img', main)) if (!img.closest('.hero, [aria-hidden="true"]')) soften(img)
+    for (const img of $$('img', main)) if (!img.closest('.hero, .portrait-photo, [aria-hidden="true"]')) soften(img)
   }
 
   /* Đo đạc cần bố cục thật, nên chạy một lần sau khi các cảnh đã được bày. */

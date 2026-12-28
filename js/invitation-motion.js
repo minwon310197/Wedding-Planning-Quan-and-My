@@ -116,21 +116,21 @@ window.InvitationMotion = (() => {
     onScroll()
     toTop.addEventListener('click', () => Scenes.travel($('#main')))
 
+    // Lời cảm ơn đã có nút "Lên đầu trang" của nó: thấy nút ấy thì hai mũi tên tròn lui đi, chỉ còn một chỗ để bấm.
+    const lift = $('#loi-cam-on a.btn')
+    if (lift) new IntersectionObserver(([entry]) => {
+      for (const round of [toTop, $('#nextScene')]) round.classList.toggle('is-spare', entry.isIntersecting)
+    }).observe(lift)
+
     // Đánh dấu mục đang xem trên thanh điều hướng nhanh.
     const links = $$('a[href^="#"]', nav).filter(link => !link.hidden)
     const inside = new Set()
-    // Trên màn hình rộng, hai biểu mẫu đứng cạnh nhau nên chỉ sáng mục chung là Tham dự.
-    const wide = window.matchMedia('(min-width: 861px)')
-    const beside = id => wide.matches && Boolean($(id).closest('.paired'))
     const spy = new IntersectionObserver(entries => {
-      for (const { target, isIntersecting } of entries) {
-        if (isIntersecting) inside.add('#' + target.id)
-        else inside.delete('#' + target.id)
-      }
+      for (const { target, isIntersecting } of entries) inside[isIntersecting ? 'add' : 'delete'](target)
+      // Đứng giữa hai mục, hoặc mục nằm trong một mục khác, thì chỉ sáng mục tới sau.
+      const current = [...inside].reduce((first, other) => first.compareDocumentPosition(other) & Node.DOCUMENT_POSITION_FOLLOWING ? other : first, [...inside][0])
       for (const link of links) {
-        // Mục nằm trong một mục khác thì chỉ sáng mục bên trong.
-        const id = link.getAttribute('href')
-        const on = inside.has(id) && !beside(id) && !Array.from(inside).some(other => other !== id && !beside(other) && $(id).contains($(other)))
+        const on = Boolean(current) && link.getAttribute('href') === '#' + current.id
         link.classList.toggle('is-active', on)
         if (on) link.setAttribute('aria-current', 'location')
         else link.removeAttribute('aria-current')

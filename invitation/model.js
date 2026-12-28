@@ -87,7 +87,8 @@ window.InvitationModel = (() => {
     'Bạn có thể chọn một trong những tông màu '+place+' và mặc trang phục mình thấy thoải mái.')
   // Mỗi dòng: số thứ tự của mốc trong WEDDING_DATA.story, tên cũ, lời kể cũ.
   const formerStory = [
-    [0,'Lần đầu gặp nhau','Hẹn một lần, rồi hẹn thêm nhiều lần nữa.'],
+    [0,'Lần đầu gặp nhau','rồi hẹn thêm nhiều lần nữa.'],
+    [0,'Hẹn một lần','rồi hẹn thêm nhiều lần nữa.'],
     [0,'Ngày đầu gặp nhau','Một cuộc hẹn giản dị, rồi những câu chuyện cứ nối dài lúc nào không hay.'],
     [1,'Những chuyến đi cùng nhau','Cùng lên đường, thử những món mới và mang về nhiều câu chuyện để nhắc lại.'],
     [2,'Lời cầu hôn','Một câu hỏi được chuẩn bị từ lâu và một lời đồng ý mở ra chặng đường mới.'],

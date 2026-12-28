@@ -7,6 +7,7 @@
   const $ = (selector, root = document) => root.querySelector(selector)
   const $$ = (selector, root = document) => Array.from(root.querySelectorAll(selector))
   const reducedMotion = window.MotionChoice
+  const quiet = window.matchMedia('(prefers-reduced-motion: reduce)')
   const Motion = window.InvitationMotion
   const Petals = window.PetalsCanvas
   const Scenes = window.InvitationScenes
@@ -397,7 +398,7 @@
       return
     }
     // Mốc chưa có ảnh mà còn giữ tiêu đề mẫu thì dùng tranh giấy vẽ đúng ý của tiêu đề đó.
-    const drawings = { 'Hẹn một lần': 'cafe', 'Những chuyến đi': 'trip', 'Cầu hôn': 'ring' }
+    const drawings = { 'Lần đầu hẹn hò': 'cafe', 'Những chuyến đi': 'trip', 'Cầu hôn': 'ring' }
     for (const [i, item] of story.entries()) {
       const li = el('li', 'milestone')
       const node = el('span', 'milestone-node')
@@ -593,11 +594,11 @@
       preloadAround()
       if (reducedMotion.matches) return
       const start = !image.hidden && thumbnailFrame(tile)
-      veil.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 360, easing: 'ease-out' })
-      caption.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 420, delay: 180, fill: 'backwards' })
+      veil.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 160, easing: 'ease-out' })
+      caption.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 240, delay: 140, fill: 'backwards' })
       if (!start) return
       tile.classList.add('is-lifted')
-      image.animate([start, fullFrame], { duration: 520, easing: 'cubic-bezier(.2,.8,.2,1)' })
+      image.animate([start, fullFrame], { duration: 420, easing: 'cubic-bezier(.22,1,.36,1)' })
         .finished.catch(() => {}).then(() => tile.classList.remove('is-lifted'))
     }
 
@@ -635,7 +636,10 @@
       incoming.hidden = true
     }
 
-    /* Trượt sang ảnh kế bên, tiếp nối từ vị trí ngón tay đang giữ. */
+    /*
+     * Bấm nút hoặc phím mũi tên: ảnh cũ tan đi, ảnh mới hiện ra ngay giữa màn hình và chỉ nhích vài pixel theo hướng xem.
+     * Vuốt: hai ảnh trượt tiếp từ vị trí ngón tay đang giữ, rồi dừng đúng giữa.
+     */
     async function showPhoto(step, from = 0, speed = 0) {
       if (photoMoving || photoClosing || photos.length < 2) return
       photoMoving = true
@@ -645,16 +649,23 @@
         incoming.dataset.index = next
         loadPhoto(incoming, next)
       }
-      const duration = reducedMotion.matches ? 1
-        : Math.max(210, Math.min(440, (distance - Math.abs(from)) / Math.max(Math.abs(speed), 1.6)))
-      const options = { duration, easing: 'cubic-bezier(.2,.75,.25,1)', fill: 'forwards' }
-      const motions = [
-        image.animate([{ transform: 'translateX(' + from + 'px)' }, { transform: 'translateX(' + -step * distance + 'px)' }], options),
-        incoming.animate([{ transform: 'translateX(' + (step * distance + from) + 'px)' }, { transform: 'none' }], options)
+      const crisp = 'cubic-bezier(.22,1,.36,1)'
+      const at = (x, opacity = 1) => ({ transform: 'translateX(' + x + 'px)', opacity })
+      const swiping = Boolean(from)
+      const slide = { duration: Math.max(180, Math.min(320, (distance - Math.abs(from)) / Math.max(Math.abs(speed), 2.2))), easing: crisp, fill: 'both' }
+      const motions = reducedMotion.matches || quiet.matches && !swiping ? [
+        image.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 1, fill: 'both' }),
+        incoming.animate([{ opacity: 1 }, { opacity: 1 }], { duration: 1, fill: 'both' })
+      ] : swiping ? [
+        image.animate([at(from), at(-step * distance)], slide),
+        incoming.animate([at(step * distance + from), at(0)], slide)
+      ] : [
+        image.animate([at(0), at(-step * 14, 0)], { duration: 130, easing: 'ease-in', fill: 'both' }),
+        incoming.animate([at(step * 14, 0), at(0)], { duration: 260, delay: 90, easing: crisp, fill: 'both' })
       ]
       photoIndex = next
       labelPhoto(next)
-      if (!reducedMotion.matches) caption.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 360, easing: 'ease-out' })
+      if (!reducedMotion.matches) caption.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 240, easing: 'ease-out' })
       await Promise.all(motions.map(motion => motion.finished.catch(() => {})))
       ;[image, incoming] = [incoming, image]
       image.id = 'lightboxImage'
@@ -794,6 +805,7 @@
       for (const button of $$('.media-selector', filters)) button.setAttribute('aria-pressed', String(button === selected))
       photos = collection.photos
       layout = collection.layout ?? ''
+      gallery.dataset.opening = asset(collection.opening)
       paintAlbum()
       if (switching) Scenes.restack(gallery)
       Motion.slideTo(indicator, selected)
@@ -944,6 +956,10 @@
       Petals.setPaused(false)
     })
     player.addEventListener('error', () => { filmError.hidden = !filmDialog.open })
+    // Khung phát theo đúng tỉ lệ của phim, nên không có dải đen ở mép nào.
+    player.addEventListener('loadedmetadata', () => {
+      if (player.videoWidth && player.videoHeight) filmDialog.style.setProperty('--ratio', player.videoWidth / player.videoHeight)
+    })
     return data => {
       const model = window.InvitationModel
       if (data?.sample !== false || !data.albumSettings?.publish || model.siteHidden(data).includes('album') ||
@@ -1103,8 +1119,11 @@
       const li = el('li', 'swatch')
       li.tabIndex = 0
       li.title = text(color.name) + ' · ' + text(color.hex).toUpperCase()
+      // Lớp ngoài giữ đường viền và bóng, lớp trong là miếng vải: bóng đặt ngay trên miếng vải thì bị chính mặt nạ răng cưa cắt mất.
       const dot = el('span', 'swatch-dot')
-      dot.style.backgroundColor = text(color.hex)
+      const cloth = el('i')
+      cloth.style.backgroundColor = text(color.hex)
+      dot.append(cloth)
       li.append(dot, el('span', 'swatch-name', text(color.name)))
       host.append(li)
     }
@@ -1117,7 +1136,6 @@
     const image = $('#venueImage')
     if (custom) {
       if (publication.venuePhoto) $('.venue-credit').hidden = true
-      $('#mapTitle').textContent = [venue.name,venue.hall,venue.floor].filter(Boolean).join(' · ')
     }
     if (!setImage(image, venue.image && venue.image.src, 'Không gian tiệc tại ' + text(venue.hall), venue.image && venue.image.objectPosition, venue.image && venue.image.small)) {
       $('.venue-photo').hidden = $('.venue-credit').hidden = true
@@ -1135,6 +1153,9 @@
     $('.venue-name').textContent = [text(venue.floor), place].filter(Boolean).join(', ')
     $('#heroPlace').textContent = [$('#venueTitle').textContent, place].filter(Boolean).join(' · ')
     for (const node of $$('.venue-name, .venue-address, #heroPlace')) keepParts(node)
+    // Tên bản đồ gồm hai dòng rõ ràng, mỗi dòng không bị ngắt giữa chừng.
+    const spot = [$('#venueTitle').textContent, text(venue.floor)].filter(Boolean).join(' · ')
+    $('#mapTitle').replaceChildren(...[place, spot].filter(Boolean).flatMap((line, i) => [i ? ' ' : '', el('span', i ? 'map-spot' : 'map-place', line)]))
     const directions = $('#directionsLink')
     directions.href = httpsUrl(venue.mapsUrl, GOOGLE_HOSTS) ||
       'https://www.google.com/maps/dir/?api=1&destination=' + encodeURIComponent(text(venue.mapsQuery) || text(venue.address))
@@ -1148,10 +1169,10 @@
     const embedSrc = embed && (/\/maps\/embed\?pb=/.test(embed) || /[?&]output=embed\b/.test(embed)) ? embed
       : 'https://www.google.com/maps?q=' + encodeURIComponent(text(venue.mapsQuery) || text(venue.address)) + '&z=16&hl=vi&output=embed'
     let loadTimer
+    // Chỉ khung bản đồ có nút đóng. Đang mở mà bấm "Xem bản đồ" lần nữa thì trang đưa khách tới khung đó.
     function openMap() {
       mapHost.hidden = false
       mapControl.setAttribute('aria-expanded', 'true')
-      mapControl.textContent = 'Đóng bản đồ'
       $('#mapTitle').focus({ preventScroll: true })
       mapHost.scrollIntoView({ block: 'start', behavior: Scenes.compact.matches || reducedMotion.matches ? 'instant' : 'smooth' })
       if (mapFrameHost.firstElementChild) return
@@ -1176,11 +1197,10 @@
     function closeMap() {
       mapHost.hidden = true
       mapControl.setAttribute('aria-expanded', 'false')
-      mapControl.textContent = 'Xem bản đồ'
-      mapControl.focus()
+      mapControl.focus({ preventScroll: true })
       mapControl.scrollIntoView({ block: 'nearest', behavior: 'instant' })
     }
-    mapControl.addEventListener('click', () => mapHost.hidden ? openMap() : closeMap())
+    mapControl.addEventListener('click', openMap)
     $('#mapClose').addEventListener('click', closeMap)
   })()
 
@@ -1229,16 +1249,13 @@
     const error = $('#rsvpError')
     const nameInput = $('#rsvpName')
     const guestsField = $('#guestCountField')
-    const review = $('#rsvpReview')
-    const send = $('#rsvpSend')
-    const back = $('#rsvpBack')
-    const sendError = $('#rsvpSendError')
+    const guests = form.elements.guests
+    const send = $('button[type="submit"]', form)
     const edit = $('#rsvpEdit')
     const url = endpoint('rsvpEndpoint')
     // Keep the most recent confirmation and any unfinished send for this link.
     const receiptKey = STORE_RSVP + ':receipt:' + window.weddingConfig?.url + ':' + guestName
     let receipt = useCloud ? storage.read(receiptKey, null) : null
-    let pending
     // Biểu mẫu không còn ô lời nhắn; khách đã ghi từ trước thì giữ lại khi sửa phản hồi.
     let earlierNote = ''
     if (guestName) {
@@ -1247,12 +1264,33 @@
       nameInput.setAttribute('aria-describedby', 'rsvpPersonalized')
     }
 
+    // Khách báo không đến được thì không hỏi số người nữa.
     function syncAttending() {
-      guestsField.hidden = guestsField.disabled = form.elements.attending.value !== 'yes'
+      guestsField.hidden = guests.disabled = form.elements.attending.value === 'no'
     }
+    const steps = $$('[data-step]', guestsField)
+    function syncSteps() {
+      const count = Number(guests.value) || 0
+      for (const step of steps) step.setAttribute('aria-disabled', String(step.dataset.step > 0 ? count >= 5 : count <= 1))
+    }
+    for (const step of steps) step.addEventListener('click', () => {
+      const count = Math.min(5, Math.max(1, (Number(guests.value) || 0) + Number(step.dataset.step)))
+      if (String(count) === guests.value) return
+      guests.value = count
+      guests.dispatchEvent(new Event('input', { bubbles: true }))
+    })
     form.addEventListener('change', event => {
       if (event.target.name === 'attending') syncAttending()
     })
+    function complain(message) {
+      error.textContent = message
+      keepCompounds(error)
+      error.hidden = false
+    }
+    function label(words) {
+      send.textContent = words
+      keepCompounds(send)
+    }
 
     function showDone(record, fresh) {
       const yes = record.attending === 'yes'
@@ -1262,7 +1300,6 @@
         : 'Tiếc quá, hẹn gặp bạn dịp khác nhé!'
       edit.hidden = false
       form.hidden = true
-      review.hidden = true
       done.hidden = false
       keepCompounds(done)
       if (fresh) {
@@ -1273,7 +1310,7 @@
       }
     }
 
-    /* Biểu mẫu co lại sau mỗi bước, nên kéo khung về đầu nếu nó đã trôi khỏi tầm mắt. */
+    /* Lời cảm ơn thấp hơn biểu mẫu nhiều, nên kéo khung về đầu nếu nó đã trôi khỏi tầm mắt. */
     function present(panel) {
       const card = $('#rsvpCard')
       const top = card.getBoundingClientRect().top
@@ -1286,10 +1323,11 @@
     function fillForm(record) {
       nameInput.value = record.name
       form.elements.attending.value = record.attending === 'no' ? 'no' : 'yes'
-      form.elements.guests.value = String(Math.min(5, Math.max(1, Number(record.guests) || 1)))
+      guests.value = Number(record.guests) ? Math.min(5, Math.max(1, Number(record.guests))) : ''
       form.elements.side.value = record.side === 'Nhà Gái' ? 'Nhà Gái' : 'Nhà Trai'
       earlierNote = typeof record.note === 'string' ? record.note : ''
       syncAttending()
+      syncSteps()
     }
 
     const legacy = storage.read(STORE_RSVP, null)
@@ -1299,11 +1337,15 @@
       showDone(saved, false)
     }
     if (receipt?.pending) {
+      // Lần trước gửi mà chưa nhận được hồi âm: điền lại đúng như cũ, khách chỉ cần bấm gửi lại.
       fillForm(receipt.pending)
-      showReview(receipt.pending)
-      showRetry()
+      done.hidden = true
+      form.hidden = false
+      complain('Chưa nhận được xác nhận từ hệ thống. Bạn thử gửi lại nhé.')
+      label('Gửi lại')
     }
     syncAttending()
+    syncSteps()
 
     edit.addEventListener('click', () => {
       done.hidden = true
@@ -1314,65 +1356,41 @@
     form.addEventListener('input', event => {
       event.target.closest('[aria-invalid]')?.removeAttribute('aria-invalid')
       error.hidden = true
+      if (event.target === guests) syncSteps()
+      if (!send.disabled) label('Gửi xác nhận')
     })
     form.addEventListener('submit', event => {
       event.preventDefault()
+      if (send.disabled) return
       for (const field of form.querySelectorAll('[aria-invalid]')) field.removeAttribute('aria-invalid')
       error.hidden = true
       const name = nameInput.value.replace(/\s+/g, ' ').trim().slice(0, 80)
-      const { attending, guests, side } = form.elements
+      const { attending, side } = form.elements
       const missing = [
         [nameInput, !name, 'Bạn điền tên giúp chúng mình nhé.'],
         [$('#attendingField'), !['yes', 'no'].includes(attending.value), 'Bạn chọn có tham dự hay không nhé.'],
-        [guestsField, attending.value === 'yes' && !/^[1-5]$/.test(guests.value), 'Bạn chọn số người tham dự nhé.'],
+        [guestsField, attending.value === 'yes' && !/^[1-5]$/.test(guests.value), 'Bạn điền số người tham dự, từ 1 đến 5 nhé.'],
         [$('#sideField'), !['Nhà Trai', 'Nhà Gái'].includes(side.value), 'Bạn chọn khách Nhà Trai hay Nhà Gái nhé.']
       ].find(([, invalid]) => invalid)
       if (missing) {
         const [field, , message] = missing
         field.setAttribute('aria-invalid', 'true')
-        error.textContent = message
-        keepCompounds(error)
-        error.hidden = false
+        complain(message)
         ;($('input', field) ?? field).focus()
         return
       }
-      showReview({
+      if (preview) return toast('Bản xem trước không gửi xác nhận.')
+      submit({
         type: 'rsvp',
         name,
         attending: attending.value,
         guests: attending.value === 'yes' ? Number(guests.value) : 0,
         side: side.value,
         note: earlierNote,
-        invitedAs: guestName
+        invitedAs: guestName,
+        submittedAt: new Date().toISOString()
       })
-      present(review)
     })
-
-    function showReview(record) {
-      pending = record
-      send.textContent = retrying(record) ? 'Gửi lại' : 'Gửi xác nhận'
-      const summary = [
-        ['Họ và tên', pending.name],
-        ['Tham dự', pending.attending === 'yes' ? 'Có' : 'Không'],
-        ['Khách của', pending.side]
-      ]
-      if (pending.guests) summary.push(['Số người', pending.guests + ' (gồm cả bạn)'])
-      if (pending.note) summary.push(['Lời nhắn', pending.note])
-      $('#rsvpSummary').replaceChildren(...summary.flatMap(([key, value]) => [el('dt', '', key), el('dd', '', value)]))
-      keepCompounds(review)
-      sendError.hidden = true
-      done.hidden = true
-      form.hidden = true
-      review.hidden = false
-    }
-
-    function showRetry() {
-      send.textContent = 'Gửi lại'
-      keepCompounds(send)
-      sendError.textContent = 'Chưa nhận được xác nhận từ hệ thống. Bạn thử gửi lại nhé.'
-      keepCompounds(sendError)
-      sendError.hidden = false
-    }
 
     function retrying(record) {
       return receipt?.pending && receipt.revision === 0 &&
@@ -1415,7 +1433,7 @@
           result = await window.InvitationAPI.submitRsvp(submission, receipt)
         } else if (['22023', '22P02', '23502', '23514'].includes(err?.code)) {
           saveReceipt({ record: receipt.record, pending: null })
-          throw Error('Thông tin chưa hợp lệ. Bạn bấm “Sửa lại” để kiểm tra nhé.')
+          throw Error('Thông tin chưa hợp lệ. Bạn kiểm tra lại giúp nhé.')
         } else throw err
       }
       const current = result.record
@@ -1436,19 +1454,9 @@
         : 'Đã gửi xác nhận!')
     }
 
-    back.addEventListener('click', () => {
-      review.hidden = true
-      form.hidden = false
-      pending = undefined
-      nameInput.focus()
-    })
-    send.addEventListener('click', async () => {
-      if (!pending || send.disabled) return
-      if (preview) return toast('Bản xem trước không gửi xác nhận.')
-      const record = { ...pending, submittedAt: new Date().toISOString() }
-      sendError.hidden = true
-      send.disabled = back.disabled = true
-      send.textContent = 'Đang gửi…'
+    async function submit(record) {
+      send.disabled = true
+      label('Đang gửi…')
       try {
         if (useCloud) {
           if (navigator.locks) await navigator.locks.request(receiptKey, () => sendCloud(record))
@@ -1461,15 +1469,12 @@
           toast(url ? 'Đã gửi xác nhận!' : 'Đã lưu xác nhận')
         }
       } catch (err) {
-        sendError.textContent = err?.message || 'Chưa gửi được. Bạn kiểm tra mạng rồi thử lại nhé.'
-        keepCompounds(sendError)
-        sendError.hidden = false
+        complain(err?.message || 'Chưa gửi được. Bạn kiểm tra mạng rồi thử lại nhé.')
       } finally {
-        send.disabled = back.disabled = false
-        send.textContent = receipt?.pending ? 'Gửi lại' : 'Gửi xác nhận'
-        keepCompounds(send)
+        send.disabled = false
+        label(receipt?.pending ? 'Gửi lại' : 'Gửi xác nhận')
       }
-    })
+    }
   })()
 
   // ---------- Sổ lời chúc ----------
@@ -1554,13 +1559,23 @@
       }
     }
 
+    // Trang phải cuối cùng còn trống thì thành trang khép sổ, có lời cảm ơn và đường quay lại chỗ viết.
+    const END = [null]
     function pagesAt(index) {
       const first = index * perSpread()
-      return [sheets[first] ?? [], singlePage.matches ? [] : sheets[first + 1] ?? []]
+      return [sheets[first] ?? [], singlePage.matches ? [] : sheets[first + 1] ?? (items.length ? END : [])]
+    }
+
+    function farewell() {
+      const li = el('li', 'guestbook-end')
+      const back = el('button', 'btn btn-outline', 'Viết lời chúc')
+      back.type = 'button'
+      li.append(el('p', '', 'Cảm ơn những lời chúc yêu thương của bạn'), back)
+      return li
     }
 
     function paintPage(page, wishes, fresh) {
-      page.replaceChildren(...wishes.map(wish => card(wish, wish === fresh)))
+      page.replaceChildren(...wishes.map(wish => wish ? card(wish, wish === fresh) : farewell()))
       page.scrollTop = 0
     }
 
@@ -1728,6 +1743,14 @@
 
     previous.addEventListener('click', () => turnPage(-1))
     next.addEventListener('click', () => turnPage(1))
+    list.addEventListener('click', event => {
+      if (!event.target.closest('.guestbook-end button')) return
+      event.stopPropagation()
+      const desk = form.closest('.wish-desk')
+      Scenes.travel(window.matchMedia('(min-width: 861px)').matches && desk.closest('.paired') || desk)
+      // Trên điện thoại không tự mở bàn phím che mất biểu mẫu.
+      if (!Scenes.compact.matches && message.offsetParent) message.focus({ preventScroll: true })
+    })
     spread.addEventListener('click', event => {
       if (spreadCount() !== 1 || window.getSelection()?.toString()) return
       turnPage(1, true)

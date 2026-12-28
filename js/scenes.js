@@ -11,6 +11,7 @@ window.InvitationScenes = (() => {
   const $ = (selector, root = document) => root.querySelector(selector)
   const $$ = (selector, root = document) => Array.from(root.querySelectorAll(selector))
   const reduced = window.MotionChoice
+  const quiet = window.matchMedia('(prefers-reduced-motion: reduce)')
   const phone = window.matchMedia('(max-width: 720px)')
   const tall = window.matchMedia('(max-width: 720px), (max-width: 1024px) and (orientation: portrait)')
   // Chỉ dùng cho bố cục. Hiệu ứng giống nhau trên mọi thiết bị.
@@ -94,10 +95,10 @@ window.InvitationScenes = (() => {
   /* Dựng sẵn khung hình đầu khi phần tử còn ở dưới màn hình, để lúc lọt vào không phải vẽ gấp. */
   function arm(node) {
     if (done.has(node) || waiting.has(node)) return
-    const motions = [node.animate([{ opacity: 0, transform: 'translateY(18px)' }, {}], { duration: 1350, easing: SILK, fill: 'backwards' })]
+    const motions = [node.animate([{ opacity: 0, transform: 'translateY(12px)' }, {}], { duration: 460, easing: 'cubic-bezier(.22,1,.36,1)', fill: 'backwards' })]
     for (const photo of $$(FRAMED, node)) {
       const size = parseFloat(getComputedStyle(photo).scale) || 1
-      motions.push(photo.animate([{ scale: String(size * 1.07) }, { scale: String(size) }], { duration: 2800, easing: SILK, fill: 'backwards' }))
+      motions.push(photo.animate([{ scale: String(size * 1.07) }, { scale: String(size) }], { duration: 1500, easing: SILK, fill: 'backwards' }))
     }
     for (const motion of motions) motion.pause()
     waiting.set(node, motions)
@@ -137,9 +138,10 @@ window.InvitationScenes = (() => {
       for (const { target, isIntersecting } of entries) {
         if (!isIntersecting || done.has(target)) continue
         if (hurried) show(target, 0, 4.5)
-        else show(target, Math.min(turn++, 5) * 110)
+        else show(target, Math.min(turn++, 5) * 40)
       }
-    }, { rootMargin: '0px 0px -8% 0px' })
+      // Bắt đầu từ lúc còn cách mép dưới màn hình 80px, để khi khách nhìn tới thì nội dung đã đủ nét.
+    }, { rootMargin: '0px 0px 80px 0px', threshold: .05 })
     // Đo hết rồi mới dựng, để trình duyệt chỉ tính bố cục một lần.
     const spots = nodes.map(node => [node, node.getBoundingClientRect()])
     for (const [node, box] of spots) {
@@ -159,7 +161,7 @@ window.InvitationScenes = (() => {
   }
   /* Ảnh vừa được khách gọi ra (đổi bộ ảnh, xem tất cả) thì hiện lên ngay. */
   function restack(gallery) {
-    if (!on) return
+    if (!on || quiet.matches) return
     $$('.gallery-item', gallery).forEach((tile, i) => { if (i < 9) show(tile, Math.min(i, 5) * 60) })
   }
 
@@ -215,6 +217,8 @@ window.InvitationScenes = (() => {
     })
     for (const node of $$('.hero-cue, .calendar-card, .film-card', main)) loops.observe(node)
     window.addEventListener('scroll', trackSpeed, { passive: true })
+    // Máy bật "giảm chuyển động" thì chữ và thẻ đứng sẵn tại chỗ.
+    if (quiet.matches) return
     // Phần tử nằm trong một phần tử khác cũng hiện lên thì đi cùng phần tử ngoài.
     watch($$(RISING, main).filter(node => !node.parentElement.closest(RISING)))
   }
@@ -226,15 +230,20 @@ window.InvitationScenes = (() => {
     return Math.max(0, target.getBoundingClientRect().top + window.scrollY - room)
   }
   let travelling = false
+  let wanted = null
   /* Gần thì trượt tới; xa thì một tấm lụa kéo ngang màn hình rồi mở ra ở mục mới, không bắt khách nhìn cả trang chạy qua. */
   async function travel(target) {
+    // Bấm mục khác trong lúc tấm lụa còn bay thì nhớ lấy mục bấm sau cùng, bay xong đi tiếp tới đó.
+    if (travelling) {
+      wanted = target
+      return
+    }
     const top = landing(target)
     const distance = Math.abs(top - window.scrollY)
     if (!on || distance < window.innerHeight * 1.4) {
       window.scrollTo({ top, behavior: on ? 'smooth' : 'instant' })
       return
     }
-    if (travelling) return
     travelling = true
     const silk = $('i', veil), way = top > window.scrollY ? 1 : -1
     const pull = (from, to, duration, easing) => silk.animate([{ transform: 'translateY(' + from * way + '%)' }, { transform: 'translateY(' + to * way + '%)' }], { duration, easing, fill: 'both' })
@@ -252,6 +261,8 @@ window.InvitationScenes = (() => {
     open.cancel()
     veil.style.visibility = ''
     travelling = false
+    if (wanted) travel(wanted)
+    wanted = null
   }
 
   // ---------- Xem tiếp ----------

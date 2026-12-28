@@ -47,6 +47,7 @@ const allowlist = [
   'js/effects.js',
   'js/gate.js',
   'js/space.js',
+  'js/closing.js',
   'js/invitation-motion.js',
   'assets/audio/nothings-gonna-change-my-love-lofi.mp3',
   'assets/audio/sfx-opening.mp3',

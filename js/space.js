@@ -1,5 +1,6 @@
 /*
- * Ảnh có chiều sâu: chân dung hai bạn, khu vườn ngày cưới, sảnh tiệc và ảnh lời cảm ơn thành những không gian ba chiều.
+ * Ảnh có chiều sâu: chân dung hai bạn, khu vườn ngày cưới và sảnh tiệc thành những không gian ba chiều.
+ * Các cảnh ở lời cảm ơn nằm trong js/closing.js và dùng chung cách dò chiều sâu ở đây (kit).
  * - Mỗi ảnh có một bản đồ sâu đi kèm (đuôi -sau.webp, dựng bằng art/space/build.py). WebGL2 dò từng điểm từ lớp gần tới lớp xa,
  *   nên vật ở trước che đúng vật ở sau khi góc nhìn dời đi. Chủ thiệp đổi ảnh khác thì ảnh đó không có bản đồ và đứng yên như thường.
  * - Góc nhìn dời theo vị trí của ảnh trên màn hình, theo con trỏ chuột, và tự trôi rất chậm. Khách cuộn tới đâu, ống kính tiến vào tới đó.
@@ -17,9 +18,6 @@ window.SpaceCanvas = (() => {
     'sanh-topaz-pavillon.webp': PHOTOS + 'sanh-topaz-pavillon-sau.webp',
     'sanh-topaz-pavillon-800.webp': PHOTOS + 'sanh-topaz-pavillon-sau.webp',
     'pavillon-30.jpg': PHOTOS + 'pavillon-30-sau.webp',
-    'closing.webp': PHOTOS + 'closing-sau.webp',
-    'closing-wide.webp': PHOTOS + 'closing-sau.webp',
-    'closing-mobile.webp': PHOTOS + 'closing-sau.webp',
     'garden-dusk-tall.webp': ART + 'garden-dusk-tall-sau.webp',
     'garden-dusk-wide.webp': ART + 'garden-dusk-wide-sau.webp'
   }
@@ -30,6 +28,31 @@ out vec2 spot;
 void main() {
   spot = vec2(corner.x * .5 + .5, .5 - corner.y * .5);
   gl_Position = vec4(corner, 0., 1.);
+}`
+  /*
+   * Đi từ lớp gần nhất ra xa, dừng ở lớp đầu tiên chạm mặt ảnh, rồi chia đôi bước cuối bốn lần cho mịn.
+   * Lớp xa nhất đứng yên khi ống kính tiến vào, còn khi góc nhìn dời ngang thì lớp ở mức focus đứng yên.
+   * Trả về điểm ảnh gốc (xy) và độ gần của nó (z).
+   */
+  const MARCH = `
+vec3 march(sampler2D depth, vec2 at, vec2 core, vec2 look, float dolly, float focus, float steps) {
+  vec2 near1 = (at - core) * dolly, stride = (near1 + look) / steps, here = at - near1 - look * (1. - focus);
+  float layer = 1., gap = 1. / steps, found = textureLod(depth, here, 0.).r;
+  for (float i = 0.; i < steps; i++) {
+    if (found >= layer) break;
+    layer -= gap;
+    here += stride;
+    found = textureLod(depth, here, 0.).r;
+  }
+  for (int i = 0; i < 4; i++) {
+    stride *= .5;
+    gap *= .5;
+    float side = found >= layer ? 1. : -1.;
+    here -= stride * side;
+    layer += gap * side;
+    found = textureLod(depth, here, 0.).r;
+  }
+  return vec3(here, found);
 }`
   const FRAGMENT = `#version 300 es
 precision highp float;
@@ -42,29 +65,9 @@ uniform bool lamps;
 in vec2 spot;
 out vec4 color;
 float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
-const float STEPS = 22.;
+${MARCH}
 void main() {
-  vec2 at = crop.xy + spot * crop.zw;
-  // Đi từ lớp gần nhất ra xa, dừng ở lớp đầu tiên chạm mặt ảnh, rồi chia đôi bước cuối bốn lần cho mịn.
-  // Lớp xa nhất đứng yên khi ống kính tiến vào, còn khi góc nhìn dời ngang thì lớp ở mức focus đứng yên.
-  vec2 near1 = (at - core) * dolly, stride = (near1 + look) / STEPS, here = at - near1 - look * (1. - focus);
-  float layer = 1., found = textureLod(depth, here, 0.).r;
-  for (float i = 0.; i < STEPS; i++) {
-    if (found >= layer) break;
-    layer -= 1. / STEPS;
-    here += stride;
-    found = textureLod(depth, here, 0.).r;
-  }
-  vec2 half1 = stride;
-  float gap = 1. / STEPS;
-  for (int i = 0; i < 4; i++) {
-    half1 *= .5;
-    gap *= .5;
-    float side = found >= layer ? 1. : -1.;
-    here -= half1 * side;
-    layer += gap * side;
-    found = textureLod(depth, here, 0.).r;
-  }
+  vec2 at = crop.xy + spot * crop.zw, here = march(depth, at, core, look, dolly, focus, 22.).xy;
   // Mức nét tính theo khung hình, không theo chỗ gấp khúc của bản đồ sâu, nên viền vật không bị nhòe.
   vec2 dx = dFdx(at), dy = dFdy(at);
   vec3 tone = textureGrad(photo, here, dx, dy).rgb;
@@ -93,16 +96,18 @@ void main() {
   // ---------- Dựng ----------
   function texture(gl, unit, image) {
     gl.activeTexture(gl.TEXTURE0 + unit)
-    gl.bindTexture(gl.TEXTURE_2D, gl.createTexture())
+    const made = gl.createTexture()
+    gl.bindTexture(gl.TEXTURE_2D, made)
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, image)
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE)
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE)
     gl.generateMipmap(gl.TEXTURE_2D)
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR)
+    return made
   }
-  function program(gl) {
+  function program(gl, vertex, fragment) {
     const made = gl.createProgram()
-    for (const [type, source] of [[gl.VERTEX_SHADER, VERTEX], [gl.FRAGMENT_SHADER, FRAGMENT]]) {
+    for (const [type, source] of [[gl.VERTEX_SHADER, vertex], [gl.FRAGMENT_SHADER, fragment]]) {
       const shader = gl.createShader(type)
       gl.shaderSource(shader, source)
       gl.compileShader(shader)
@@ -173,7 +178,7 @@ void main() {
       const photo = await createImageBitmap(image, image.naturalWidth > 2048 ? { resizeWidth: 2048, resizeQuality: 'high' } : undefined)
       const gl = canvas.getContext('webgl2', { alpha: false, antialias: false, depth: false, powerPreference: 'low-power', failIfMajorPerformanceCaveat: true })
       if (!gl) return false
-      const made = program(gl)
+      const made = program(gl, VERTEX, FRAGMENT)
       if (!await linked(gl, made)) return false
       gl.useProgram(made)
       gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer())
@@ -309,5 +314,5 @@ void main() {
     pointer.ty = event.clientY / innerHeight * 2 - 1
   }, { passive: true })
 
-  return Object.freeze({ mount })
+  return Object.freeze({ mount, kit: { VERTEX, MARCH, program, linked, texture, load, crop, pointer } })
 })()

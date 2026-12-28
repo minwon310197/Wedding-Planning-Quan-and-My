@@ -185,6 +185,7 @@ test('dashboard shows granted pages, admin settings and the open public invitati
     let resolve,reject
     request=new Promise((yes,no)=>{resolve=yes;reject=no})
     context.renderLaunch(host,{role,active,configured:true,pages},()=>{})
+    assert.equal(Boolean(find(host,'prewedding')),active&&role==='admin')
     assert.equal(find(host,'invitation'),undefined)
     const enabled=[...(active?pages:[])]
     if(enabled.includes('guests'))enabled.push('rsvp')

@@ -31,7 +31,7 @@ test('release is fail-closed; staging uses synthetic public configuration only',
     'js/boot.js','model.js','csv.js','room.js','js/seating-print.js','supabase-config.js','migration.js','oauth.js','sync.js',
     'invitation/api.js','js/wedding-data.js','invitation/model.js','invitation/editor.js','invitation/responses.js',
     'dashboard.js','js/view-kit.js','reference-costs.js','costs.js','expense-form.js','expenses.js','tasks.js','timeline.js',
-    'batch.js','workbook.js','stages.js','home-dates.js','admin-home.js','drafts.js','js/sync-queue.js','js/workspace.js','app.js','update.js'
+    'batch.js','workbook.js','stages.js','home-dates.js','admin-home.js','prewedding.js','drafts.js','js/sync-queue.js','js/workspace.js','app.js','update.js'
   ])
   assert.equal((html.match(/<script\b/g)||[]).length,bootScripts.length)
   assert(bootScripts.every(([,file,tagVersion,timing],i)=>files.includes(file)&&tagVersion===version&&timing===(i===0?'async':'defer')))

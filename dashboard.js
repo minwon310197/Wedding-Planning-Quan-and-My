@@ -110,7 +110,7 @@ function dashboardTile(key, page, openPage) {
   if (page.href) tile.href = page.href
 
   const image = dashboardElement('span','wd-feature-icon')
-  const glyphs={overview:'grid',guests:'users',seating:'map',tables:'table',workbook:'check',costs:'wallet',expenses:'chart',
+  const glyphs={prewedding:'camera',overview:'grid',guests:'users',seating:'map',tables:'table',workbook:'check',costs:'wallet',expenses:'chart',
     rsvp:'check','invitation-responses':'message','invitation-editor':'mail',invitation:'heart',data:'data',admin:'shield'}
   image.innerHTML=icon(glyphs[key])
   const label = dashboardElement('span', 'wd-link-label')
@@ -164,6 +164,9 @@ function renderLaunch(host, access, openPage, mountHome, invitationStatus = () =
   },true])
   group('Kế hoạch',planning)
   const invitation=group('Thiệp và phản hồi',[
+    ...(access.role==='admin'&&has('admin') ? [['prewedding',{
+      title:'Đánh giá ảnh Album Prewedding',description:'So sánh ảnh gốc với từng đợt chỉnh sửa và tổng hợp góp ý cho studio.'
+    }]] : []),
     ...(can('guests') ? [['rsvp',guestRsvpShortcut]] : []),
     ...(has('invitation-responses') ? [
       ['invitation-responses', {

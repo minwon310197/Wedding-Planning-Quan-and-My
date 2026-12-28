@@ -2,7 +2,7 @@ const workspaceGroups = [
   ['Tổng quan', [['', 'Trang chủ', 'home'], ['overview', 'Tổng quan Khách & Bàn', 'grid']]],
   ['Khách mời & Sảnh tiệc', [['guests', 'Danh sách khách mời', 'users'], ['seating', 'Sơ đồ bàn tiệc', 'map'], ['tables', 'Danh sách bàn tiệc', 'table']]],
   ['Kế hoạch & Tài chính', [['planner', 'Việc cần làm & Lịch', 'check'], ['costs', 'Danh sách chi phí', 'wallet'], ['budget', 'Biểu đồ chi phí', 'chart']]],
-  ['Thiệp và phản hồi', [['rsvp', 'RSVP & Lời chúc', 'message'], ['invitation', 'Trung tâm Thiệp cưới', 'mail']]],
+  ['Thiệp và phản hồi', [['rsvp', 'RSVP & Lời chúc', 'message'], ['invitation', 'Trung tâm Thiệp cưới', 'mail'], ['prewedding','Đánh giá ảnh Album Prewedding','camera']]],
   ['Cài đặt và quản lý', [['admin', 'Quản trị quyền truy cập', 'shield']]]
 ]
 const workspaceRoute = new Map(workspaceGroups.flatMap(([,items]) => items.map(([key,label,glyph]) => [key,{label,glyph}])))

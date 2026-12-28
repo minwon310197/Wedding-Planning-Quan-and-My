@@ -13,6 +13,7 @@ const paths={
  send:'M22 2 9 15M22 2l-7 20-6-7-7-6Z',
  sparkle:'M12 2l2.5 7.5L22 12l-7.5 2.5L12 22l-2.5-7.5L2 12l7.5-2.5Z',
  grid:'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',
+ camera:'M3 6h4l2-3h6l2 3h4v15H3z M16 13a4 4 0 1 1-8 0 4 4 0 1 1 8 0',
  users:'M15 21v-2a5 5 0 00-5-5H7a5 5 0 00-5 5v2M12.5 7a4 4 0 11-8 0 4 4 0 018 0M16 3a4 4 0 010 8M17 14q5 1 5 7',
  map:'M3 4h18v16H3zM12 4v16M9.5 8a2 2 0 1 1-4 0 2 2 0 1 1 4 0Zm9 0a2 2 0 1 1-4 0 2 2 0 1 1 4 0Zm-9 8a2 2 0 1 1-4 0 2 2 0 1 1 4 0Zm9 0a2 2 0 1 1-4 0 2 2 0 1 1 4 0Z',
  table:'M19 12a7 7 0 11-14 0 7 7 0 0114 0M10 1h4M10 23h4M1 10v4M23 10v4M3 5l2-2M19 3l2 2M3 19l2 2M19 21l2-2',
@@ -417,6 +418,16 @@ async function locateResponseGuest(row){
 }
 async function openPage(key,tableId,guestFilter){
   if(!ready())return
+  if(key==='prewedding'){
+    if(!sync.allowed(key)||!canLeaveInvitation()||!canLeaveSeating())return
+    clearView()
+    markWorkspace(key)
+    page=-6
+    const panel=dashboardElement('section')
+    $('#content').append(panel)
+    renderPrewedding(panel,sync.readPrewedding)
+    return
+  }
   if(key==='data')return openDataMenu()
   if(key==='invitation-responses')return openResponses()
   if(key==='invitation-editor')return editInvitation()

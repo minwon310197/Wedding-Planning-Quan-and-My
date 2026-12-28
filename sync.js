@@ -10,6 +10,7 @@ function createWeddingSync(config, validatePlan, request = fetch, authStore = nu
   const roleLabels={viewer:'Khách mời',maintainer:'Người chỉnh sửa',admin:'Quản trị viên'}
   function allowed(key,write=false){
     if(!access?.active||!access.configured)return false
+    if(key==='prewedding')return !write&&!!session&&access.role==='admin'&&allowed('admin')
     if(['admin','full','workbook','invitation-editor','invitation-responses'].includes(key)){
       return access.capabilities?.includes(key)??(!!session&&access.role==='admin')
     }
@@ -223,5 +224,17 @@ function createWeddingSync(config, validatePlan, request = fetch, authStore = nu
       throw Error(message)
     }finally{pending=false}
   }
-  return {status,run,allowed,readSnapshot,readWorkbook,writeSnapshot,background}
+  async function readPrewedding(round,code){
+    if(!allowed('prewedding'))throw Error('Cần quyền quản trị để xem album.')
+    const user=session
+    let file='manifest.json'
+    if(round!==undefined||code!==undefined){
+      if(!Number.isSafeInteger(round)||round<1||typeof code!=='string'||!/^[A-Za-z0-9_-]+$/.test(code))throw Error('Mã ảnh không hợp lệ.')
+      file=round+'/'+code+'.json'
+    }
+    const data=await call('/storage/v1/object/authenticated/prewedding-reviews/'+file,null,user.token)
+    if(user!==session||!allowed('prewedding'))throw Error('Quyền xem album đã thay đổi.')
+    return data
+  }
+  return {status,run,allowed,readSnapshot,readWorkbook,writeSnapshot,background,readPrewedding}
 }

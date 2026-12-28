@@ -475,13 +475,15 @@ window.InvitationEffects = (() => {
   }
   const once = build => { let made; return () => made ??= build() }
 
-  // Hai cảnh tách ảnh chỉ chạy một đường cắt và một phép dịch/phóng cho mỗi mảnh.
-  const SPLIT = { hold: 120, travel: 820, fade: 260, stagger: 32 }
+  // Khi mảnh ảnh giảm tốc gần khung thật, lớp ảnh thật đã bắt đầu hiện lên trên đó.
+  const SPLIT_HOLD = 85
+  const SPLIT_EASE = 'cubic-bezier(.42,0,.32,1)'
+  const FRAME_FADE = 'cubic-bezier(.38,0,.4,1)'
 
-  function splitPhoto(host, trigger, nodes, source, layout, arrived, buildDetails) {
-    const duration = SPLIT.hold + SPLIT.travel
-    let sheet, parts, observer, started = false
-    const motions = []
+  function splitPhoto(host, trigger, nodes, source, layout, { travel, overlap, fade, stagger = 0, arrived, buildDetails }) {
+    const handoff = SPLIT_HOLD + travel - overlap
+    let sheet, parts, observer, started = false, settled = false
+    const motions = [], details = []
 
     function finish() {
       if (!sheet) return
@@ -492,6 +494,10 @@ window.InvitationEffects = (() => {
       host.classList.remove('fx-splitting')
       sheet.remove()
       sheet = null
+      for (const motion of details) {
+        if (!settled || motion.playState === 'finished') motion.cancel()
+        else motion.finished.then(() => motion.cancel(), () => {})
+      }
       if (started) arrived?.()
     }
 
@@ -509,7 +515,7 @@ window.InvitationEffects = (() => {
         const field = { x, y, w, h }
         sheet = layer('fx-sheet', host)
         sheet.style.cssText = 'left:' + x + 'px;top:' + y + 'px;width:' + w + 'px;height:' + h + 'px'
-        const time = { delay: SPLIT.hold, duration: SPLIT.travel, easing: 'cubic-bezier(.38,0,.25,1)', fill: 'both' }
+        const time = { delay: SPLIT_HOLD, duration: travel, easing: SPLIT_EASE, fill: 'both' }
         for (const [i, { from, to }] of parts.entries()) {
           const view = make('i', 'fx-sheet-photo', sheet), image = pieces[i]
           const [big, small] = [from.picture, to.picture]
@@ -550,13 +556,13 @@ window.InvitationEffects = (() => {
       for (const motion of motions) motion.play()
       for (const { node, order = 0 } of parts) {
         motions.push(node.animate([{ opacity: 0 }, { opacity: 1 }], {
-          delay: duration + order * SPLIT.stagger, duration: SPLIT.fade, easing: 'ease-out', fill: 'both'
+          delay: handoff + order * stagger, duration: fade, easing: FRAME_FADE, fill: 'both'
         }))
       }
+      if (buildDetails) details.push(...buildDetails(handoff))
       Promise.all(motions.map(motion => motion.finished)).then(() => {
-        if (!sheet) return
+        settled = true
         finish()
-        buildDetails?.()
       }, () => {})
     }, splitVisible)
 
@@ -603,9 +609,26 @@ window.InvitationEffects = (() => {
       ], () => build().go(), framed)
       return
     }
-    splitPhoto(host, photos[0], photos, pair(), layout, () => landed(0), () => {
-      cards.forEach((card, i) => traceArch($('.portrait-frame', card), photos[i], i * 65, 720))
+    splitPhoto(host, photos[0], photos, pair(), layout, {
+      travel: 1450, overlap: 275, fade: 650, arrived: () => landed(0), buildDetails
     })
+
+    function buildDetails(handoff) {
+      const settle = (node, from, end, delay, duration) => node.animate([{ opacity: 0, transform: from }, { opacity: 1, transform: end }], {
+        delay, duration, easing: FRAME_FADE, fill: 'both'
+      })
+      return [
+        ...cards.flatMap((card, i) => {
+          const delay = handoff + i * 45
+          return [
+            settle($('.portrait-back', card), 'translateY(9px)', 'translateY(0)', delay - 40, 585),
+            ...$$('.portrait-bloom', card).map((bloom, n) => settle(bloom, 'translateY(8px) scale(.97)', 'translateY(0) scale(1)', delay + n * 50, 545)),
+            ...traceArch($('.portrait-frame', card), photos[i], delay + 145, 1100)
+          ]
+        }),
+        settle($('.portraits-amp', host), 'scale(.97)', 'scale(1)', handoff, 560)
+      ]
+    }
 
     function layout() {
       const windows = frames()
@@ -748,7 +771,7 @@ window.InvitationEffects = (() => {
     })
   }
   /*
-   * Ảnh mở đầu chia thành sáu mảnh. Khi các mảnh đã khớp với khung, ảnh album lần lượt hiện theo đường chéo.
+   * Ảnh mở đầu chia thành sáu mảnh. Ảnh album hiện theo đường chéo khi các mảnh đang lắng vào khung.
    */
   const opener = once(() => Object.assign(new Image(), { src: $('#gallery').dataset.opening }))
   // Hai gương mặt nằm ở khoảng này trên bề cao tấm ảnh.
@@ -756,7 +779,7 @@ window.InvitationEffects = (() => {
   function unfold(gallery) {
     const tiles = $$('.gallery-col .gallery-item', gallery), album = gallery.closest('.media-album'), films = $('.media-films')
     if (!gallery.dataset.opening || tiles.length !== 6 || !gallery.offsetHeight) return false
-    splitPhoto(gallery, tiles[2], tiles, opener(), layout)
+    splitPhoto(gallery, tiles[2], tiles, opener(), layout, { travel: 1630, overlap: 290, fade: 690, stagger: 57 })
     stage(gallery, null, () => { if (!tiles[3].isConnected) blossom(gallery) })
     return true
 

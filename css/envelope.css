@@ -82,7 +82,7 @@
   padding: max(1.25rem, env(safe-area-inset-top)) 0 max(1.25rem, env(safe-area-inset-bottom));
   text-align: center;
 }
-.envelope-heading { display: grid; justify-items: center; width: 100%; gap: clamp(.2rem, .8 * var(--svh), .5rem); }
+.envelope-heading { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: center; width: 100%; container-type: inline-size; gap: clamp(.2rem, .8 * var(--svh), .5rem); }
 .guest-line {
   /* Đứng lọt trong khung chỉ vàng; tên dài thì xuống hai hàng cân nhau. */
   max-width: min(27rem, 100vw - 5rem);
@@ -98,7 +98,8 @@
 }
 .guest-line .guest-name { color: var(--rose); font-weight: 700; }
 .envelope-screen .eyebrow { font-size: 1rem; }
-.envelope-title { color: var(--ink); font-size: min(9.6vw, 7.6 * var(--svh), 3.6rem); }
+.envelope-title { grid-template-columns: minmax(0, 1fr); width: 100%; color: var(--ink); font-size: min(10.6cqi, 7.6 * var(--svh), 3.6rem); }
+.envelope-title .name { max-width: 100%; margin-inline: 0; white-space: normal; overflow-wrap: anywhere; text-wrap: balance; }
 .envelope-title.is-writing .name { overflow: hidden; }
 .envelope-date {
   color: var(--ink);
@@ -348,7 +349,7 @@
 /* Máy thấp có thêm dòng tên khách: thu chữ để nút mở thiệp luôn trong tầm mắt. */
 @media (max-height: 700px) and (orientation: portrait) {
   .envelope { --w: min(80vw, 41 * var(--svh)); }
-  .envelope-heading:has(.guest-line:not([hidden])) .envelope-title { font-size: min(9.4vw, 5.6 * var(--svh)); }
+  .envelope-heading:has(.guest-line:not([hidden])) .envelope-title { font-size: min(10.6cqi, 5.6 * var(--svh)); }
   .envelope-heading:has(.guest-line:not([hidden])) + .envelope { --w: min(76vw, 36 * var(--svh)); }
   .guest-line { margin-bottom: 0; padding: .2rem 1.2rem; font-size: 1.02rem; text-wrap: balance; }
   .envelope-stage { padding-block: .8rem; }
@@ -356,10 +357,12 @@
   .envelope-bouquet.is-bottom { right: -5vw; bottom: -5vw; width: min(36vw, 40 * var(--svh)); }
 }
 @media (max-height: 560px) and (orientation: landscape) {
-  .envelope-stage { grid-template-columns: minmax(0, 1fr) auto; gap: .8rem 2.4rem; width: min(100% - 5.6rem, 62rem); padding-block: .9rem; }
+  .envelope-stage { grid-template-columns: minmax(0, 1fr) auto; gap: .8rem clamp(1rem, 3vw, 2.4rem); width: min(100% - clamp(1.6rem, 7vw, 5.6rem), 62rem); padding-block: .9rem; }
   .envelope-heading { grid-row: 1; }
-  .envelope { --w: min(42vw, 84 * var(--svh)); grid-column: 2; grid-row: 1 / span 2; align-self: center; }
-  .envelope-title { font-size: min(5.2vw, 13 * var(--svh)); }
+  .envelope-title { font-size: min(10.6cqi, 9.5 * var(--svh), 3.6rem); }
+  .envelope { --w: min(42vw, 84 * var(--svh), 34rem); grid-column: 2; grid-row: 1 / span 2; align-self: center; }
+  .envelope-actions { grid-column: 1; grid-row: 2; width: 100%; }
+  .btn-open { min-width: min(100%, 14.5rem); }
   .envelope-frame { display: none; }
   .envelope-bouquet.is-top { width: min(17vw, 38 * var(--svh)); }
   .envelope-bouquet.is-bottom { width: min(20vw, 44 * var(--svh)); }

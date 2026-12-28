@@ -1179,7 +1179,7 @@ a, button, label { -webkit-tap-highlight-color: transparent; touch-action: manip
 .finale-media picture { position: absolute; inset: -6% 0; }
 .finale-image { width: 100%; height: 100%; object-fit: cover; object-position: center 80%; }
 .finale-ambient { display: none; }
-/* Các cảnh ba chiều của js/closing.js đã thay phần hình; tấm ảnh có sẵn vẫn giữ chỗ để đo. */
+/* Canvas của js/closing.js vẽ ảnh động; tấm ảnh có sẵn vẫn giữ chỗ để đo. */
 .finale-media.is-scenic :is(picture, .finale-ambient) { visibility: hidden; }
 .finale-media::after { content: ""; position: absolute; inset: 0; background: radial-gradient(ellipse 52% 112% at 12% 50%, rgba(255, 251, 248, .97) 38%, rgba(255, 249, 246, .9) 52%, rgba(255, 249, 246, .5) 68%, rgba(255, 249, 246, .14) 84%, transparent); }
 @media (min-width: 1200px) {

@@ -1,0 +1,5 @@
+interface:
+  display_name: "Retouch ảnh cưới"
+  short_description: "Chỉnh ảnh cưới tự nhiên, giữ nét mặt và tông gốc"
+policy:
+  allow_implicit_invocation: true

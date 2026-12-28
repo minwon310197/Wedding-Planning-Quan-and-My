@@ -4,7 +4,7 @@
  * - Cô dâu & Chú rể: một tấm ảnh lớn của hai bạn, cả ảnh lẫn nẹp giấy và chỉ vàng tách đôi rồi thu về hai khung vòm (gather).
  * - Ngày cưới: đèn vườn sáng dần dọc lối đi, trời sẫm lại. Địa điểm: ảnh sảnh tiệc phủ kín tấm thẻ rồi thu về khung, lộ phần chữ bên dưới.
  * - Sổ lời chúc: cuốn sổ đang khép tự mở bìa.
- * - Album: một tấm ảnh lớn chia thành sáu mảnh, mỗi mảnh về một khung rồi hóa thành ảnh của khung đó (unfold).
+ * - Album: cả lưới ảnh hiện nhẹ tại chỗ khi khách cuộn tới.
  * - Lời cảm ơn: cứ năm giây đổi sang một cảnh ảnh cưới khác (js/closing.js).
  * - Ảnh luôn hiện đúng màu thật từ đầu tới cuối: không phủ trắng, không để tối rồi sáng lên.
  * - Chữ hiện đủ nét gần như ngay khi vào màn hình: chưa tới nửa giây, không nhòe (read). Chỉ cảnh ảnh mới diễn thong thả.
@@ -307,7 +307,6 @@ window.InvitationEffects = (() => {
     }
     const garden = $('.date-garden:not(.is-unlit)', main), hall = $('.venue-photo', main)
     if (together(main)) jobs.push(() => pair().decode().catch(() => {}))
-    if ($('#gallery', main).dataset.opening) jobs.push(() => opener().decode().catch(() => {}))
     spaces = {
       bride: face('bride'),
       groom: face('groom'),
@@ -480,7 +479,7 @@ window.InvitationEffects = (() => {
   const SPLIT_EASE = 'cubic-bezier(.42,0,.32,1)'
   const FRAME_FADE = 'cubic-bezier(.38,0,.4,1)'
 
-  function splitPhoto(host, trigger, nodes, source, layout, { travel, overlap, fade, stagger = 0, arrived, buildDetails }) {
+  function splitPhoto(host, trigger, nodes, source, layout, { travel, overlap, fade, arrived, buildDetails }) {
     const handoff = SPLIT_HOLD + travel - overlap
     let sheet, parts, observer, started = false, settled = false
     const motions = [], details = []
@@ -554,9 +553,9 @@ window.InvitationEffects = (() => {
       document.addEventListener('visibilitychange', finishWhenHidden, { once: true })
       window.WeddingMusic?.cue('page', 240)
       for (const motion of motions) motion.play()
-      for (const { node, order = 0 } of parts) {
+      for (const { node } of parts) {
         motions.push(node.animate([{ opacity: 0 }, { opacity: 1 }], {
-          delay: handoff + order * stagger, duration: fade, easing: FRAME_FADE, fill: 'both'
+          delay: handoff, duration: fade, easing: FRAME_FADE, fill: 'both'
         }))
       }
       if (buildDetails) details.push(...buildDetails(handoff))
@@ -762,56 +761,11 @@ window.InvitationEffects = (() => {
       })
     ])
   }
-  /* Album không có ảnh mở đầu: mỗi ảnh nở đều từ giữa ra tới mép khung của mình, nối nhau thành một làn sóng chéo. Không quét ngang mặt người. */
-  function blossom(gallery) {
-    const sheets = $$('.gallery-sheet', gallery).slice(0, 9), boxes = sheets.map(sheet => sheet.getBoundingClientRect())
-    return sheets.map((sheet, i) => {
-      const across = (boxes[i].left - boxes[0].left) / (boxes[i].width || 1), down = (boxes[i].top - boxes[0].top) / (boxes[i].height || 1)
-      return play(sheet, [{ clipPath: 'inset(13% 13% 13% 13% round 10px)', transform: 'scale(.97)' }, { clipPath: 'inset(-3% -8% -16% -8% round 10px)', transform: 'none' }], 1600, 120 + Math.round((across + down * 1.2) * 150), FLOW)
-    })
-  }
-  /*
-   * Ảnh mở đầu chia thành sáu mảnh. Ảnh album hiện theo đường chéo khi các mảnh đang lắng vào khung.
-   */
-  const opener = once(() => Object.assign(new Image(), { src: $('#gallery').dataset.opening }))
-  // Hai gương mặt nằm ở khoảng này trên bề cao tấm ảnh.
-  const FACES_AT = .43
-  function unfold(gallery) {
-    const tiles = $$('.gallery-col .gallery-item', gallery), album = gallery.closest('.media-album'), films = $('.media-films')
-    if (!gallery.dataset.opening || tiles.length !== 6 || !gallery.offsetHeight) return false
-    splitPhoto(gallery, tiles[2], tiles, opener(), layout, { travel: 1630, overlap: 290, fade: 690, stagger: 57 })
-    stage(gallery, null, () => { if (!tiles[3].isConnected) blossom(gallery) })
-    return true
-
-    function layout() {
-      const { width, height, top } = gallery.getBoundingClientRect(), mat = matting()
-      // Trên điện thoại sáu khung khá nhỏ, nên tấm ảnh lớn được trùm qua cả nút bên dưới, tới sát phần kế tiếp.
-      const floor = (films?.offsetHeight ? films.getBoundingClientRect().top : album.getBoundingClientRect().bottom) - top - 14
-      const tall = Math.min(innerHeight * .8, Math.max(height, floor)), w = Math.min(innerWidth - mat * 2 - 4, tall * .84), h = Math.min(tall, w * 1.5)
-      const big = { x: (width - w) / 2, y: Math.max(0, (height - h) * .15), w, h }
-      // Ảnh 2:3 phủ kín một ô, hai gương mặt luôn nằm giữa ô.
-      const cover = box => {
-        const wide = Math.max(box.w, box.h / 1.5), high = wide * 1.5
-        return { x: box.x + (box.w - wide) / 2, y: Math.min(box.y, Math.max(box.y + box.h - high, box.y + box.h / 2 - high * FACES_AT)), w: wide, h: high }
-      }
-      const whole = cover(big), spread = cover({ x: 0, y: 0, w: width, h: height }), square = [[0, 0], [0, 0], [0, 0], [0, 0]]
-      return tiles.map((node, i) => {
-        // Các khung nằm theo cột: hai khung của cột một, rồi cột hai, cột ba. Hai mảnh cạnh nhau chờm nửa pixel để không hở đường chỉ.
-        const col = i >> 1, row = i & 1, round = parseFloat(getComputedStyle($('.gallery-sheet', node)).borderTopLeftRadius) || 0
-        return {
-          node, order: col + row,
-          from: {
-            frame: { x: big.x + w / 3 * col - (col ? .5 : 0), y: big.y + h / 2 * row - row * .5, w: w / 3 + (col ? .5 : 0), h: h / 2 + row * .5, corner: square },
-            picture: whole
-          },
-          to: { frame: { ...spot(node, gallery), corner: square.map(() => [round, round]) }, picture: spread }
-        }
-      })
-    }
-  }
   function album(main) {
     const gallery = $('#gallery', main), film = $('.film-frame', main), details = $('.photo-details-film', main)
-    if (!unfold(gallery)) stage(gallery, () => blossom(gallery))
+    if (!quiet.matches) stage(gallery, () => [play(gallery, [
+      { opacity: .85, transform: 'translateY(5px)' }, { opacity: 1, transform: 'none' }
+    ], READ, 0, CRISP)])
     // Khung phim và ảnh bên trong cùng tiến lại gần thành một khối, đủ màu từ đầu; bốn ảnh nhỏ tới sau.
     if (film) stage(film.closest('.film-card'), () => [play(film.closest('.film-card'), [{ transform: 'translateY(44px) scale(.94)' }, { transform: 'none' }], 1800, 0)])
     stage(details, () => $$('img', details).map((image, i) => float(image, 1500, 420 + i * 150, 14)))

@@ -110,8 +110,6 @@ window.WEDDING_DATA = Object.freeze({
       // Ba cột độc lập theo 3 concept đồ: 0 = studio (váy trắng + vest xám), 1 = bộ đen, 2 = sân vườn (váy trắng + vest be).
       // Album thu gọn hiện 2 ảnh đầu mỗi cột.
       layout: 'concepts',
-      // Tấm ảnh lớn (tỉ lệ 2:3) hiện ra đầu tiên rồi chia thành sáu khung ảnh. Bỏ dòng này thì sáu ảnh mở ra như bình thường.
-      opening: './assets/photos/thiep-cuoi/album-mo-dau.webp',
       photos: [
         mediaPhoto('pre-06', 'Sát bên nhau', { concept: 0, objectPosition: 'center 32%' }),
         mediaPhoto('pre-21', 'Cùng cười trước ống kính', { concept: 0, objectPosition: 'center 45%' }),

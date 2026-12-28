@@ -805,7 +805,6 @@
       for (const button of $$('.media-selector', filters)) button.setAttribute('aria-pressed', String(button === selected))
       photos = collection.photos
       layout = collection.layout ?? ''
-      gallery.dataset.opening = asset(collection.opening)
       paintAlbum()
       if (switching) Scenes.restack(gallery)
       Motion.slideTo(indicator, selected)

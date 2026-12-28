@@ -333,8 +333,8 @@
 .wax-seal:enabled:active::after { transform: scale(.94); transition-duration: .12s; }
 
 /* ---------- Đang mở ---------- */
+.envelope-screen.is-opening { overflow: hidden; }
 .is-calling .seal-glow { animation-duration: .9s; }
-.is-calling .envelope-actions { opacity: .55; transition: opacity .4s; }
 .is-opening :is(.envelope, .seal-glow, .sunbeam, .leaf-shadow, .envelope-silk, .envelope-bouquet) { animation-play-state: paused; }
 .is-opening .envelope-glint { display: none; }
 .is-opening .envelope-actions { pointer-events: none; }

@@ -209,8 +209,8 @@ window.InvitationEffects = (() => {
     const hero = $('#hero', main)
     if (hero.hidden) return
     const names = $$('.hero-title .name', hero), texts = names.map(name => $('.name-text', name) ?? name)
-    // Tấm ảnh lùi rất chậm về đúng cỡ, sau đó thở nhẹ (CSS .hero.is-live .hero-photo).
-    $('.hero-photo', hero).animate([{ scale: '1.09' }, {}], { duration: 6500, easing: 'cubic-bezier(.2,.6,.25,1)' })
+    // Khi ảnh bay ra từ thư, giữ đúng khung cắt của bản sao cho tới khi giao cảnh xong.
+    if (!arriving) $('.hero-photo', hero).animate([{ scale: '1.09' }, {}], { duration: 6500, easing: 'cubic-bezier(.2,.6,.25,1)' })
     if (arriving) {
       const { lead, first, next, span } = WRITE
       for (const rule of $$('.gate-save .gate-rule', hero)) play(rule, [{ strokeDashoffset: 1 }, { strokeDashoffset: 0 }], 1500, lead, FLOW)

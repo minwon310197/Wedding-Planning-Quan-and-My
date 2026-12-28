@@ -1,27 +1,38 @@
 /*
- * Lời cảm ơn: cứ năm giây chuyển sang một ảnh cưới khác. Máy quay chỉ dịch và thu phóng
- * nguyên tấm ảnh để giữ đúng tỉ lệ khuôn mặt. Bản đồ chiều sâu chỉ để che hạt sau người và cảnh vật.
- * Ảnh cũ tan vào nền rồi ảnh mới hiện lên để gương mặt của hai cảnh không chồng lên nhau.
+ * Lời cảm ơn: cứ năm giây đổi sang một cảnh ảnh cưới khác, cảnh nào cũng là một không gian ba chiều.
+ * - Mỗi cảnh là một ảnh đôi trong album pre-wedding, tách thành hai lớp bằng art/space/closing.py: hai bạn (canh-NN-nguoi.webp) đứng trước
+ *   phông nền đã vá phần sau lưng (canh-NN-nen.webp). Nhờ vậy góc nhìn dời đi mà cây, cột, rèm sau lưng không bị kéo méo quanh viền người.
+ *   Bản đồ canh-NN-sau.webp của phông nền: đỏ là gần xa, lục là chỗ gió lay được (lá, hoa, rèm), lam là mặt nước.
+ * - Mỗi cảnh có đường máy quay riêng (move), nắng riêng (sun) và những hạt riêng (air): đom đóm, cánh hoa, bụi nắng, đốm sáng, giọt nước.
+ *   Hạt nào cũng có chỗ đứng gần hay xa thật sự, nên bay ra sau lưng hai bạn thì bị che, bay sát ống kính thì to và mờ.
+ *   Lớp hai bạn di chuyển như một mặt phẳng để giữ nguyên tỉ lệ gương mặt khi máy quay thay đổi góc nhìn.
+ * - Cảnh mới tới theo một làn gió quét chéo từ phải sang trái, mép mềm. Ảnh luôn đúng màu của nó: không phủ trắng, không để tối.
+ * - Chỉ giữ cảnh đang xem và cảnh kế tiếp trong máy. Phần này ra khỏi màn hình, thẻ trình duyệt bị ẩn hay đang mở hộp thoại thì đồng hồ dừng.
+ * - Chủ thiệp đổi ảnh cuối trong trình soạn, máy không có WebGL2, khách bật tiết kiệm dữ liệu hay ?calm=1 thì chỉ có tấm ảnh đứng yên.
  */
 'use strict';
 window.ClosingScenes = (() => {
   const calm = window.MotionChoice
   const PHOTOS = './assets/photos/thiep-cuoi/', PETALS = './assets/generated/scene-petals.webp'
-  const HOLD = 5, FADE = 1.1, LIFE = HOLD + FADE
-  const SHEETS = ['photo', 'map', 'pair'], PETAL = 3, SPARE = 4
-  const LEVELS = [2, 1.5, 1.1, .8]
+  // HOLD: từ lúc một cảnh bắt đầu hiện tới lúc cảnh kế tiếp bắt đầu hiện. FADE: quãng cảnh mới lướt qua tới khi phủ kín cảnh cũ.
+  const HOLD = 5, FADE = 1.8, LIFE = HOLD + FADE
+  // Bốn ảnh của một cảnh nằm ở ô 0..3, của cảnh kế tiếp ở ô 4..7.
+  const SHEETS = ['photo', 'map', 'pair', 'plate'], PETAL = 8, SPARE = 9
+  const LEVELS = [{ sharp: 2, steps: 22 }, { sharp: 1.5, steps: 18 }, { sharp: 1.1, steps: 14 }, { sharp: .8, steps: 9 }]
 
   /*
    * Tọa độ trong ảnh đi từ 0 tới 1, gốc ở góc trên bên trái.
    * pair: khung bao quanh hai bạn. faces: các vòng tròn [x, y, bán kính] quanh gương mặt, để hoa của trang không bay ngang.
    * far: ảnh được phóng tối đa bao nhiêu lần so với mức vừa kín khung, để cảnh rộng vẫn rộng.
-   * move: khoảng dịch ngang, dịch dọc và thu phóng của nguyên tấm ảnh.
+   * focus: độ gần của hai bạn; góc nhìn xoay quanh lớp này nên hai bạn gần như đứng yên.
+   * move: [đầu, cuối] của máy quay. x, y là quãng dời theo bề ngang và bề dọc khung nhìn, into là quãng tiến vào, zoom là phóng cả khung.
+   * sun: [x, y, độ mạnh, tầm với] của chùm nắng. dapple: nắng lay trên lá.
    * air: các lớp hạt. zone là vùng [trái, trên, phải, dưới], deep là [xa nhất, gần nhất], trên 1 là ở trước cả vật gần nhất.
    */
   const SCENES = [
     {
-      name: '26', pair: [.44, .59, .68, .87], faces: [[.465, .635, .06], [.612, .606, .06]],
-      move: { x: [.022, -.028], y: [.012, -.008], into: [.13, .3] },
+      name: '26', pair: [.44, .59, .68, .87], faces: [[.465, .635, .06], [.612, .606, .06]], focus: .27, dapple: .3,
+      move: { x: [.022, -.028], y: [.012, -.008], into: [.13, .3], zoom: [1, 1] },
       air: [
         { kind: 'firefly', count: 22, zone: [.5, .56, 1, .76], deep: [.12, .62] },
         { kind: 'firefly', count: 7, zone: [.16, .62, .56, .8], deep: [.3, .8] },
@@ -29,48 +40,48 @@ window.ClosingScenes = (() => {
       ]
     },
     {
-      name: '28', pair: [.30, .39, .76, .90], faces: [[.39, .445, .07], [.61, .43, .07]],
-      move: { x: [-.05, .045], y: [-.012, .012], into: [.05, .16] },
+      name: '28', pair: [.30, .39, .76, .90], faces: [[.39, .445, .07], [.61, .43, .07]], focus: .29, dapple: .34,
+      move: { x: [-.05, .045], y: [-.012, .012], into: [.05, .16], zoom: [1, 1] }, sun: [.05, .02, .16, 1.1],
       air: [
         { kind: 'petal', count: 26, zone: [-.1, .1, 1.1, 1], deep: [.12, 1.3], tint: .85 },
         { kind: 'bokeh', count: 7, zone: [0, .3, 1, .95], deep: [1.05, 1.5], glow: .13 }
       ]
     },
     {
-      name: '17', pair: [.16, .38, .92, .95], faces: [[.5, .445, .07], [.61, .44, .07]],
-      move: { x: [.05, -.035], y: [.01, -.01], into: [.17, .05] },
+      name: '17', pair: [.16, .38, .92, .95], faces: [[.5, .445, .07], [.61, .44, .07]], focus: .67,
+      move: { x: [.05, -.035], y: [.01, -.01], into: [.17, .05], zoom: [1, 1] }, sun: [.05, .18, .3, 1.5],
       air: [
         { kind: 'dust', count: 60, zone: [.05, .2, .95, .95], deep: [.15, 1.2] },
         { kind: 'bokeh', count: 6, zone: [.0, .25, .6, .9], deep: [.95, 1.45], glow: .1 }
       ]
     },
     {
-      name: '23', pair: [.30, .46, .79, .95], faces: [[.45, .55, .07], [.65, .51, .07]],
-      move: { x: [-.035, .035], y: [.05, -.03], into: [.04, .17] },
+      name: '23', pair: [.30, .46, .79, .95], faces: [[.45, .55, .07], [.65, .51, .07]], focus: .71, dapple: .2,
+      move: { x: [-.035, .035], y: [.05, -.03], into: [.04, .17], zoom: [1, 1] }, sun: [1.02, .12, .14, 1.2],
       air: [
         { kind: 'petal', count: 22, zone: [-.1, .3, 1.1, 1], deep: [.2, 1.35], tint: .1 },
         { kind: 'bokeh', count: 6, zone: [.1, .5, 1, 1], deep: [1.05, 1.5], glow: .15 }
       ]
     },
     {
-      name: '07', pair: [.20, .40, .84, .95], faces: [[.34, .51, .07], [.7, .44, .07]],
-      move: { x: [.03, -.03], y: [-.02, .02], into: [0, .2] },
+      name: '07', pair: [.20, .40, .84, .95], faces: [[.34, .51, .07], [.7, .44, .07]], focus: .49, dapple: .22,
+      move: { x: [.03, -.03], y: [-.02, .02], into: [0, .2], zoom: [1, 1] },
       air: [
         { kind: 'firefly', count: 40, zone: [0, .3, 1, .98], deep: [.16, 1.1] },
         { kind: 'bokeh', count: 7, zone: [0, .4, 1, 1], deep: [1.1, 1.5], glow: .11 }
       ]
     },
     {
-      name: '22', pair: [.10, .25, .82, .92], faces: [[.4, .37, .07], [.71, .35, .07]],
-      move: { x: [-.04, .04], y: [.015, -.015], into: [.16, .04] },
+      name: '22', pair: [.10, .25, .82, .92], faces: [[.4, .37, .07], [.71, .35, .07]], focus: .5, dapple: .2,
+      move: { x: [-.04, .04], y: [.015, -.015], into: [.16, .04], zoom: [1, 1] }, sun: [.38, .16, .1, .9],
       air: [
         { kind: 'petal', count: 20, zone: [-.1, .15, 1.1, 1], deep: [.15, 1.3], tint: 0 },
         { kind: 'dust', count: 26, zone: [.05, .2, .95, .9], deep: [.2, 1.2] }
       ]
     },
     {
-      name: '27', far: 1.2, pair: [.53, .53, .77, .77], faces: [[.57, .575, .04], [.69, .56, .04]],
-      move: { x: [.045, -.04], y: [-.02, .015], into: [.24, .08] },
+      name: '27', far: 1.2, pair: [.53, .53, .77, .77], faces: [[.57, .575, .04], [.69, .56, .04]], focus: .24, dapple: .3,
+      move: { x: [.045, -.04], y: [-.02, .015], into: [.24, .08], zoom: [1, 1] },
       air: [
         { kind: 'drop', count: 46, zone: [.16, .4, .28, .68], deep: [.24, .26] },
         { kind: 'glint', count: 34, zone: [.02, .575, .56, .8], deep: [.2, .3] },
@@ -78,40 +89,40 @@ window.ClosingScenes = (() => {
       ]
     },
     {
-      name: '29', pair: [.15, .24, .85, 1], faces: [[.47, .39, .08], [.6, .32, .08]],
-      move: { x: [-.045, .04], y: [.02, -.012], into: [.03, .15] },
+      name: '29', pair: [.15, .24, .85, 1], faces: [[.47, .39, .08], [.6, .32, .08]], focus: .65, dapple: .36,
+      move: { x: [-.045, .04], y: [.02, -.012], into: [.03, .15], zoom: [1, 1] }, sun: [.98, .04, .16, 1.1],
       air: [
         { kind: 'dust', count: 36, zone: [0, .15, 1, .95], deep: [.1, 1.15] },
         { kind: 'petal', count: 14, zone: [-.1, .1, 1.1, 1], deep: [.15, 1.3], tint: .35 }
       ]
     },
     {
-      name: '09', pair: [0, .32, .87, .97], faces: [[.54, .365, .07], [.52, .57, .07]],
-      move: { x: [.045, -.04], y: [-.02, .02], into: [.03, .16] },
+      name: '09', pair: [0, .32, .87, .97], faces: [[.54, .365, .07], [.52, .57, .07]], focus: .65, dapple: .36,
+      move: { x: [.045, -.04], y: [-.02, .02], into: [.03, .16], zoom: [1, 1] }, sun: [.9, .1, .13, 1],
       air: [
         { kind: 'petal', count: 20, zone: [-.1, .15, 1.1, 1], deep: [.25, 1.3], tint: .55 },
         { kind: 'bokeh', count: 8, zone: [0, .2, 1, .8], deep: [1.05, 1.5], glow: .13 }
       ]
     },
     {
-      name: '05', pair: [0, .32, .84, .97], faces: [[.59, .44, .07], [.66, .38, .07]],
-      move: { x: [-.04, .045], y: [.012, -.018], into: [.14, .03] },
+      name: '05', pair: [0, .32, .84, .97], faces: [[.59, .44, .07], [.66, .38, .07]], focus: .74, dapple: .26,
+      move: { x: [-.04, .045], y: [.012, -.018], into: [.14, .03], zoom: [1, 1] }, sun: [.62, .1, .13, 1],
       air: [
         { kind: 'dust', count: 34, zone: [0, .15, 1, .9], deep: [.15, 1.2] },
         { kind: 'petal', count: 15, zone: [-.1, .1, 1.1, 1], deep: [.2, 1.3], tint: 0 }
       ]
     },
     {
-      name: '15', pair: [0, .34, .87, .91], faces: [[.43, .46, .07], [.59, .4, .07]],
-      move: { x: [.04, -.04], y: [.03, -.02], into: [.04, .17] },
+      name: '15', pair: [0, .34, .87, .91], faces: [[.43, .46, .07], [.59, .4, .07]], focus: .67, dapple: .34,
+      move: { x: [.04, -.04], y: [.03, -.02], into: [.04, .17], zoom: [1, 1] }, sun: [.2, .02, .13, 1.1],
       air: [
         { kind: 'firefly', count: 13, zone: [0, .4, 1, .95], deep: [.2, 1.1] },
         { kind: 'petal', count: 18, zone: [-.1, .2, 1.1, 1], deep: [.25, 1.3], tint: .3 }
       ]
     },
     {
-      name: '03', pair: [.03, .31, .91, .97], faces: [[.44, .39, .07], [.53, .355, .07]],
-      move: { x: [-.035, .035], y: [-.02, .02], into: [.02, .16] },
+      name: '03', pair: [.03, .31, .91, .97], faces: [[.44, .39, .07], [.53, .355, .07]], focus: .71,
+      move: { x: [-.035, .035], y: [-.02, .02], into: [.02, .16], zoom: [1, 1] },
       air: [
         { kind: 'petal', count: 24, zone: [-.1, .1, 1.1, 1], deep: [.15, 1.35], tint: 0 },
         { kind: 'dust', count: 20, zone: [0, .55, 1, .95], deep: [.3, 1.2] }
@@ -119,39 +130,121 @@ window.ClosingScenes = (() => {
     }
   ]
 
-  const PICTURE = `#version 300 es
-precision highp float;
-uniform sampler2D photo;
-uniform vec4 view;
-uniform vec2 soft;
-uniform float fade;
-in vec2 spot;
-out vec4 color;
-void main() {
-  vec2 at = view.xy + spot * view.zw;
-  float cover = fade * smoothstep(0., soft.x, at.x) * smoothstep(0., soft.y, at.y);
-  color = vec4(texture(photo, at).rgb * cover, cover);
+  const NOISE = `
+float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float cloud(vec2 p) {
+  vec2 i = floor(p), f = fract(p);
+  f = f * f * (3. - 2. * f);
+  return mix(mix(hash(i), hash(i + vec2(1., 0.)), f.x), mix(hash(i + vec2(0., 1.)), hash(i + 1.), f.x), f.y);
 }`
-
+  // Lớp hai bạn là một ảnh đen trắng gồm hai nửa: nửa trái là viền tách, nửa phải là chiều sâu.
   const PAIR = `
 vec2 matteAt(vec2 at) { return vec2(clamp(at.x, .008, .992) * .5, at.y); }
 vec2 bodyAt(vec2 at) { return vec2(clamp(at.x, .004, .996) * .5 + .5, at.y); }`
+  const SUBJECT = `
+vec2 subjectAt(vec2 at, vec2 core, vec4 eye) {
+  return core + (at - core) * (1. - eye.w * eye.z);
+}`
+  const picture = kit => `#version 300 es
+precision highp float;
+precision highp sampler2D;
+uniform sampler2D photo0, map0, pair0, plate0, photo1, map1, pair1, plate1;
+uniform vec4 view0, view1, eye0, eye1, sun0, sun1;
+uniform vec3 more0, more1;
+uniform vec2 core0, core1;
+uniform float mixing, time, steps;
+in vec2 spot;
+out vec4 color;
+${NOISE}
+${kit.MARCH}
+${PAIR}
+${SUBJECT}
+/* view: ô nhìn trên ảnh. eye: dời ngang, dời dọc, tiến vào, lớp đứng yên. more: mép mờ bên trái, mép mờ phía trên, nắng lay trên lá. */
+struct Layers { vec3 ground, pair; float shown; };
+Layers scene(sampler2D photo, sampler2D map, sampler2D pair, sampler2D plate, vec4 view, vec4 eye, vec2 core, vec4 sun, float dapple, mat2 grain) {
+  vec2 at = view.xy + spot * view.zw, dx = grain[0] * view.zw, dy = grain[1] * view.zw;
+  vec3 hit = march(map, at, core, eye.xy, eye.z, eye.w, steps);
+  vec2 here = hit.xy, p = vec2(here.x, here.y * 1.5);
+  vec2 live = textureLod(map, here, 0.).gb;
+  if (live.x > .02) {
+    // Gió đi qua thành từng đợt chậm. Chỗ sắp lấy màu mà không phải lá thì độ lệch thu về 0, nên tường, cột và người đứng yên.
+    float gust = .65 + .35 * sin(time * .5 + p.x * 2.6 - p.y * 1.7);
+    vec2 sway = vec2(sin(p.y * 9. + time * 1.05 + sin(p.x * 5.)) + .45 * sin(p.x * 19. - time * 1.7 + p.y * 7.), .55 * cos(p.x * 11. + time * 1.25)) * .0027 * gust * live.x;
+    here += sway * smoothstep(.1, .8, textureLod(map, here + sway * 2., 0.).g);
+  }
+  if (live.y > .02) here += vec2(sin(p.y * 210. - time * 2.4 + 3. * sin(p.x * 21. + time * .7)), .4 * sin(p.x * 60. + p.y * 90. - time * 1.8)) * .0019 * live.y;
+  // Phông nền. Chỗ vốn bị hai bạn che thì lấy từ bản đã vá.
+  vec3 tone = mix(textureGrad(photo, here, dx, dy).rgb, textureGrad(plate, here, dx, dy).rgb, smoothstep(.015, .16, textureLod(pair, matteAt(here), 3.).r));
+  tone *= 1. + live.x * dapple * (cloud(p * 6.5 + vec2(time * .18, -time * .1)) * .62 + cloud(p * 15. - time * .17) * .38 - .46);
+  if (sun.z > 0.) {
+    // Chùm nắng nằm giữa ống kính và phông nền: vật ở xa bị nắng phủ nhiều, vật ở gần đứng trước chùm nắng.
+    vec2 ray = (at - sun.xy) * vec2(1., 1.5);
+    float turn = atan(ray.y, ray.x), far = length(ray);
+    float beam = smoothstep(.38, .92, cloud(vec2(turn * 6.5 + time * .06, time * .09)) * .64 + cloud(vec2(turn * 15. - time * .08, 4.)) * .36);
+    tone += vec3(1., .87, .64) * beam * sun.z * smoothstep(sun.w, .05, far) * (1. - .8 * hit.z) * (1. - .55 * dot(tone, vec3(.3, .59, .11)));
+  }
+  // Tọa độ của cả lớp người dùng chung một phép phóng. Bản đồ chỉ quyết định che khuất ở mép tóc, áo và phong cảnh.
+  vec2 stand = subjectAt(at, core, eye);
+  float zoom = 1. - eye.w * eye.z;
+  float matte = textureLod(pair, matteAt(stand), 0.).r;
+  float body = textureLod(pair, bodyAt(stand), 0.).r;
+  float occluded = smoothstep(.16, .26, hit.z - body) * (1. - smoothstep(.55, .9, matte));
+  return Layers(min(tone, 1.), textureGrad(photo, stand, dx * zoom, dy * zoom).rgb, matte * (1. - occluded));
+}
+float edge(vec4 view, vec2 soft) {
+  vec2 at = view.xy + spot * view.zw;
+  return smoothstep(0., soft.x, at.x) * smoothstep(0., soft.y, at.y);
+}
+/* Màu và độ phủ của trọn một cảnh. */
+vec4 whole(Layers made, vec4 view, vec2 soft) {
+  float cover = edge(view, soft);
+  return vec4(mix(made.ground, made.pair, made.shown) * cover, cover);
+}
+void main() {
+  // Hai cảnh chỉ được dò ở nơi thấy chúng, nên độ mịn của ảnh phải tính trước khi rẽ nhánh.
+  mat2 grain = mat2(dFdx(spot), dFdy(spot));
+  float open = -1.;
+  const float SOFT = .26, WAVE = .07;
+  if (mixing > 0.) {
+    // Một làn gió quét chéo từ góc trên bên phải, mép mềm ở phong cảnh.
+    float left = max(0., -view1.x / view1.z), pass = mix(mixing, smoothstep(0., 1., mixing), .6);
+    open = pass * (1. + SOFT + 2. * WAVE) - WAVE - (1. - spot.x) / (1. - left) * .84 - spot.y * .16;
+  }
+  float turn = open > -WAVE ? smoothstep(0., SOFT, open + WAVE * (cloud(spot * vec2(7., 5.)) * 2. - 1.)) : 0.;
+  vec4 tint;
+  if (turn <= 0.) {
+    tint = whole(scene(photo0, map0, pair0, plate0, view0, eye0, core0, sun0, more0.z, grain), view0, more0.xy);
+  } else if (turn >= 1.) {
+    tint = whole(scene(photo1, map1, pair1, plate1, view1, eye1, core1, sun1, more1.z, grain), view1, more1.xy);
+  } else {
+    Layers before = scene(photo0, map0, pair0, plate0, view0, eye0, core0, sun0, more0.z, grain);
+    Layers after = scene(photo1, map1, pair1, plate1, view1, eye1, core1, sun1, more1.z, grain);
+    // Quét qua vùng có người nhanh hơn để hai ảnh ít chồng gương mặt lên nhau.
+    float people = max(before.shown, after.shown);
+    turn = mix(turn, smoothstep(.41, .59, turn), people);
+    tint = mix(whole(before, view0, more0.xy), whole(after, view1, more1.xy), turn);
+  }
+  vec3 tone = tint.rgb;
+  float cover = tint.a;
+  color = vec4(tone + (hash(gl_FragCoord.xy) - .5) / 255. * cover, cover);
+}`
 
+  // Mỗi hạt là một ô vuông nhỏ. seed là bốn số ngẫu nhiên cố định của hạt đó.
   const KINDS = { firefly: 0, petal: 1, dust: 2, bokeh: 3, glint: 4, drop: 5 }
   const DOTS = `#version 300 es
 precision highp float;
 precision highp sampler2D;
 in vec2 corner;
 in vec4 seed;
-uniform vec4 view, zone;
-uniform vec2 deep, size;
-uniform vec3 face0, face1;
+uniform vec4 view, eye, zone;
+uniform vec2 core, deep, size;
 uniform float time, unit;
 uniform highp int kind;
-out vec2 face, here;
+out vec2 face, here, subject;
 out float layer, blur, light;
 flat out float leaf;
 const float TAU = 6.2832;
+${SUBJECT}
 void main() {
   layer = mix(deep.x, deep.y, seed.z);
   vec2 p = mix(zone.xy, zone.zw, seed.xy);
@@ -193,13 +286,14 @@ void main() {
     px = 1.3 + 1.4 * seed.w;
     light = smoothstep(0., .1, go) * smoothstep(1., .8, go) * .9;
   }
-  // Không hạt nào bay ngang gương mặt.
-  light *= smoothstep(.75, 1.5, distance(vec2(p.x, p.y * 1.5), vec2(face0.x, face0.y * 1.5)) / face0.z) * smoothstep(.75, 1.5, distance(vec2(p.x, p.y * 1.5), vec2(face1.x, face1.y * 1.5)) / face1.z);
   px *= unit;
   float c = cos(turn), s = sin(turn);
   vec2 off = mat2(c, s, -s, c) * (corner * vec2(1., thin));
-  vec2 pos = (p - view.xy) / view.zw + off * px / size;
+  // Chỗ hạt hiện ra trên khung nhìn khi nó đứng ở lớp layer (ngược với phép dò trong march).
+  vec2 at = (p - layer * core * eye.z - eye.xy * (eye.w - layer)) / (1. - min(.9, layer * eye.z));
+  vec2 pos = (at - view.xy) / view.zw + off * px / size;
   here = p + off * px / size * view.zw;
+  subject = subjectAt(view.xy + pos * view.zw, core, eye);
   face = corner;
   gl_Position = vec4(pos.x * 2. - 1., 1. - pos.y * 2., 0., 1.);
 }`
@@ -208,19 +302,24 @@ precision highp float;
 precision highp sampler2D;
 uniform sampler2D map, pair, petals;
 uniform vec2 soft;
+uniform vec3 face0, face1;
 uniform float fade, tint, glow;
 uniform highp int kind;
-in vec2 face, here;
+in vec2 face, here, subject;
 in float layer, blur, light;
 flat in float leaf;
 out vec4 color;
 ${PAIR}
+float clearFace(vec3 head) {
+  return smoothstep(.75, 1.5, length((subject - head.xy) * vec2(1., 1.5)) / head.z);
+}
 void main() {
   // Vật nào trong ảnh ở gần hơn hạt này thì che hạt lại.
   vec2 at0 = clamp(here, 0., 1.);
-  float wall = max(textureLod(map, at0, 0.).r, textureLod(pair, bodyAt(at0), 0.).r * textureLod(pair, matteAt(at0), 0.).r);
+  float body = textureLod(pair, bodyAt(subject), 0.).r * textureLod(pair, matteAt(subject), 0.).r;
+  float wall = max(textureLod(map, at0, 0.).r, body);
   float seen = layer > 1. ? 1. : 1. - smoothstep(layer - .03, layer + .04, wall);
-  float power = fade * light * seen * smoothstep(0., soft.x, here.x) * smoothstep(0., soft.y, here.y), r = length(face);
+  float power = fade * light * seen * clearFace(face0) * clearFace(face1) * smoothstep(0., soft.x, here.x) * smoothstep(0., soft.y, here.y), r = length(face);
   if (power < .004) discard;
   if (kind == 1) {
     vec2 at = face * .5 + .5;
@@ -258,9 +357,10 @@ void main() {
     const kit = window.SpaceCanvas?.kit, api = { ready: Promise.resolve(false), open: () => {} }
     if (!kit || calm.matches || navigator.connection?.saveData || !/\/closing[^/]*$/.test(image.currentSrc || image.src)) return api
     const wide = window.matchMedia('(min-width: 821px)'), words = host.parentElement.querySelector('.finale-content')
-    let canvas, gl, art, dots, level = 0, W = 0, H = 0, under = 0
+    let canvas, gl, art, dots, level = 0, W = 0, H = 0, middle = 0, under = 0
     let now = null, next = null, turn = 0, busy = false, failed = 0
     let clock = 0, opened = -1, begun = false, seen = false, frame = 0, last = 0, lastY = 0, moving = 0, counted = 0, late = 0
+    const hand = { x: 0, y: 0 }
 
     // ---------- Dựng ----------
     const places = (made, names) => Object.fromEntries(names.map(name => [name, gl.getUniformLocation(made, name)]))
@@ -269,9 +369,9 @@ void main() {
       const scene = SCENES[index], first = index === 0
       const url = first ? image.currentSrc : wide.matches ? PHOTOS + 'canh-' + scene.name + '.webp' : PHOTOS + 'bo-anh/pre-' + scene.name + '.webp'
       const part = name => file(PHOTOS + 'canh-' + scene.name + '-' + name + '.webp')
-      const [photo, map, pair] = await Promise.all([file(url), part('sau'), part('nguoi')])
+      const [photo, map, pair, plate] = await Promise.all([file(url), part('sau'), part('nguoi'), part('nen')])
       const made = { scene, index, born: 0 }
-      for (const [name, source] of Object.entries({ photo, map, pair })) {
+      for (const [name, source] of Object.entries({ photo, map, pair, plate })) {
         // Tệp thô được giải nén ngoài luồng chính (thẻ img thì không), rồi nạp mỗi ảnh ở một khung hình, để không khựng.
         let bitmap = await createImageBitmap(source)
         if (bitmap.width > 2048) {
@@ -325,10 +425,11 @@ void main() {
     function fit() {
       measure()
       if (!gl || !W || !H) return
-      const scale = Math.min(Math.max(1, window.devicePixelRatio || 1), LEVELS[level])
+      const scale = Math.min(Math.max(1, window.devicePixelRatio || 1), LEVELS[level].sharp)
       canvas.width = Math.round(W * scale)
       canvas.height = Math.round(H * scale)
       for (const made of [now, next]) if (made) place(made)
+      middle = host.getBoundingClientRect().top + scrollY + H / 2
       if (now) draw()
     }
 
@@ -341,11 +442,11 @@ void main() {
       gl = canvas.getContext('webgl2', { alpha: true, premultipliedAlpha: true, antialias: false, depth: false, powerPreference: 'low-power', failIfMajorPerformanceCaveat: true })
       if (!gl) return false
       gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true)
-      const programs = [kit.program(gl, kit.VERTEX, PICTURE), kit.program(gl, DOTS, GLOW)]
+      const programs = [kit.program(gl, kit.VERTEX, picture(kit)), kit.program(gl, DOTS, GLOW)]
       for (const made of programs) if (!await kit.linked(gl, made)) return gl = null, false
       const [first, second] = programs
-      art = { made: first, at: places(first, ['photo', 'view', 'soft', 'fade']), array: gl.createVertexArray() }
-      dots = { made: second, at: places(second, ['map', 'pair', 'petals', 'view', 'zone', 'face0', 'face1', 'deep', 'size', 'time', 'unit', 'kind', 'soft', 'fade', 'tint', 'glow']), array: gl.createVertexArray() }
+      art = { made: first, at: places(first, [...SHEETS.flatMap(name => [name + 0, name + 1]), 'view0', 'view1', 'eye0', 'eye1', 'sun0', 'sun1', 'more0', 'more1', 'core0', 'core1', 'mixing', 'time', 'steps']), array: gl.createVertexArray() }
+      dots = { made: second, at: places(second, ['map', 'pair', 'petals', 'view', 'eye', 'zone', 'face0', 'face1', 'core', 'deep', 'size', 'time', 'unit', 'kind', 'soft', 'fade', 'tint', 'glow']), array: gl.createVertexArray() }
       const feed = (made, name, width, values, each = 0) => {
         const spot = gl.getAttribLocation(made, name)
         gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer())
@@ -360,7 +461,7 @@ void main() {
       feed(second, 'corner', 2, [-1, -1, 1, -1, -1, 1, 1, 1])
       feed(second, 'seed', 4, Array.from({ length: 64 * 4 }, Math.random), 1)
       gl.useProgram(first)
-      gl.uniform1i(art.at.photo, 0)
+      for (const i of [0, 1]) SHEETS.forEach((name, unit) => gl.uniform1i(art.at[name + i], unit + i * 4))
       gl.useProgram(second)
       gl.uniform1i(dots.at.map, 1)
       gl.uniform1i(dots.at.pair, 2)
@@ -375,6 +476,7 @@ void main() {
       new ResizeObserver(fit).observe(host)
       new IntersectionObserver(([entry]) => {
         seen = entry.isIntersecting
+        if (seen) middle = entry.boundingClientRect.top + scrollY + entry.boundingClientRect.height / 2
         wake()
       }, { rootMargin: '10% 0px' }).observe(host)
       // Từ đây canvas lo toàn bộ phần hình. Tấm ảnh có sẵn ẩn đi để không lộ ra ở chỗ mép ảnh tan vào nền.
@@ -392,48 +494,58 @@ void main() {
     }
 
     // ---------- Vẽ ----------
+    /* Máy quay của một cảnh ở tuổi này. Đi đều suốt cảnh, chỉ hơi chậm lại ở hai đầu, nên lúc chuyển cảnh không bị khựng. */
     function camera(made) {
-      const { scene: { move, pair }, view } = made
-      const along = swell(clamp((clock - made.born) / LIFE, 0, 1))
-      const grow = made.opening ? swell(clamp((clock - opened) / 2.4, 0, 1)) : 1
+      const { scene: { move, pair, focus }, view, index } = made, age = clock - made.born
+      const t = clamp(age / LIFE, 0, 1), along = t - Math.sin(t * Math.PI * 2) / (Math.PI * 2) * .4
+      // Lần đầu tới nơi, chiều sâu lớn dần từ không, để ảnh không giật khi canvas thay tấm ảnh phẳng.
+      const grow = index === 0 && made.opening ? swell(clamp((clock - opened) / 3.4, 0, 1)) : 1
+      const offset = clamp((middle - scrollY - innerHeight / 2) / innerHeight, -1.1, 1.1)
       const at = name => lerp(...move[name], along)
-      const zoom = 1 + at('into') * .18 * grow
-      const anchor = [(pair[0] + pair[2]) / 2, lerp(pair[1], pair[3], .45)]
-      const [width, height] = [view[2] / zoom, view[3] / zoom]
-      const x = anchor[0] + (view[0] - anchor[0]) / zoom + at('x') * .32 * grow
-      const y = anchor[1] + (view[1] - anchor[1]) / zoom + at('y') * .32 * grow
-      return [
-        clamp(x, Math.min(0, view[0]), Math.max(view[0], 1 - width)),
-        clamp(y, Math.min(0, view[1]), Math.max(view[1], 1 - height)),
-        width, height
-      ]
+      const zoom = lerp(1, at('zoom'), grow), core = [(pair[0] + pair[2]) / 2, lerp(pair[1], pair[3], .45)]
+      const box = [core[0] - (core[0] - view[0]) / zoom, core[1] - (core[1] - view[1]) / zoom, view[2] / zoom, view[3] / zoom]
+      return {
+        box, core,
+        eye: [(at('x') - hand.x * .022) * Math.min(1, box[2]) * grow, (at('y') + offset * .022 - hand.y * .01) * box[3] * grow, Math.max(0, at('into') - offset * .05) * grow, focus]
+      }
     }
     function draw() {
-      const { at } = art, made = next && turn >= .5 ? next : now
-      const box = camera(made), fade = turn > 0 ? swell(Math.abs(1 - 2 * turn)) : 1
+      const { at } = art, pair = [now, next && turn > 0 ? next : now], poses = pair.map(camera)
       gl.viewport(0, 0, canvas.width, canvas.height)
       gl.useProgram(art.made)
       gl.bindVertexArray(art.array)
       gl.disable(gl.BLEND)
-      for (const [unit, name] of SHEETS.entries()) {
-        gl.activeTexture(gl.TEXTURE0 + unit)
-        gl.bindTexture(gl.TEXTURE_2D, made[name])
-      }
-      gl.uniform4f(at.view, ...box)
-      gl.uniform2f(at.soft, ...made.soft)
-      gl.uniform1f(at.fade, fade)
+      pair.forEach((made, i) => {
+        const { box, core, eye } = poses[i], { scene, soft } = made
+        lay(made, i * 4)
+        gl.uniform4f(at['view' + i], ...box)
+        gl.uniform4f(at['eye' + i], ...eye)
+        gl.uniform2f(at['core' + i], ...core)
+        gl.uniform4f(at['sun' + i], ...(scene.sun ?? [0, 0, 0, 1]))
+        gl.uniform3f(at['more' + i], ...soft, scene.dapple ?? 0)
+      })
+      gl.uniform1f(at.mixing, pair[1] === now ? 0 : turn)
+      gl.uniform1f(at.time, clock)
+      gl.uniform1f(at.steps, LEVELS[level].steps)
       gl.drawArrays(gl.TRIANGLES, 0, 3)
-      const opening = made.opening ? swell(clamp((clock - opened) / 2.4, 0, 1)) : 1
-      sprinkle(made, box, fade * opening)
+      sprinkle(now, poses[0], turn > 0 ? 1 - swell(clamp(turn * 1.5, 0, 1)) : now.opening ? swell(clamp((clock - opened) / 2.4, 0, 1)) : 1)
+      if (pair[1] !== now) sprinkle(next, poses[1], swell(clamp(turn * 1.7 - .7, 0, 1)))
     }
-    function sprinkle(made, box, fade) {
+    const lay = (made, from) => SHEETS.forEach((name, i) => {
+      gl.activeTexture(gl.TEXTURE0 + from + i)
+      gl.bindTexture(gl.TEXTURE_2D, made[name])
+    })
+    function sprinkle(made, { box, core, eye }, fade) {
       if (fade <= 0) return
       const { at } = dots, { scene, soft } = made
       gl.useProgram(dots.made)
       gl.bindVertexArray(dots.array)
       gl.enable(gl.BLEND)
       gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA)
+      lay(made, 0)
       gl.uniform4f(at.view, ...box)
+      gl.uniform4f(at.eye, ...eye)
+      gl.uniform2f(at.core, ...core)
       gl.uniform2f(at.size, W, H)
       scene.faces.forEach((face, i) => gl.uniform3f(at['face' + i], ...face))
       gl.uniform2f(at.soft, ...soft)
@@ -469,7 +581,7 @@ void main() {
       wake()
     }
     const announce = made => onScene(made.scene, () => {
-      const { left, top } = host.getBoundingClientRect(), [x, y, w, h] = camera(made)
+      const { left, top } = host.getBoundingClientRect(), [x, y, w, h] = made.view
       return { left: left - x / w * W, top: top - y / h * H, width: W / w, height: H / h }
     })
     function advance() {
@@ -478,11 +590,10 @@ void main() {
       if (age > .8) prepare()
       if (next && !turn && age >= HOLD) {
         next.born = clock
+        announce(next)
       }
       if (next && (turn || age >= HOLD)) {
-        const progress = clamp((clock - next.born) / FADE, .0001, 1)
-        if (turn < .5 && progress >= .5) announce(next)
-        turn = progress
+        turn = clamp((clock - next.born) / FADE, .0001, 1)
         if (turn < 1) return
         release(now)
         now = next
@@ -499,12 +610,14 @@ void main() {
       const gap = time - last, dt = Math.min(.12, gap / 1000)
       last = time
       if (document.querySelector('dialog[open]')) return
+      hand.x += (kit.pointer.tx - hand.x) * Math.min(1, dt * 3)
+      hand.y += (kit.pointer.ty - hand.y) * Math.min(1, dt * 3)
       clock += dt
       advance()
       draw()
       pace(gap)
     }
-    /* Máy không theo kịp thì giảm độ phân giải của canvas. */
+    /* Máy không theo kịp thì vẽ thưa điểm ảnh và dò ít bước hơn. */
     function pace(gap) {
       if (gap > 400) return
       counted += 1
@@ -525,7 +638,7 @@ void main() {
     document.addEventListener('visibilitychange', wake)
 
     api.ready = build().catch(() => false)
-    /* Khách đã tới nơi: bắt đầu chuyển động và chạy đồng hồ đổi cảnh. */
+    /* Khách đã tới nơi: chiều sâu lớn dần và đồng hồ đổi cảnh bắt đầu chạy. */
     api.open = () => {
       if (opened >= 0) return
       opened = clock

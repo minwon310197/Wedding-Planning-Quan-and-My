@@ -2072,7 +2072,7 @@
   const waiting = []
 
   /*
-   * Trong lúc khách ngắm phong bì, trang nội dung được bày sẵn phía sau (visibility: hidden),
+   * Trong lúc khách ngắm phong bì, trang nội dung được bày sẵn bên dưới lớp phong bì,
    * mỗi khung hình một cảnh. Đến khi mở thư thì gần như không còn việc gì chen vào chuyển động.
    */
   function layOutNext() {
@@ -2093,19 +2093,19 @@
   }
 
   function activateContent() {
+    screen.inert = true
     screen.hidden = true
-    document.body.classList.remove('is-flying')
     main.inert = false
     $('#quickNav').hidden = !$('#quickNav a:not([hidden])')
     $('#toTop').hidden = false
     if (!preview) main.focus({ preventScroll: true })
+    window.GateCanvas?.start()
   }
 
   /* Trả về true khi ảnh bìa nằm ngay đầu trang, tức là có chỗ cho tấm ảnh trong thư bay về. */
-  function reveal(arriving = false) {
+  function reveal(arriving = false, hasFlight = false) {
     for (const scene of waiting.splice(0)) scene.classList.remove('is-waiting')
     screen.classList.add('is-leaving')
-    screen.inert = true
     splash.hidden = true
     main.hidden = false
     main.inert = arriving
@@ -2114,11 +2114,10 @@
     const target = hash && /^#[\w-]+$/.test(hash) ? $(hash) : null
     const deepLink = Boolean(target && main.contains(target) && !target.closest('[hidden]'))
     const atCover = !deepLink && Array.from(main.children).find(scene => !scene.hidden) === $('#hero')
-    document.body.classList.toggle('is-flying', arriving && atCover)
-    document.body.classList.remove('is-sealed', 'is-primed')
+    document.body.classList.remove('is-sealed')
     document.body.classList.add('is-revealed')
     Motion.measure(main)
-    Motion.enter(main, arriving && atCover)
+    Motion.enter(main, hasFlight && atCover)
     if (!arriving) activateContent()
     if (deepLink) {
       // WebKit chốt vị trí liên kết sau khi bỏ khóa cuộn của phong bì.
@@ -2147,7 +2146,7 @@
       await Promise.all([envelopeShown, Promise.race([letterLoaded, pause(3000)])])
       screen.classList.remove('is-calling')
       window.WeddingMusic?.cue('opening')
-      await Motion.playOpening(screen, () => reveal(true))
+      await Motion.playOpening(screen, hasFlight => reveal(true, hasFlight))
     } catch (error) {
       console.error('Không chạy được hiệu ứng mở thiệp', error)
       if (!screen.classList.contains('is-leaving')) {

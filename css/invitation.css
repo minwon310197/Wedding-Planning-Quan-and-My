@@ -12,7 +12,7 @@ html {
   scroll-padding-top: 1rem;
   -webkit-text-size-adjust: 100%;
 }
-html:has(> body:is(.is-sealed, .is-flying)) { overflow: hidden; }
+html:has(> body.is-sealed) { overflow: hidden; }
 body {
   margin: 0;
   min-height: calc(100 * var(--svh));
@@ -212,8 +212,6 @@ a, button, label { -webkit-tap-highlight-color: transparent; touch-action: manip
   padding: min(2.4rem, 3 * var(--svh)) 3vw;
   isolation: isolate;
 }
-/* Lớp che phong bì trong lúc giao cảnh, sau đó tan vào nền lụa cùng màu. */
-.hero::before { content: ""; position: absolute; inset: 0; z-index: -2; background: var(--dawn); opacity: 0; }
 .hero-media { position: relative; grid-area: 1 / 1; width: var(--photo-w); aspect-ratio: 5 / 7; }
 .hero-frame { position: absolute; inset: 0; overflow: hidden; border-radius: var(--radius-lg); background: var(--sky-100); box-shadow: 0 40px 70px -34px rgba(52, 80, 122, .7); }
 .hero-photo { position: absolute; inset: -3%; translate: calc(var(--px, 0) * 7px) calc(var(--py, 0) * 6px); }
@@ -320,7 +318,7 @@ a, button, label { -webkit-tap-highlight-color: transparent; touch-action: manip
 .is-gate .hero-photo { --near: 1.03; inset: 0; scale: var(--near); }
 .is-gate .hero-frame img { object-position: 50% 50%; }
 /* Bản sao ảnh bìa bay ra từ phong bì (js/invitation-motion.js). */
-.hero-flyer { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.hero-flyer { position: fixed; z-index: 61; pointer-events: none; }
 .gate-wind { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 
 /* Lớp chữ của bản in: SAVE OUR DATE, tên hai bạn (Pinyon Script), chữ lồng Q M. */
@@ -436,13 +434,9 @@ a, button, label { -webkit-tap-highlight-color: transparent; touch-action: manip
 }
 
 /*
- * Khoảnh khắc thiệp vừa mở. Nội dung nằm trên phong bì trong lúc giao cảnh: tấm ảnh trong thư
- * bay về đúng chỗ ảnh bìa (playOpening), nền dâng lên phía sau, lời mời hiện dần từ trên xuống.
+ * Khi bản sao ảnh bay về bìa, phong bì tan dần để hiện nội dung bên dưới.
  * Lớp chữ trên ảnh, kể cả tên hai bạn, được viết ra bằng ánh sáng trong js/effects.js.
  */
-.is-sealed:not(.is-primed) .invitation { visibility: hidden; }
-.is-arriving .invitation { z-index: 61; }
-.is-arriving .hero::before { animation: dawn-veil 2.3s .1s ease-in-out both; }
 /* .hero-rise và .after-hero do prepare() trong js/invitation-motion.js gắn. Đừng thay bằng "*": mỗi lần bật .is-arriving trình duyệt sẽ phải tính lại kiểu cho cả trang. */
 .is-arriving .after-hero { animation: fade-in .5s .7s both; }
 .is-arriving .hero .hero-rise { animation: rise-in 1.4s calc(1.2s + var(--n, 0) * .12s) var(--ease-silk) both; }
@@ -464,8 +458,6 @@ a, button, label { -webkit-tap-highlight-color: transparent; touch-action: manip
 @keyframes hover { from { transform: translate(-4px, 6px) rotate(-3deg); } to { transform: translate(5px, -8px) rotate(3deg); } }
 @keyframes drift-in { from { opacity: 0; translate: var(--from); } }
 @keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
-/* Phong bì được gỡ đi sau khoảng 1,3 giây, nên lớp che chỉ cần giữ tới đó. */
-@keyframes dawn-veil { 0%, 100% { opacity: 0; } 37%, 78% { opacity: 1; } }
 /* Nét vẽ đi cùng stroke-dasharray: 1 1.2. Bắt đầu ở 1.06, không phải 1, để đầu nét bo tròn không để lại một chấm khi chưa vẽ. */
 @keyframes draw { from { stroke-dashoffset: 1.06; } to { stroke-dashoffset: 0; } }
 @keyframes rise-in { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }

@@ -14,6 +14,15 @@ window.InvitationMotion = (() => {
   const OUT = 'cubic-bezier(.19,.84,.24,1)'
   const SOFT = 'cubic-bezier(.45,.05,.2,1)'
   const wait = ms => new Promise(resolve => setTimeout(resolve, ms))
+  // WebKit có thể báo kết thúc muộn khi bộ vẽ bị gián đoạn. Chặn thời gian chờ ở các nhịp giao cảnh.
+  function waitForMotions(motions) {
+    const end = Math.max(...motions.map(motion => motion.effect.getComputedTiming().endTime))
+    let timeout
+    return Promise.race([
+      Promise.allSettled(motions.map(motion => motion.finished)),
+      new Promise(resolve => { timeout = setTimeout(resolve, end + 350) })
+    ]).finally(() => clearTimeout(timeout))
+  }
   // Bản đồ gió của ảnh cổng cho js/gate.js.
   const WIND = './assets/photos/thiep-cuoi/anh-cong-gio.webp'
   const DEPTH = './assets/photos/thiep-cuoi/anh-cong-sau.webp'
@@ -200,8 +209,6 @@ window.InvitationMotion = (() => {
     }
     Scenes.enter(main, arriving && !reduced.matches)
     floatHero(main)
-    // Đang mở thư thì playOpening() gọi sau, khi tấm ảnh đã bay về tới bìa.
-    if (!arriving || reduced.matches) window.GateCanvas?.start()
     Effects.enter(main, arriving && !reduced.matches)
   }
 
@@ -277,8 +284,6 @@ window.InvitationMotion = (() => {
       pen.fillRect(0, 0, area.width, area.height)
     }
     canvas.setAttribute('aria-hidden', 'true')
-    canvas.style.opacity = 0
-    frame.after(canvas)
     flyer = canvas
   }
 
@@ -378,9 +383,9 @@ window.InvitationMotion = (() => {
     const mark = $('.splash-mark', splash)
     const text = $('.splash-text', splash)
     const leave = (node, time, delay = 0) => node.animate([{ opacity: getComputedStyle(node).opacity }, { opacity: 0 }],
-      { duration: time, delay, easing: 'ease-in', fill: 'both' }).finished.catch(() => {})
+      { duration: time, delay, easing: 'ease-in', fill: 'both' })
     if (reduced.matches) {
-      await Promise.all([leave(mark, 180), leave(text, 180)])
+      await waitForMotions([leave(mark, 180), leave(text, 180)])
       splash.hidden = true
       return
     }
@@ -400,7 +405,7 @@ window.InvitationMotion = (() => {
       { transform: 'translate(' + (to.left + to.width / 2 - from.left - from.width / 2) + 'px,' +
         (to.top + to.height / 2 - from.top - from.height / 2) + 'px) scale(' + to.width / (from.width * .88) + ')' }
     ], { duration: 780, easing: SOFT, fill: 'both' })
-    const landed = leave(mark, 300, 560)
+    const landed = waitForMotions([leave(mark, 300, 560)])
 
     show('.envelope', { opacity: 0 }, 460, 220, 'ease-out')
     show('.envelope', { translate: '0 40px', scale: '.94' }, 1050, 140)
@@ -424,9 +429,11 @@ window.InvitationMotion = (() => {
     show('.envelope-date, .envelope-lunar', { opacity: 0, translate: '0 12px' }, 800, 860)
       .forEach((motion, i) => motion.effect.updateTiming({ delay: 860 + i * 90 }))
     show('.envelope-actions', { opacity: 0, translate: '0 18px' }, 800, 760)
+    const entered = waitForMotions(entrance)
     await landed
     splash.hidden = true
-    await Promise.allSettled(entrance.map(motion => motion.finished))
+    await entered
+    for (const motion of entrance) motion.cancel()
     title.classList.remove('is-writing')
   }
 
@@ -511,65 +518,54 @@ window.InvitationMotion = (() => {
     play('.envelope-glow', lift + 420, 1000, 'ease-in-out', { opacity: 0 }, { opacity: 1 })
     // Thiệp trượt ra, viền vàng bắt sáng.
     const slide = play(card, BEAT.card, 1350, 'cubic-bezier(.4,0,.1,1)', { transform: 'translateY(0)' }, { transform: 'translateY(' + rise.toFixed(1) + 'px)' })
+    const raised = waitForMotions([slide])
     play('.card-sheen i', BEAT.card + 520, 1100, 'ease-in-out', { transform: 'translateX(-140%) skewX(-16deg)' }, { transform: 'translateX(330%) skewX(-16deg)' })
 
     // Vụn vàng bật ra khỏi dấu sáp, rồi hoa và vàng dâng lên từ miệng thư theo tấm thiệp.
     const seal = part('.wax-seal').getBoundingClientRect()
     at(BEAT.loosen).then(() => petals?.burst(seal.left + seal.width / 2, seal.top + seal.height / 2, 20, { power: .5, spread: 1, reach: seal.width * .3, gold: 1 }))
-    await at(lift + 200)
-    // Màn phong bì còn che kín, nên bỏ khóa trang nội dung ngay từ đây: việc này bắt trình duyệt tính lại kiểu cho cả trang.
-    document.body.classList.add('is-primed')
     for (const [ms, amount] of [[lift + 520, 12], [BEAT.card + 180, 15], [BEAT.card + 620, 15], [BEAT.card + 1000, 10]]) {
       await at(ms)
       petals?.burst(center, mouth, amount, { power: .84, spread: .34, reach: width * .32, gold: .6 })
     }
     // Hai sợi sáng rời miệng thư, tìm tới chỗ tên hai bạn đúng lúc chữ bắt đầu được viết.
     Effects.kindle(center, mouth, width, BEAT.bloom + 230 - (performance.now() - opened))
-    await slide.finished.catch(() => {})
+    await raised
     // Để khách đọc trọn hai bên lề thiệp rồi mới phóng tấm ảnh qua vùng chữ.
     await at(BEAT.bloom + 60)
     const fade = play('.card-monogram, .card-copy', 0, 170, 'ease-in', { opacity: 1 }, { opacity: 0 })
-    await fade.finished.catch(() => {})
+    await waitForMotions([fade])
 
-    // Tấm ảnh trong thư lớn dần thành ảnh bìa, dải voan bay chéo qua che đường nối giữa hai cảnh.
+    // Bản sao bay trên phong bì. Ảnh thật giữ nguyên vị trí và luôn sẵn để lộ ra khi phong bì tan.
     const picture = part('.card-photo')
     const from = picture.getBoundingClientRect()
-    const flies = handOver()
-    const leaving = 820
-    Effects.unveil(260)
-    play('.envelope', 0, leaving, 'ease-in-out', { opacity: 1, translate: '0 0', scale: '1' }, { opacity: 0, translate: '0 ' + (width * .16).toFixed(0) + 'px', scale: '1.12' })
-    const frame = $('.hero-frame'), plane = flyer ?? frame
-    const to = plane.getBoundingClientRect(), long = 1350
-    if (!flies || !from.width || !to.width || !$('#cardPhoto').naturalWidth) {
-      if (flyer) {
-        releaseFlyer(flyer)
-        flyer = null
-      }
-      await screen.animate([{ opacity: 1 }, { opacity: 0 }], { duration: leaving, easing: 'ease-in-out', fill: 'both' }).finished.catch(() => {})
-      if (flies) window.GateCanvas?.start()
-      return
-    }
-    const flight = plane.animate([
-      { transform: 'translate(' + (from.left + from.width / 2 - to.left - to.width / 2).toFixed(2) + 'px,' +
-        (from.top + from.height / 2 - to.top - to.height / 2).toFixed(2) + 'px) scale(' + (from.width / to.width).toFixed(4) + ')' },
-      { transform: 'none' }
-    ], { duration: long, easing: 'cubic-bezier(.5,.02,.14,1)', fill: 'backwards' })
-    picture.style.visibility = 'hidden'
-    if (!flyer) {
-      await flight.finished.catch(() => {})
-      window.GateCanvas?.start()
-      return
-    }
-    // Chỉ hiện ảnh thật sau khi bản sao đã tới đúng vị trí và kích thước.
     const copy = flyer
     flyer = null
-    copy.style.opacity = 1
-    const covered = frame.animate([{ opacity: 0 }, { opacity: 0 }], { duration: long, fill: 'both' })
-    await flight.finished.catch(() => {})
-    covered.cancel()
-    await copy.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 340, easing: 'ease-in-out', fill: 'both' }).finished.catch(() => {})
-    releaseFlyer(copy)
-    window.GateCanvas?.start()
+    const canFly = Boolean(copy && from.width && from.height && slide.playState === 'finished')
+    const fadeOut = (node, duration, delay = 0) => node.animate([{ opacity: 1 }, { opacity: 0 }],
+      { duration, delay, easing: 'ease-in-out', fill: 'both' })
+    try {
+      const atCover = handOver(canFly)
+      const to = $('.hero-frame').getBoundingClientRect()
+      if (!canFly || !atCover || !to.width || !to.height) {
+        await waitForMotions([fadeOut(screen, 480)])
+        return
+      }
+      const long = 1350
+      Object.assign(copy.style, { left: to.left + 'px', top: to.top + 'px', width: to.width + 'px', height: to.height + 'px' })
+      document.body.append(copy)
+      const flight = copy.animate([
+        { transform: 'translate(' + (from.left + from.width / 2 - to.left - to.width / 2).toFixed(2) + 'px,' +
+          (from.top + from.height / 2 - to.top - to.height / 2).toFixed(2) + 'px) scale(' +
+          (from.width / to.width).toFixed(4) + ',' + (from.height / to.height).toFixed(4) + ')' },
+        { transform: 'none' }
+      ], { duration: long, easing: 'cubic-bezier(.5,.02,.14,1)', fill: 'backwards' })
+      picture.style.visibility = 'hidden'
+      Effects.unveil(260)
+      await waitForMotions([flight, fadeOut(screen, 490, long - 140), fadeOut(copy, 300, long + 50)])
+    } finally {
+      if (copy) releaseFlyer(copy)
+    }
   }
 
   return Object.freeze({ prepare, measure, enter, soften, dressNames, loadEnvelope, loadLetter, paperUrls,

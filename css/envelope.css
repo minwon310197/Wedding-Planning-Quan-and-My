@@ -18,7 +18,6 @@
     radial-gradient(ellipse 70% 52% at 50% 60%, #fff 0, rgba(255, 255, 255, 0) 72%),
     linear-gradient(152deg, #f6e0e0 0, #fcf1ee 30%, #fffbf8 50%, #e6eff8 72%, #cadeee 100%);
 }
-.envelope-screen.is-leaving { pointer-events: none; }
 .envelope-screen:not(.is-ready) [data-late] { display: none; }
 
 .envelope-scenery { position: fixed; inset: 0; overflow: hidden; pointer-events: none; }
@@ -333,7 +332,7 @@
 .wax-seal:enabled:active::after { transform: scale(.94); transition-duration: .12s; }
 
 /* ---------- Đang mở ---------- */
-.envelope-screen.is-opening { overflow: hidden; }
+.envelope-screen.is-opening { overflow: hidden; touch-action: none; }
 .is-calling .seal-glow { animation-duration: .9s; }
 .is-opening :is(.envelope, .seal-glow, .sunbeam, .leaf-shadow, .envelope-silk, .envelope-bouquet) { animation-play-state: paused; }
 .is-opening .envelope-glint { display: none; }

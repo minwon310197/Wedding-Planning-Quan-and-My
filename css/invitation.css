@@ -1491,11 +1491,11 @@ a, button, label { -webkit-tap-highlight-color: transparent; touch-action: manip
 .fx-sheet > i { inset: 0; }
 .fx-sheet-shade, .fx-sheet-cast { box-shadow: 0 44px 60px -34px rgba(52, 80, 122, .7); }
 .theatre .fx-sheet-cast { box-shadow: 0 18px 24px -16px rgba(52, 80, 122, .55); }
-.gallery .fx-sheet-cast { box-shadow: 0 20px 34px -22px rgba(52, 80, 122, .6); }
 /* Tấm ảnh lớn mở đầu album nằm dưới các khung thật nhưng trên nút "Xem tất cả". */
 .gallery > .fx-sheet { z-index: 0; }
-#gallery:has(> .fx-sheet) { z-index: 2; }
-#gallery:has(> .fx-sheet) .gallery-item { --iris: radial-gradient(closest-side, #000 50%, transparent) 50% / 290% 290% no-repeat; -webkit-mask: var(--iris); mask: var(--iris); }
+.gallery.fx-splitting { z-index: 2; }
+.gallery.fx-splitting .gallery-item,
+.portraits.fx-splitting :is(.portrait-photo, .portrait-back, .portrait-bloom, .portraits-amp) { opacity: 0; }
 .fx-sheet-line { background: var(--line); }
 .fx-sheet-mat { background: #fffdfa; }
 .fx-sheet img { max-width: none; object-fit: cover; transform-origin: 0 0; }

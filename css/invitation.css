@@ -963,9 +963,9 @@ a, button, label { -webkit-tap-highlight-color: transparent; touch-action: manip
 .paired .field textarea { min-height: 5.4rem; padding-block: .5rem; line-height: 1.5; }
 .paired .choice span { min-height: 44px; padding: .3rem .5rem; border-radius: 10px; }
 .paired .form .btn { min-height: 48px; padding-block: .5rem; }
-/* Số người và nhà trai, nhà gái: câu hỏi bên trái, lựa chọn bên phải cùng một hàng. float bỏ cách vẽ riêng của legend để nó xếp được vào lưới. */
-.paired :is(#guestCountField, #sideField):not([hidden]) { display: grid; grid-template-columns: 6.4rem minmax(0, 1fr); align-items: center; gap: .6rem; }
-.paired :is(#guestCountField, #sideField) > legend { float: left; margin: 0; line-height: 1.3; }
+/* Trên màn hình rộng, đặt nhãn Số người cạnh hàng lựa chọn. */
+.paired #guestCountField:not([hidden]) { display: grid; grid-template-columns: 6.4rem minmax(0, 1fr); align-items: center; gap: .6rem; }
+.paired #guestCountField > legend { float: left; margin: 0; line-height: 1.3; }
 .paired #guestCountField small { display: block; }
 .paired #guestCountField .choices { gap: .35rem; }
 .paired #guestCountField .choice span { padding-inline: 0; }
@@ -973,11 +973,6 @@ a, button, label { -webkit-tap-highlight-color: transparent; touch-action: manip
 @media (max-width: 1000px) {
   .paired #guestCountField:not([hidden]) { grid-template-columns: minmax(0, 1fr); gap: .35rem; }
   .paired #guestCountField small { display: inline; }
-}
-/* Máy rất hẹp: bớt cột câu hỏi để hai chữ "Nhà Trai", "Nhà Gái" không tràn ô. */
-@media (max-width: 345px) {
-  .paired #sideField:not([hidden]) { grid-template-columns: 4.6rem minmax(0, 1fr); gap: .4rem; }
-  .paired #sideField .choice span { padding-inline: 0; font-size: .86rem; white-space: nowrap; }
 }
 /* Đang xem lại hoặc đã trả lời thì không nhắc xác nhận sớm nữa. */
 .paired .rsvp-grid:has(:is(.rsvp-review, .rsvp-done):not([hidden])) .lead { display: none; }

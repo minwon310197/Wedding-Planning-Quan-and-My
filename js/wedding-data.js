@@ -30,7 +30,6 @@ const meetingPhotos = [
   mediaPhoto('quen-08', 'My dưới cối xay gió', { ratio: 3 / 4 }),
   mediaPhoto('quen-05', 'Tấm ảnh lấy liền', { ratio: 3 / 4 }),
   mediaPhoto('quen-07', 'Chung một chiếc ô', { ratio: 3 / 4 }),
-  mediaPhoto('quen-10', 'My ngắm trời chiều', { ratio: 4 / 3 }),
   mediaPhoto('quen-09', 'Dạo phố buổi tối', { ratio: 4 / 3 }),
   mediaPhoto('quen-11', 'Bên bến cảng', { ratio: 3 / 4 }),
   mediaPhoto('quen-12', 'Trên bãi biển', { ratio: 4 / 3 }),
@@ -41,11 +40,8 @@ const meetingPhotos = [
 
 const proposalPhotos = [
   mediaPhoto('hon-01', 'Quân và My trong buổi tối cầu hôn', { ratio: 3 / 4 }),
-  mediaPhoto('hon-03', 'My bên bàn tối', { ratio: 4 / 3 }),
   mediaPhoto('hon-02', 'Hoa hồng và tấm bảng nhỏ trên bàn', { ratio: 3 / 4 }),
   mediaPhoto('hon-08', 'Chiếc nhẫn trên bó hoa', { ratio: 3 / 4 }),
-  mediaPhoto('hon-05', 'Nhẫn đã trên tay', { ratio: 3 / 4 }),
-  mediaPhoto('hon-06', 'Chiếc nhẫn nhìn gần', { ratio: 3 / 4 }),
   mediaPhoto('hon-07', 'My ôm bó hoa', { ratio: 844 / 1500 }),
   mediaPhoto('hon-04', 'Cùng ăn tối bên sông', { ratio: 3 / 4 }),
   mediaPhoto('hon-09', 'My dưới dàn đèn', { ratio: 844 / 1500 }),
@@ -194,7 +190,7 @@ window.WEDDING_DATA = Object.freeze({
       objectPosition: '56% 70%',
       core: [.56, .44],
       tone: 'sky',
-      items: [...meetingPhotos.slice(0, 3), mediaClip('quen-clip', 'Quân và My tự quay', { ratio: 3 / 4 }), ...meetingPhotos.slice(3)]
+      items: meetingPhotos
     },
     {
       title: 'Cầu hôn',
@@ -203,7 +199,7 @@ window.WEDDING_DATA = Object.freeze({
       objectPosition: '62% 70%',
       core: [.6, .46],
       tone: 'letter',
-      items: [...proposalPhotos.slice(0, 3), mediaClip('hon-clip', 'Khoảnh khắc cầu hôn'), ...proposalPhotos.slice(3)]
+      items: [...proposalPhotos.slice(0, 2), mediaClip('hon-clip', 'Khoảnh khắc cầu hôn'), ...proposalPhotos.slice(2)]
     },
     {
       title: 'Đính hôn',
@@ -224,8 +220,7 @@ window.WEDDING_DATA = Object.freeze({
       layout: 'concepts',
       items: [
         ...preweddingPhotos,
-        mediaClip('pre-clip-den', 'Một nụ hôn lên má', { concept: 1, at: 2 }),
-        mediaClip('pre-clip-ghe', 'Nghỉ chân giữa buổi chụp', { concept: 1, at: 6 }),
+        mediaClip('pre-clip-ghe', 'Nghỉ chân giữa buổi chụp', { concept: 1, at: 4 }),
         mediaClip('pre-clip-vuon', 'Điệu nhảy dưới tán hoa đỏ', { concept: 2, at: 3 })
       ]
     }

@@ -18,6 +18,13 @@
 
   const splash = $('#splash')
 
+  // Viền quanh nút đang chọn chỉ hiện khi khách đi bằng bàn phím (css: .has-keys). Gõ chữ vào ô nhập không tính.
+  const byKeys = on => document.documentElement.classList.toggle('has-keys', on)
+  addEventListener('keydown', event => {
+    if (event.key === 'Tab' || (/^(Arrow|Enter| )/.test(event.key) && !event.target.closest?.('input, textarea, select'))) byKeys(true)
+  }, true)
+  addEventListener('pointerdown', () => byKeys(false), true)
+
   function showNotice(message, retry) {
     splash.hidden = true
     notice.hidden = false
@@ -474,7 +481,7 @@
     }
     window.LoveStory.mount({
       host: $('#chapters'), chapters, source: albumImage, soften: Motion.soften, petals: Petals, music: () => window.WeddingMusic,
-      cover: { drape: Scenes.drape, undrape: Scenes.undrape },
+      cover: { wash: Scenes.wash, drape: Scenes.drape, undrape: Scenes.undrape },
       // Mục Album đang tắt thì khách chỉ thấy bốn ảnh bìa, không mở được bộ ảnh.
       openable: !custom || !model.siteHidden(publication).includes('album')
     })

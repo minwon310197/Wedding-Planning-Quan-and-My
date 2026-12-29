@@ -1,12 +1,12 @@
 /*
  * Album Love story: bốn chương, mỗi chương một ảnh bìa, bấm vào thì mở cả bộ ảnh và phim của chương đó.
  * - Trong trang (#album): bốn ảnh bìa là bốn cánh của một tấm bình phong. Khách cuộn tới thì bình phong từ từ mở ra (js/effects.js gọi unfold).
- * - Phòng ảnh (#room): ảnh bìa bay từ cánh bình phong lên đầu phòng, đáp xuống thì mép ảnh tan vào nền lụa và chiều sâu của ảnh lớn dần lên.
+ * - Phòng ảnh (#room): ảnh bìa lớn dần từ cánh bình phong lên đầu phòng, mép tan vào nền lụa ngay trên đường đi, rồi chiều sâu của ảnh lớn dần lên.
  *   Hai bên bình phong dạt ra như cửa lùa. Đóng phòng thì ảnh bay về đúng cánh của nó.
  * - Lưới ảnh giữ đúng tỉ lệ thật của từng tấm, không cắt. Các hàng tự chia sao cho cao gần bằng nhau và khít hai mép (split).
  *   Chương Pre-wedding giữ ba cột theo ba concept, cột ngắn trôi chậm hơn nên ba cột cùng kết thúc.
  * - Đoạn phim ngắn tự chạy không tiếng trong ô khi nằm trong màn hình. Bấm vào ảnh hay phim nào thì xem lớn ở js/photo-viewer.js.
- * - Cuối mỗi chương là ảnh bìa của chương kế; bấm vào thì chính tấm ảnh đó lớn lên thành đầu chương mới.
+ * - Cuối mỗi chương là ảnh bìa của chương kế. Sang chương khác thì một dải lụa mép mềm kéo qua màn hình, chương mới hiện ra sau dải lụa đó (unveil).
  */
 'use strict';
 window.LoveStory = (() => {
@@ -35,10 +35,6 @@ window.LoveStory = (() => {
     line.setAttribute('d', path)
     svg.append(line)
     return svg
-  }
-  const amount = items => {
-    const films = items.filter(item => item.video || item.link).length, photos = items.length - films
-    return [photos && photos + ' ảnh', films && films + ' video'].filter(Boolean).join(' · ')
   }
   const clock = seconds => Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0')
 
@@ -77,7 +73,7 @@ window.LoveStory = (() => {
     if (open) {
       node.type = 'button'
       node.setAttribute('aria-haspopup', 'dialog')
-      node.setAttribute('aria-label', chapter.title + ': xem ' + amount(chapter.items).replace(' · ', ' và '))
+      node.setAttribute('aria-label', 'Xem chương ' + chapter.title)
     }
     image.alt = open ? '' : chapter.title
     image.decoding = 'async'
@@ -88,9 +84,9 @@ window.LoveStory = (() => {
     face.append(image)
     words.append(el('span', 'chapter-title', chapter.title))
     if (open) {
-      const count = el('span', 'chapter-count', amount(chapter.items))
-      count.append(icon('M5 12h13m-5-5 5 5-5 5'))
-      words.append(count)
+      const more = el('span', 'chapter-more')
+      more.append(icon('M5 12h13m-5-5 5 5-5 5'))
+      words.append(more)
       node.addEventListener('click', () => open(index, node))
     }
     node.append(face, words)
@@ -200,7 +196,7 @@ window.LoveStory = (() => {
       const words = el('div', 'room-words'), title = el('h2', 'room-title', chapter.title), gallery = el('div', 'room-gallery')
       node.dataset.side = index % 2 ? 'right' : 'left'
       silk.setAttribute('aria-hidden', 'true')
-      cover.drape(silk, chapter.tone)
+      cover.wash(silk, chapter.tone)
       image.alt = ''
       image.src = $('.chapter-photo', panels[index]).currentSrc || $('.chapter-photo', panels[index]).src
       image.style.objectPosition = chapter.position
@@ -217,7 +213,9 @@ window.LoveStory = (() => {
       const items = chapter.items, shots = items.map((item, i) => i && tile(chapter, item, i)).filter(Boolean)
       const live = new Set()
       let resting = false
-      const made = { node, chapter, index, image, frame, words, gallery, shots }
+      const sheet = el('div', 'room-sheet')
+      sheet.append(node)
+      const made = { node, sheet, silk, chapter, index, image, frame, words, gallery, shots }
       made.tileAt = i => $('[data-photo="' + i + '"]', node)
       frame.addEventListener('click', () => viewer.open(items.filter(entry => !entry.link), 0, { tileAt: made.tileAt }))
 
@@ -337,7 +335,7 @@ window.LoveStory = (() => {
         made.aim = () => aim(preview, chapters[next].core)
         label.append(el('span', 'room-next-lead', 'Xem tiếp'), el('span', 'room-next-title', chapters[next].title))
         button.append(pane, label)
-        button.addEventListener('click', () => turnTo(next, { image: preview, pane }))
+        button.addEventListener('click', () => turnTo(next, 'up'))
         lead.append(button)
       } else {
         const back = el('button', 'btn btn-outline', 'Quay lại thiệp')
@@ -358,29 +356,112 @@ window.LoveStory = (() => {
         for (const observer of [size, watching, seen]) observer.disconnect()
         for (const film of $$('video', node)) film.removeAttribute('src')
         made.space?.close()
-        node.remove()
+        sheet.remove()
       }
       return made
     }
 
-    // ---------- Ảnh bìa bay ----------
+    // ---------- Từ ảnh bìa vào phòng và ngược lại ----------
     /*
-     * Bản sao của ảnh bìa bay từ from tới to rồi tan đi, để lộ tấm ảnh thật nằm đúng chỗ đó với mép đã hòa vào nền lụa.
-     * from và to: { frame, picture } đo bằng PhotoViewer.pictureIn.
+     * Ảnh bìa lớn dần từ from tới to; cả hai là { frame, picture } đo bằng PhotoViewer.pictureIn. Hai bản sao chồng khít cùng đi một đường:
+     * bản mép gọn đúng như cánh bình phong, và bản mép tan vào lụa đúng như đầu chương (melted là khung có sẵn mặt nạ đó).
+     * Bản này nhường cho bản kia ngay trên đường đi, nên không lúc nào khách thấy một khung chữ nhật cứng nằm trên nền lụa.
      */
-    async function fly(image, from, to, { duration, corner = [4, 0], melt = 700, lifted, landed }) {
-      const copy = el('img', 'room-flyer'), rest = to.picture
-      copy.alt = ''
-      copy.src = image.currentSrc || image.src
-      Object.assign(copy.style, { left: rest.x + 'px', top: rest.y + 'px', width: rest.w + 'px', height: rest.h + 'px' })
-      dialog.append(copy)
-      const motion = copy.animate([Viewer.poseAt(from, rest, corner[0]), Viewer.poseAt(to, rest, corner[1])], { duration, easing: GLIDE, fill: 'both' })
-      // Ảnh rời chỗ rất chậm ở quãng đầu, đủ để bản sao hiện chồng lên rồi chữ và viền của chỗ cũ mới khuất.
-      if (lifted) done(copy.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 170, easing: 'ease-out' })).then(lifted)
+    async function fly(image, from, to, { duration, melted, closing, corner = [4, 0], lifted, landed }) {
+      const rest = closing ? from : to, box = rest.picture, look = getComputedStyle(melted)
+      const copy = className => {
+        const node = el('img', 'room-flyer ' + className)
+        node.alt = ''
+        node.src = image.currentSrc || image.src
+        Object.assign(node.style, { left: box.x + 'px', top: box.y + 'px', width: box.w + 'px', height: box.h + 'px' })
+        dialog.append(node)
+        return node
+      }
+      const soft = copy('is-soft'), crisp = copy('is-crisp')
+      // Mặt nạ của đầu chương, đặt đúng chỗ của khung trên tấm ảnh, thêm hai mép bên cũng tan.
+      const { x, y, w, h } = rest.frame, sides = 'linear-gradient(90deg, transparent, #000 9%, #000 91%, transparent)'
+      const mask = (look.maskImage && look.maskImage !== 'none' ? look.maskImage : look.webkitMaskImage) + ', ' + sides
+      for (const name of ['mask', 'webkitMask']) {
+        soft.style[name + 'Image'] = mask
+        soft.style[name + 'Size'] = w + 'px ' + h + 'px'
+        soft.style[name + 'Position'] = x - box.x + 'px ' + (y - box.y) + 'px'
+        soft.style[name + 'Repeat'] = 'no-repeat'
+      }
+      soft.style.webkitMaskComposite = 'source-in'
+      soft.style.maskComposite = 'intersect'
+      const poses = [Viewer.poseAt(from, box, corner[0]), Viewer.poseAt(to, box, corner[1])]
+      const time = { duration, easing: GLIDE, fill: 'both' }, motion = soft.animate(poses, time)
+      crisp.animate(poses, time)
+      crisp.animate(closing ? [{ opacity: 0 }, { opacity: 0, offset: .3 }, { opacity: 1, offset: .72 }, { opacity: 1 }]
+        : [{ opacity: 1 }, { opacity: 1, offset: .16 }, { opacity: 0, offset: .56 }, { opacity: 0 }], { duration, fill: 'both' })
+      if (lifted) requestAnimationFrame(() => requestAnimationFrame(lifted))
       await done(motion)
-      landed?.()
-      if (melt) await done(copy.animate([{ opacity: 1 }, { opacity: 0 }], { duration: melt, easing: 'ease-in-out', fill: 'forwards' }))
-      copy.remove()
+      await landed?.()
+      soft.remove()
+      if (closing) await done(crisp.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 340, easing: 'ease-in-out', fill: 'forwards' }))
+      crisp.remove()
+    }
+
+    // ---------- Từ chương này sang chương khác ----------
+    /*
+     * Hai chương trôi cùng một hướng như một cuộn tranh lụa, chỗ giáp nhau là một dải mềm. way là hướng trôi: 'up' lên trên, 'left' sang trái, 'right' sang phải.
+     * Tấm lụa (sheet) mang mặt nạ và đi trọn màn hình theo edge; trang bên trong (node) trượt ngược lại, nên ảnh mới chỉ đi nửa đường (fresh) và về chỗ
+     * trước khi mép mềm qua hết: không lúc nào lộ mép thẳng của ảnh. Chương cũ (past) cũng chỉ trôi khi mép của nó đã nằm sau dải lụa.
+     * Đi từ khung “Xem tiếp” thì tấm ảnh trong khung ấy nở dần thành ảnh đầu chương: hai lớp ảnh luôn trùng khít nhau.
+     * Mọi thứ chỉ đổi transform, mặt nạ không vẽ lại, nên điện thoại chạy nhẹ.
+     */
+    const SWEEP = 1200, STEPS = 60
+    async function unveil(made, old, way) {
+      const up = way === 'up', span = up ? stage.clientHeight : stage.clientWidth, sign = way === 'right' ? -1 : 1
+      const band = Math.round(span * (up ? .3 : .36))
+      const { sheet, node, frame, image } = made, gleam = el('i', 'room-gleam')
+      const preview = up && $('.room-next-window img', old.node), shared = preview?.naturalWidth && image.naturalWidth
+      const near = shared && Viewer.pictureIn(preview).picture, far = shared && Viewer.pictureIn(image).picture
+      const middle = box => [box.x + box.w / 2, box.y + box.h / 2]
+      const drift = shared ? Math.min(.8, Math.max(.2, (middle(near)[1] - middle(far)[1]) / span)) * span : span * .5
+
+      const time = { duration: SWEEP, fill: 'both' }, move = by => 'translate' + (up ? 'Y' : 'X') + '(' + (by * sign).toFixed(2) + 'px)'
+      const track = Array.from({ length: STEPS + 1 }, (_, i) => {
+        const run = 1 - (1 - i / STEPS) ** 1.4, edge = span - (span + band) * run * run * (3 - 2 * run)
+        const fresh = drift * Math.max(0, edge / span) ** 1.6
+        return { edge, fresh, past: up ? drift - fresh : drift * Math.max(0, (span - edge) / span - .85 * band / span) ** 1.4 }
+      })
+      const slide = (target, pose) => target.animate(track.map(at => ({ transform: pose(at) })), time)
+      // Đưa tấm ảnh nằm trong target từ chỗ của near sang chỗ của far, tính cả quãng trang đang trôi.
+      const along = (target, own, shift) => {
+        const box = target.getBoundingClientRect(), drawn = box.width / target.offsetWidth, pivot = middle({ x: box.left, y: box.top, w: box.width, h: box.height }), hold = middle(own), from = middle(near), to = middle(far)
+        return at => {
+          const done = 1 - at.fresh / drift, scale = (near.w + (far.w - near.w) * done) / own.w
+          const [x, y] = [0, 1].map(axis => from[axis] + (to[axis] - from[axis]) * done - pivot[axis] - scale * (hold[axis] - pivot[axis]))
+          return 'translate(' + x.toFixed(2) + 'px,' + (y + shift(at)).toFixed(2) + 'px) scale(' + scale * drawn + ')'
+        }
+      }
+      const poses = shared && [along(preview, near, at => at.past), along(frame, far, at => -at.fresh)]
+
+      const inset = by => ({ up: by + 'px 0 0 0', left: '0 0 0 ' + by + 'px', right: '0 ' + by + 'px 0 0' })[way]
+      const fall = [[0, 0], [.18, .05], [.36, .2], [.54, .48], [.72, .79], [.88, .96], [1, 1]].map(([at, much]) => 'rgba(0,0,0,' + much + ') ' + Math.round(at * band) + 'px').join(', ')
+      sheet.style.inset = inset(-band)
+      node.style.inset = inset(band)
+      sheet.style.webkitMaskImage = sheet.style.maskImage = 'linear-gradient(' + { up: '180deg', left: '90deg', right: '270deg' }[way] + ', ' + fall + ')'
+      gleam.dataset.way = way
+      gleam.style.setProperty('--band', band + 'px')
+      stage.append(gleam)
+
+      // Nền lụa của chương cũ đứng yên tại chỗ, chỉ ảnh và chữ trôi.
+      const motions = [slide(sheet, at => move(at.edge + band)), slide(node, at => move(at.fresh - at.edge - band)), slide(gleam, at => move(at.edge + band)), slide(old.sheet, at => move(-at.past)), slide(old.silk, at => move(at.past))]
+      if (shared) motions.push(slide(preview, poses[0]), slide(frame, poses[1]))
+      else frame.animate([{ transform: 'scale(1.09)' }, { transform: 'none' }], { duration: SWEEP + 750, easing: 'cubic-bezier(.2,.65,.2,1)', fill: 'backwards' })
+      gleam.animate([{ opacity: 0 }, { opacity: 1, offset: .25 }, { opacity: 1, offset: .5 }, { opacity: 0, offset: .8 }, { opacity: 0 }], time)
+      // Chữ của chương cũ tan trước khi chữ mới tới, để hai dòng không chồng lên nhau.
+      for (const part of [old.words, $('.room-next-words', old.node)]) part?.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 240, easing: 'ease-out', fill: 'forwards' })
+      // Màn hình rộng: ảnh hai chương nằm hai bên, ảnh cũ tan vào lụa trước khi trôi ngang qua chỗ của ảnh mới.
+      if (!up && old.frame.offsetWidth < span * .8) old.frame.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 430, delay: 90, easing: 'ease-in-out', fill: 'forwards' })
+
+      await done(motions[0])
+      gleam.remove()
+      for (const target of [sheet, node]) target.style.inset = ''
+      sheet.style.webkitMaskImage = sheet.style.maskImage = ''
+      for (const motion of motions) motion.cancel()
     }
 
     function mark(index) {
@@ -393,41 +474,47 @@ window.LoveStory = (() => {
       if (now) thread.style.setProperty('--at', now.offsetLeft + now.offsetWidth / 2 + 'px')
     }
 
-    /* Dựng chương mới lên trên chương đang mở. from là tấm ảnh khách vừa bấm; không có thì ảnh bìa hiện tại chỗ. */
-    async function present(index, from, lifted) {
+    /* Mở một chương. from là ảnh bìa khách vừa bấm (chưa có chương nào đang mở), way là hướng kéo lụa khi đang ở chương khác. */
+    async function present(index, { from, way, lifted } = {}) {
       const old = page, made = build(index), start = from && Viewer.pictureIn(from.image, from.pane)
       page = made
-      stage.append(made.node)
+      // Chương mới nằm ngoài tầm nhìn cho tới khi ảnh đầu chương sẵn sàng.
+      made.sheet.style.visibility = 'hidden'
+      stage.append(made.sheet)
       mark(index)
       made.show()
+      if (!calm.matches) await made.image.decode().catch(() => {})
+      made.sheet.style.visibility = ''
+      if (!old || calm.matches) cover.drape(made.silk, made.chapter.tone)
       if (calm.matches) {
         old?.free()
         return made.words.firstChild.focus({ preventScroll: true })
       }
-      await made.image.decode().catch(() => {})
-      const silk = $('.room-silk', made.node), side = index > (old?.index ?? -1) ? 1 : -1
-      const words = Array.from(made.words.children)
-      silk.animate([{ opacity: 0 }, { opacity: 1 }], { duration: start ? 620 : 480, easing: 'ease-in-out', fill: 'backwards' })
-      if (!quiet.matches) words.forEach((line, i) => line.animate([{ opacity: 0, transform: 'translateY(14px)' }, { opacity: 1, transform: 'none' }], { duration: 560, delay: 200 + i * 90, easing: CRISP, fill: 'backwards' }))
-      $('.room-foot', made.node).animate([{ opacity: 0 }, { opacity: 1 }], { duration: 500, delay: 300, fill: 'backwards' })
+      const rise = (delay, by = 14) => {
+        if (!quiet.matches) Array.from(made.words.children).forEach((line, i) => line.animate([{ opacity: 0, transform: 'translateY(' + by + 'px)' }, { opacity: 1, transform: 'none' }], { duration: 640, delay: delay + i * 90, easing: CRISP, fill: 'backwards' }))
+      }
       if (old) {
-        for (const part of [old.words, old.gallery, old.frame]) part.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 320, easing: 'ease-in', fill: 'forwards' })
-        // Chữ của lời mời xem tiếp khuất trước khi tên chương mới hiện, để hai dòng cùng chữ không nằm cạnh nhau.
-        $('.room-foot', old.node).animate([{ opacity: 1 }, { opacity: 0 }], { duration: 160, easing: 'ease-in', fill: 'forwards' })
-      }
-      if (start) {
-        // Lưới ảnh hiện sau khi ảnh bìa đã bay qua khỏi chỗ của nó.
-        made.gallery.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 520, delay: 480, easing: 'ease-out', fill: 'backwards' })
-        made.frame.style.visibility = 'hidden'
-        await fly(made.image, start, Viewer.pictureIn(made.image, made.frame), { duration: 940, lifted, landed: () => {
-          made.frame.style.visibility = ''
-          made.deepen()
-        } })
+        rise(way === 'up' ? 460 : 520)
+        await unveil(made, old, way)
+        // Lớp lụa động chỉ có một, chuyển sang chương mới khi chương cũ đã khuất hẳn.
+        cover.drape(made.silk, made.chapter.tone)
+        old.free()
       } else {
-        await done(made.frame.animate([{ opacity: 0, transform: 'translateX(' + side * 36 + 'px)' }, { opacity: 1, transform: 'none' }], { duration: 760, delay: 80, easing: CRISP, fill: 'backwards' }))
-        made.deepen()
+        const appear = (target, duration, delay) => target.animate([{ opacity: 0 }, { opacity: 1 }], { duration, delay, easing: 'ease-in-out', fill: 'backwards' })
+        appear(made.silk, 560, 0)
+        appear(made.gallery, 560, 520)
+        appear($('.room-foot', made.node), 500, 520)
+        // Tên chương hiện khi ảnh đã đi qua khỏi chỗ của chữ.
+        rise(460)
+        if (start) {
+          made.frame.style.visibility = 'hidden'
+          await fly(made.image, start, Viewer.pictureIn(made.image, made.frame), { duration: 980, melted: made.frame, lifted, landed: () => {
+            made.frame.style.visibility = ''
+            return done(made.frame.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 260, easing: 'ease-in-out' }))
+          } })
+        } else await done(appear(made.frame, 700, 80))
       }
-      old?.free()
+      made.deepen()
       made.words.firstChild.focus({ preventScroll: true })
     }
 
@@ -454,16 +541,16 @@ window.LoveStory = (() => {
       part(index, true)
       if (!calm.matches) $('.room-bar', dialog).animate([{ opacity: 0, transform: 'translateY(-16px)' }, { opacity: 1, transform: 'none' }], { duration: 560, delay: 160, easing: CRISP, fill: 'backwards' })
       const from = { image: $('.chapter-photo', node), pane: $('.chapter-window', node) }
-      await present(index, from.image.naturalWidth ? from : null, () => { node.style.visibility = 'hidden' })
+      await present(index, { from: from.image.naturalWidth ? from : null, lifted: () => { node.style.visibility = 'hidden' } })
       node.style.visibility = ''
       busy = false
     }
 
-    async function turnTo(index, from) {
+    async function turnTo(index, way = index > at ? 'left' : 'right') {
       if (busy || index === at) return
       busy = true
       music()?.cue('page')
-      await present(index, from)
+      await present(index, { way })
       busy = false
     }
 
@@ -484,9 +571,9 @@ window.LoveStory = (() => {
         part(at, false)
         const fading = silk.animate([{ opacity: 1 }, { opacity: 0 }], { ...gone, duration: 620 })
         if (inView) {
-          made.frame.style.visibility = 'hidden'
           node.style.visibility = 'hidden'
-          await fly(made.image, start, Viewer.pictureIn(image, pane), { duration: 780, corner: [0, 4], melt: 340, landed: () => { node.style.visibility = '' } })
+          made.frame.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 200, easing: 'ease-in', fill: 'forwards' })
+          await fly(made.image, start, Viewer.pictureIn(image, pane), { duration: 820, melted: made.frame, closing: true, corner: [0, 4], landed: () => { node.style.visibility = '' } })
         } else {
           made.frame.animate([{ opacity: 1 }, { opacity: 0 }], gone)
           await done(fading)

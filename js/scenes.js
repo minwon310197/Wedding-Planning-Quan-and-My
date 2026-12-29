@@ -70,8 +70,11 @@ window.InvitationScenes = (() => {
    * Phòng ảnh (js/love-story.js) phủ kín trang nên mượn luôn dải lụa đang gợn của trang: cả thiệp chỉ có một canvas lụa.
    * Đóng phòng thì lụa về lại sau trang, đúng sắc của phần khách đang xem.
    */
-  function drape(host, name) {
+  function wash(host, name) {
     host.style.background = gradient(look(name))
+  }
+  function drape(host, name) {
+    wash(host, name)
     if (silky) window.SilkCanvas?.lay(host, look(name), 900)
   }
   function undrape() {
@@ -364,5 +367,5 @@ window.InvitationScenes = (() => {
     dress(main)
   }
 
-  return Object.freeze({ compact, prepare, enter, travel, drape, undrape, landing, mailReply, mailWish })
+  return Object.freeze({ compact, prepare, enter, travel, wash, drape, undrape, landing, mailReply, mailWish })
 })()

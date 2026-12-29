@@ -168,8 +168,8 @@ void main() {
    * before: cùng khung cảnh lúc đèn chưa lên; có ảnh này thì open() là lúc đèn sáng dần, không có thì open() là lúc chiều sâu lớn dần.
    * Trả về { ready, open }. ready là false khi máy không dựng được, lúc đó nơi gọi tự cho ảnh hiện theo cách thường.
    */
-  function mount(image, host, { before = null, sway = [.03, .022], rest = 0, glide = .16, focus = .45, core = [.5, .5], margin = .035, sharp = 2.5, scroller = null } = {}) {
-    const space = { image, host, lamps: Boolean(before), sway, rest, glide, focus, core, margin, sharp, progress: 0, from: 0, long: 0, wait: 0, clock: 0, seen: false, x: 0, y: 0, dolly: 0, late: 0, counted: 0, dead: false,
+  function mount(image, host, { before = null, sway = [.03, .022], rest = 0, glide = .16, focus = .45, core = [.5, .5], margin = .035, sharp = 2.5, roam = null, scroller = null } = {}) {
+    const space = { image, host, lamps: Boolean(before), sway, rest, glide, roam, focus, core, margin, sharp, progress: 0, from: 0, long: 0, wait: 0, clock: 0, seen: false, x: 0, y: 0, dolly: 0, late: 0, counted: 0, dead: false,
       scroller, scrolled: () => scroller ? scroller.scrollTop : scrollY }
     const api = { ready: Promise.resolve(false), open: () => {}, close: () => {} }
     if (calm.matches || navigator.connection?.saveData) return api
@@ -261,10 +261,12 @@ void main() {
     gl.uniform4f(uniforms.crop, ...box)
     gl.uniform2f(uniforms.core, box[0] + box[2] * space.core[0], box[1] + box[3] * space.core[1])
     // Tọa độ ảnh không vuông, nên biên độ dọc nhân theo tỉ lệ ảnh.
-    const x = (Math.sin(drift) * .75 - pointer.x * .9) * space.sway[0] * box[2] * depth
-    const y = (offset * 1.35 + Math.sin(drift * .73 + 1) * .3 - pointer.y * .5) * space.sway[1] * box[3] * depth
+    // roam: ống kính tự lướt không nghỉ, [sang ngang, lên xuống, tiến vào]; ba nhịp lệch nhau nên đường đi không lặp lại đều đặn.
+    const [side, lift, push] = space.roam ?? [0, 0, 0], turn = space.clock
+    const x = Math.sin(turn * .46) * side * box[2] * depth + (Math.sin(drift) * .75 - pointer.x * .9) * space.sway[0] * box[2] * depth
+    const y = Math.sin(turn * .33 + .8) * lift * box[3] * depth + (offset * 1.35 + Math.sin(drift * .73 + 1) * .3 - pointer.y * .5) * space.sway[1] * box[3] * depth
     // glide là quãng ống kính tiến thêm theo tay cuộn.
-    const dolly = Math.max(0, space.rest + space.glide * (.5 - offset * .5)) * depth
+    const dolly = Math.max(0, space.rest + space.glide * (.5 - offset * .5) + push * (.5 - .5 * Math.cos(turn * .38))) * depth
     if (force) Object.assign(space, { x, y, dolly })
     gl.uniform2f(uniforms.look, space.x, space.y)
     gl.uniform1f(uniforms.dolly, space.dolly)
@@ -279,8 +281,9 @@ void main() {
     if (y !== lastY) moving = now
     lastY = y
     const opening = Array.from(spaces).some(space => shown(space) && space.long && space.progress < 1)
-    // Đang cuộn hay đang mở ảnh thì vẽ từng khung hình, còn lại ba mươi hình mỗi giây là đủ mượt.
-    if (!opening && now - moving > 260 && now - last < 1000 / 30 - 4) return
+    const roaming = Array.from(spaces).some(space => space.roam && shown(space))
+    // Đang cuộn, đang mở ảnh hay ống kính đang lướt thì vẽ từng khung hình, còn lại ba mươi hình mỗi giây là đủ mượt.
+    if (!opening && !roaming && now - moving > 260 && now - last < 1000 / 30 - 4) return
     const gap = now - last, dt = Math.min(.05, gap / 1000)
     last = now
     pointer.x += (pointer.tx - pointer.x) * Math.min(1, dt * 3)

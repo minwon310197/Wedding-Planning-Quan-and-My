@@ -1,8 +1,7 @@
 /*
- * Nền lụa satin gợn sóng rất chậm sau phong bì và sau toàn bộ nội dung thiệp.
+ * Nền lụa satin gợn sóng rất chậm của phòng ảnh Love story.
  * - Vẽ bằng WebGL ở độ phân giải thấp rồi để trình duyệt phóng mượt, nên gần như không tốn máy.
  * - Màu trung bình trùng với nền CSS cùng chỗ: máy không có WebGL chỉ thấy nền tĩnh, không thiếu gì.
- * - tint() chuyển dần sang sắc nền của cảnh kế tiếp, nên cả trang là một dải lụa liền mạch.
  * - Tự nghỉ khi khuất màn hình, khi tab ẩn, khi liên kết có ?calm=1 hoặc tiết kiệm dữ liệu.
  */
 'use strict';
@@ -42,9 +41,9 @@ void main() {
   gl_FragColor = vec4(color, 1.);
 }`
   const rgb = hex => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255)
-  let canvas, gl, uniforms, seen = false, frame = 0, last = 0, clock = 0, host
-  // Mỗi sắc nền là 24 số: góc, bốn số của quầng sáng, năm mốc và năm màu, nên chuyển sắc chỉ là trộn hai dãy số.
-  let shade, goal, morph = 1, pace = 1
+  let canvas, gl, uniforms, seen = false, frame = 0, last = 0, clock = 0
+  // Mỗi sắc nền là 24 số: góc, bốn số của quầng sáng, năm mốc và năm màu.
+  let shade
   const flat = look => new Float32Array([look.angle, ...look.glow, ...look.stops.map(([, mark]) => mark), ...look.stops.flatMap(([color]) => rgb(color))])
 
   function compile(type, source) {
@@ -120,12 +119,6 @@ void main() {
     const step = Math.min(.1, (now - last) / 1000)
     clock += step
     last = now
-    if (morph < 1) {
-      morph = Math.min(1, morph + step / pace)
-      const near = 1 - Math.exp(-step * 3.4 / pace)
-      for (let i = 0; i < shade.length; i++) shade[i] = morph === 1 ? goal[i] : shade[i] + (goal[i] - shade[i]) * near
-      paint()
-    }
     draw()
   }
   function wake() {
@@ -138,22 +131,11 @@ void main() {
   /* Trải lụa vào một khung. look: góc và các mốc màu của nền CSS cùng chỗ, để hai nền trùng nhau. */
   function lay(parent, look, fade = 1600) {
     if (reduced.matches || navigator.connection?.saveData || !prepare()) return
-    shade = goal = flat(look)
-    morph = 1
-    host = parent
+    shade = flat(look)
     parent.prepend(canvas)
     fit()
     canvas.animate([{ opacity: 0 }, { opacity: 1 }], { duration: fade, easing: 'ease-in-out' })
   }
 
-  /* Ngả dần sang sắc nền khác trong chừng ấy giây. */
-  function tint(look, seconds = 1.6) {
-    if (!gl || !host) return
-    goal = flat(look)
-    shade = shade.slice()
-    pace = seconds
-    morph = 0
-  }
-
-  return Object.freeze({ lay, tint })
+  return Object.freeze({ lay })
 })()

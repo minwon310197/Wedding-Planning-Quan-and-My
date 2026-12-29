@@ -1,7 +1,7 @@
 /*
  * Nhạc nền thiệp cưới.
  * - Phát file MP3 trong cấu hình, tăng âm lượng mượt từ 0.
- * - Hiệu ứng âm thanh (kim đĩa, mở thư, lật trang, chuông) đi theo nút nhạc: tắt nhạc là im hẳn.
+ * - Hiệu ứng âm thanh (kim đĩa, mở thư, lật trang, chuông) và tiếng nền của khung cảnh đi theo nút nhạc: tắt nhạc là im hẳn.
  * - Nếu file trống/lỗi: tự chuyển sang giai điệu hộp nhạc tổng hợp bằng Web Audio API.
  */
 'use strict';
@@ -196,10 +196,12 @@ window.WeddingMusic = (() => {
 
   function setPlaying(value) {
     playing = value
+    ambience()
     for (const fn of listeners) fn(playing)
   }
 
-  function init(url, onTime, effects = {}) {
+  function init(url, onTime, effects = {}, places = {}) {
+    beds = places
     if (audio || fallback) return
     if (typeof url !== 'string' || !/^\.\/[\w\-./]+\.(mp3|m4a|ogg|wav)$/i.test(url)) {
       fallback = true
@@ -284,6 +286,59 @@ window.WeddingMusic = (() => {
     }
   }
 
+  // ---------- Tiếng nền của khung cảnh ----------
+  /*
+   * Mỗi tệp dài 24 giây, 0,4 giây đầu và cuối đã mờ sẵn. Cộng phần đuôi vào phần đầu thành một vòng 23,6 giây lặp kín,
+   * nên không nghe thấy chỗ nối. Chỉ tải khi khách tới cảnh đó và đang bật nhạc.
+   */
+  const LOOP = 23.6
+  const loops = {}
+  let beds = {}
+  let place = ''
+  let bed = null
+  function seam(sheet) {
+    const long = Math.round(LOOP * sheet.sampleRate)
+    if (sheet.length <= long) return sheet
+    const joined = fx.createBuffer(sheet.numberOfChannels, long, sheet.sampleRate)
+    for (let side = 0; side < sheet.numberOfChannels; side++) {
+      const from = sheet.getChannelData(side), to = joined.getChannelData(side)
+      to.set(from.subarray(0, long))
+      for (let i = long; i < sheet.length; i++) to[i - long] += from[i]
+    }
+    return joined
+  }
+  async function ambience(name = place) {
+    place = name
+    const wanted = () => playing && fx && !fallback && beds[place] ? place : ''
+    const target = wanted()
+    if (target) {
+      loops[target] ??= fetch(beds[target]).then(reply => reply.ok ? reply.arrayBuffer() : null)
+        .then(data => data && new Promise((resolve, reject) => fx.decodeAudioData(data, resolve, reject)))
+        .then(sheet => sheet && seam(sheet)).catch(() => null)
+      if (!await loops[target]) return
+      // Trong lúc chờ tải khách đã sang cảnh khác hoặc tắt nhạc.
+      if (wanted() !== target) return
+    }
+    if ((bed?.name ?? '') === target) return
+    const now = fx?.currentTime
+    if (bed) {
+      const { source, gain } = bed, fade = playing ? 1.3 : .15
+      gain.gain.cancelScheduledValues(now)
+      gain.gain.setTargetAtTime(0, now, fade)
+      source.stop(now + fade * 5)
+      bed = null
+    }
+    if (!target) return
+    const source = fx.createBufferSource(), gain = fx.createGain()
+    source.buffer = await loops[target]
+    source.loop = true
+    gain.gain.setValueAtTime(0, now)
+    gain.gain.setTargetAtTime(1, now, 1.6)
+    source.connect(gain).connect(fx.destination)
+    source.start()
+    bed = { name: target, source, gain }
+  }
+
   function play(resuming = false) {
     const id = ++playId
     resumeOnVisible = retryOnGesture = false
@@ -354,6 +409,7 @@ window.WeddingMusic = (() => {
   return Object.freeze({
     init,
     cue,
+    ambience,
     silence,
     play,
     pause,

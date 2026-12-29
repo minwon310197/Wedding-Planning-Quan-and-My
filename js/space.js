@@ -1,25 +1,21 @@
 /*
- * Ảnh có chiều sâu: chân dung hai bạn, khu vườn ngày cưới và sảnh tiệc thành những không gian ba chiều.
- * Các cảnh ở lời cảm ơn nằm trong js/closing.js và dùng chung cách dò chiều sâu ở đây (kit).
+ * Ảnh có chiều sâu: sảnh tiệc và ảnh bìa các chương album thành những không gian ba chiều.
+ * Hai chiếc nhẫn (js/rings.js), khung cảnh sau thiệp (js/landscape.js) và lời cảm ơn (js/closing.js) dùng chung cách dò chiều sâu ở đây (kit).
  * - Mỗi ảnh có một bản đồ sâu đi kèm (đuôi -sau.webp, dựng bằng art/space/build.py). WebGL2 dò từng điểm từ lớp gần tới lớp xa,
  *   nên vật ở trước che đúng vật ở sau khi góc nhìn dời đi. Chủ thiệp đổi ảnh khác thì ảnh đó không có bản đồ và đứng yên như thường.
  * - Góc nhìn dời theo vị trí của ảnh trên màn hình, theo con trỏ chuột, và tự trôi rất chậm. Khách cuộn tới đâu, ống kính tiến vào tới đó.
  * - Ảnh luôn hiện đúng màu của nó. Lúc đầu canvas trùng khít với tấm ảnh phẳng, tới khi khung đã vào chỗ (js/effects.js gọi open)
- *   chiều sâu mới lớn dần lên, nên không có chỗ nào giật. Riêng khu vườn ngày cưới thì đèn sáng dần dọc lối đi.
+ *   chiều sâu mới lớn dần lên, nên không có chỗ nào giật.
  * - Canvas nằm chồng lên đúng tấm ảnh. Không có WebGL2, máy quá chậm, mất ngữ cảnh đồ họa hay ?calm=1 thì khách thấy tấm ảnh gốc.
  */
 'use strict';
 window.SpaceCanvas = (() => {
   const calm = window.MotionChoice
-  const PHOTOS = './assets/photos/thiep-cuoi/', ART = './assets/generated/'
+  const PHOTOS = './assets/photos/thiep-cuoi/'
   const MAPS = {
-    'chan-dung-my.webp': PHOTOS + 'chan-dung-my-sau.webp',
-    'chan-dung-quan.webp': PHOTOS + 'chan-dung-quan-sau.webp',
     'sanh-topaz-pavillon.webp': PHOTOS + 'sanh-topaz-pavillon-sau.webp',
     'sanh-topaz-pavillon-800.webp': PHOTOS + 'sanh-topaz-pavillon-sau.webp',
     'pavillon-30.jpg': PHOTOS + 'pavillon-30-sau.webp',
-    'garden-dusk-tall.webp': ART + 'garden-dusk-tall-sau.webp',
-    'garden-dusk-wide.webp': ART + 'garden-dusk-wide-sau.webp',
     ...Object.fromEntries(['quen-01', 'hon-01', 'eng-01', 'pre-25'].map(name => [name + '.webp', PHOTOS + 'bo-anh/' + name + '-sau.webp']))
   }
 
@@ -58,36 +54,17 @@ vec3 march(sampler2D depth, vec2 at, vec2 core, vec2 look, float dolly, float fo
   const FRAGMENT = `#version 300 es
 precision highp float;
 precision highp sampler2D;
-uniform sampler2D photo, depth, before;
+uniform sampler2D photo, depth;
 uniform vec4 crop;
 uniform vec2 look, core;
-uniform float dolly, focus, open, time;
-uniform bool lamps;
+uniform float dolly, focus;
 in vec2 spot;
 out vec4 color;
-float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 ${MARCH}
 void main() {
   vec2 at = crop.xy + spot * crop.zw, here = march(depth, at, core, look, dolly, focus, 22.).xy;
   // Mức nét tính theo khung hình, không theo chỗ gấp khúc của bản đồ sâu, nên viền vật không bị nhòe.
-  vec2 dx = dFdx(at), dy = dFdy(at);
-  vec3 tone = textureGrad(photo, here, dx, dy).rgb;
-  if (lamps) {
-    // Ánh đèn đọc bản đồ sâu đã làm mềm, ngay tại điểm trên màn hình, nên nó lướt êm qua viền lá.
-    float near = textureLod(depth, at, 2.6).r;
-    // Đèn sáng dần dọc lối đi, từ chỗ khách đứng tới cổng hoa, trời sẫm lại theo.
-    vec3 dim = textureGrad(before, here, dx, dy).rgb;
-    // Nền trời lấy từ bản ảnh thu nhỏ và rắc nhiễu rất nhẹ, để không lộ các ô vuông do nén ảnh.
-    float sky = 1. - smoothstep(.004, .03, textureLod(depth, at, 4.).r);
-    tone = mix(tone, textureLod(photo, here, 5.).rgb, sky);
-    dim = mix(dim, textureLod(before, here, 5.).rgb, sky);
-    float reach = open * 1.9 - .3, lit = smoothstep(1. - near - .25, 1. - near + .25, reach);
-    float lamp = max(0., dot(tone - dim, vec3(.5, .4, .1)));
-    vec3 dusk = tone * mix(vec3(1.), vec3(.82, .75, .9), smoothstep(.34, .82, here.y) * open);
-    float flicker = .9 + .1 * sin(time * 1.7 + here.x * 40.) * sin(time * 2.3 + here.y * 31.);
-    tone = mix(dim, dusk + vec3(1., .72, .4) * min(lamp * 1.5, .7) * flicker, lit) + (hash(gl_FragCoord.xy) - .5) / 170.;
-  }
-  color = vec4(min(tone, 1.), 1.);
+  color = vec4(textureGrad(photo, here, dFdx(at), dFdy(at)).rgb, 1.);
 }`
 
   const spaces = new Set()
@@ -165,21 +142,21 @@ void main() {
 
   /*
    * image: tấm ảnh thật đang nằm trong trang. host: khung chứa nó, canvas phủ kín khung này.
-   * before: cùng khung cảnh lúc đèn chưa lên; có ảnh này thì open() là lúc đèn sáng dần, không có thì open() là lúc chiều sâu lớn dần.
+   * open() là lúc chiều sâu lớn dần.
    * Trả về { ready, open }. ready là false khi máy không dựng được, lúc đó nơi gọi tự cho ảnh hiện theo cách thường.
    */
-  function mount(image, host, { before = null, sway = [.03, .022], rest = 0, glide = .16, focus = .45, core = [.5, .5], margin = .035, sharp = 2.5, roam = null, scroller = null } = {}) {
-    const space = { image, host, lamps: Boolean(before), sway, rest, glide, roam, focus, core, margin, sharp, progress: 0, from: 0, long: 0, wait: 0, clock: 0, seen: false, x: 0, y: 0, dolly: 0, late: 0, counted: 0, dead: false,
+  function mount(image, host, { sway = [.03, .022], rest = 0, glide = .16, focus = .45, core = [.5, .5], margin = .035, sharp = 2.5, roam = null, scroller = null } = {}) {
+    const space = { image, host, sway, rest, glide, roam, focus, core, margin, sharp, progress: 0, from: 0, long: 0, wait: 0, clock: 0, seen: false, x: 0, y: 0, dolly: 0, late: 0, counted: 0, dead: false,
       scroller, scrolled: () => scroller ? scroller.scrollTop : scrollY }
     const api = { ready: Promise.resolve(false), open: () => {}, close: () => {} }
     if (calm.matches || navigator.connection?.saveData) return api
     async function build() {
-      for (const picture of [image, before]) if (picture) picture.loading = 'eager'
+      image.loading = 'eager'
       await image.decode()
       const map = MAPS[(image.currentSrc || image.src).split('/').pop().split('?')[0]]
       if (!map) return false
       const canvas = document.createElement('canvas')
-      const [depth, dim] = await Promise.all([load(map), before?.decode().then(() => before)])
+      const depth = await load(map)
       const photo = await createImageBitmap(image, image.naturalWidth > 2048 ? { resizeWidth: 2048, resizeQuality: 'high' } : undefined)
       if (space.gone) return false
       const gl = canvas.getContext('webgl2', { alpha: false, antialias: false, depth: false, powerPreference: 'low-power', failIfMajorPerformanceCaveat: true })
@@ -192,13 +169,11 @@ void main() {
       const corner = gl.getAttribLocation(made, 'corner')
       gl.enableVertexAttribArray(corner)
       gl.vertexAttribPointer(corner, 2, gl.FLOAT, false, 0, 0)
-      const uniforms = Object.fromEntries(['photo', 'depth', 'before', 'crop', 'look', 'core', 'dolly', 'focus', 'open', 'time', 'lamps'].map(name => [name, gl.getUniformLocation(made, name)]))
+      const uniforms = Object.fromEntries(['photo', 'depth', 'crop', 'look', 'core', 'dolly', 'focus'].map(name => [name, gl.getUniformLocation(made, name)]))
       texture(gl, 0, photo)
       texture(gl, 1, depth)
-      texture(gl, 2, dim ?? depth)
       photo.close()
-      for (const [unit, name] of ['photo', 'depth', 'before'].entries()) gl.uniform1i(uniforms[name], unit)
-      gl.uniform1i(uniforms.lamps, before ? 1 : 0)
+      for (const [unit, name] of ['photo', 'depth'].entries()) gl.uniform1i(uniforms[name], unit)
       gl.uniform1f(uniforms.focus, focus)
       canvas.className = 'space-canvas'
       canvas.setAttribute('aria-hidden', 'true')
@@ -208,8 +183,8 @@ void main() {
         canvas.remove()
       })
       Object.assign(space, { canvas, gl, uniforms, size: image.naturalWidth, ratio: image.naturalWidth / image.naturalHeight })
-      // Khách tới trước khi dựng xong: vườn thì đã lên đèn rồi, còn ảnh khác thì chiều sâu bắt đầu lớn dần từ lúc này.
-      if (space.dead) Object.assign(space, before ? { progress: 1 } : { long: 4200, began: performance.now() })
+      // Khách tới trước khi dựng xong thì chiều sâu bắt đầu lớn dần từ lúc này.
+      if (space.dead) Object.assign(space, { long: 4200, began: performance.now() })
       image.after(canvas)
       fit(space)
       if (space.dead) canvas.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 900, easing: 'ease-in-out' })
@@ -257,7 +232,7 @@ void main() {
     const span = innerHeight, offset = Math.max(-1.1, Math.min(1.1, (space.middle - space.scrolled() - span / 2) / span))
     const drift = space.clock * .5
     // Chiều sâu và phần chừa quanh mép cùng lớn dần từ không tới đủ, nên khung hình đầu tiên trùng khít với tấm ảnh phẳng nằm dưới.
-    const depth = space.lamps ? 1 : swell(progress), box = space.flat.map((from, i) => from + (space.box[i] - from) * depth)
+    const depth = swell(progress), box = space.flat.map((from, i) => from + (space.box[i] - from) * depth)
     gl.uniform4f(uniforms.crop, ...box)
     gl.uniform2f(uniforms.core, box[0] + box[2] * space.core[0], box[1] + box[3] * space.core[1])
     // Tọa độ ảnh không vuông, nên biên độ dọc nhân theo tỉ lệ ảnh.
@@ -270,8 +245,6 @@ void main() {
     if (force) Object.assign(space, { x, y, dolly })
     gl.uniform2f(uniforms.look, space.x, space.y)
     gl.uniform1f(uniforms.dolly, space.dolly)
-    gl.uniform1f(uniforms.open, progress)
-    gl.uniform1f(uniforms.time, space.clock)
     gl.drawArrays(gl.TRIANGLES, 0, 3)
     return [x, y, dolly]
   }
@@ -313,7 +286,6 @@ void main() {
     if (space.counted < 70) return
     if (space.late > 28) {
       if (space.sharp <= 1) {
-        if (space.lamps) space.progress = 1
         draw(space)
         spaces.delete(space)
       } else {

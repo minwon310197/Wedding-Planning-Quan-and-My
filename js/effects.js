@@ -1,9 +1,10 @@
 /*
  * Hiệu ứng riêng của từng phần thiệp. Vật liệu chính là ảnh thật có chiều sâu (js/space.js), không dán hình trang trí lên ảnh:
  * - Bìa: tên hai bạn được viết ra bằng ánh sáng trên ảnh cổng có chiều sâu (js/gate.js).
- * - Cô dâu & Chú rể: hai chân dung nằm sẵn trong khung vòm, chiều sâu của ảnh hiện dần khi khách cuộn tới.
- * - Ngày cưới: đèn vườn sáng dần dọc lối đi, trời sẫm lại. Địa điểm: ảnh sảnh tiệc phủ kín tấm thẻ rồi thu về khung, lộ phần chữ bên dưới.
- * - Sổ lời chúc: cuốn sổ đang khép tự mở bìa.
+ * - Khung cảnh sau thiệp đổi theo tay cuộn, một ngày một đêm trong khu vườn (js/landscape.js).
+ * - Cô dâu & Chú rể: tấm ảnh lớn của hai bạn thu lại thành hai chiếc nhẫn lồng vào nhau (js/rings.js).
+ * - Ngày cưới: đèn vườn sáng dần dọc lối đi. Địa điểm: ống kính lướt không nghỉ trong sảnh tiệc.
+ * - Sổ lời chúc: cuốn sổ đang khép tự mở bìa, vài trang đầu lật theo.
  * - Album: bốn ảnh bìa Love story là bốn cánh bình phong, từ từ mở ra khi khách cuộn tới (js/love-story.js).
  * - Lời cảm ơn: cứ năm giây đổi sang một cảnh ảnh cưới khác (js/closing.js).
  * - Ảnh luôn hiện đúng màu thật từ đầu tới cuối: không phủ trắng, không để tối rồi sáng lên.
@@ -258,13 +259,6 @@ window.InvitationEffects = (() => {
     }, arriving ? 2700 : 2600)
   }
 
-  // ---------- Từng phần ----------
-  /* Tan đi rồi tự gỡ khỏi trang. */
-  function vanish(motion, node) {
-    motion.onfinish = motion.oncancel = () => node.remove()
-    return motion
-  }
-
   // ---------- Ảnh có chiều sâu ----------
   /* open() mở ảnh ra; chưa dựng kịp thì ảnh hiện như thường và chiều sâu tới sau. ready cho biết máy có dựng được không. */
   const jobs = []
@@ -294,18 +288,25 @@ window.InvitationEffects = (() => {
     })
     return { open() { if (made) made.open(); else early = true } }
   }
+  /* Chủ thiệp thay ảnh riêng cho từng người thì không có tấm ảnh chung, lúc đó hai nhẫn đứng yên. */
+  function rings(host) {
+    let made = null, early = false
+    const photo = host?.classList.contains('is-pair') && $('img', host)?.src
+    if (photo && window.RingsCanvas) jobs.push(() => {
+      made = RingsCanvas.mount(host, photo, photo.replace('.webp', '-sau.webp'))
+      if (early) made.open()
+      return made.ready
+    })
+    return { open() { if (made) return made.open(); early = true } }
+  }
   let spaces = null
   function layOut(main) {
     if (spaces) return spaces
-    const face = role => {
-      const photo = $('.portrait[data-portrait="' + role + '"] .portrait-photo', main)
-      return deepen(photo && $('img', photo), photo, { sway: [.06, .04], rest: .03, glide: .13, core: [.5, .4], margin: .01 })
-    }
-    const garden = $('.date-garden:not(.is-unlit)', main), hall = $('.venue-photo', main)
+    const hall = $('.venue-photo', main)
+    // Khung cảnh sau thiệp phải sẵn sàng đầu tiên, vì nó có mặt ngay khi thiệp mở.
+    jobs.push(() => window.InvitationScenes?.rehearse())
     spaces = {
-      bride: face('bride'),
-      groom: face('groom'),
-      garden: deepen($('img', garden), garden, { before: $('.date-garden.is-unlit img', main), sway: [.05, .02], glide: .26, core: [.62, .8], focus: .2, sharp: 2 }),
+      rings: rings($('.portraits', main)),
       hall: deepen(hall.hidden ? null : $('img', hall), hall, { sway: [.018, .01], rest: .04, glide: .06, roam: [.034, .01, .1], core: [.42, .4], focus: .3, margin: .045 }),
       closing: closing($('.finale-image', main))
     }
@@ -338,54 +339,23 @@ window.InvitationEffects = (() => {
     }
   }
 
-  const defaultPortraits = ['chan-dung-my.webp', 'chan-dung-quan.webp']
   const spareFaces = (box, spots) => window.PetalsCanvas?.spare(box, spots)
 
   function portraits(main) {
     const host = $('.portraits', main)
     if (!host?.offsetHeight) return
-    $$('.portrait-photo', host).forEach((photo, i) => {
-      const image = $('img', photo)
-      if (!image) return
-      const original = !image.style.scale && (image.currentSrc || image.src).endsWith('/' + defaultPortraits[i])
-      const face = original ? (i ? [.36, .38, .32] : [.66, .4, .3]) : [.5, .4, .4]
-      spareFaces(() => photo.getBoundingClientRect(), [face])
-    })
+    for (const photo of $$('.portrait-photo', host)) spareFaces(() => photo.getBoundingClientRect(), [[.5, .4, .5]])
+    // Tiếng ngân đến đúng lúc hai nét vàng khép lại thành hai chiếc nhẫn.
     stage(host, null, () => {
-      for (const portrait of [spaces.bride, spaces.groom]) {
-        portrait.ready.then(ready => { if (ready) portrait.open(4600) })
-      }
-    })
-  }
-  function sparks(scene, amount, height) {
-    for (let i = phone.matches ? amount : Math.round(amount * 1.7); i > 0; i--) {
-      const spark = make('i', 'fx-spark', scene)
-      spark.setAttribute('aria-hidden', 'true')
-      spark.style.cssText = 'left:' + random(4, 95) + '%;bottom:' + random(3, height) + '%;--d:' + random(5, 9) + 's;--w:' + random(0, 4) + 's;--x:' + random(-26, 26) + 'px;--s:' + random(.55, 1.1).toFixed(2)
-    }
+      if (spaces.rings.open()) window.WeddingMusic?.cue('rings', RingsCanvas.LONG * .56)
+    }, staged)
   }
   function date(main) {
     const scene = $('.date-scene', main)
-    // Vườn chưa lên đèn cho tới khi khách đọc tới phần đếm ngược (hoặc tờ lịch, nếu không có đếm ngược).
     const count = $('.countdown', scene), calendar = $('.calendar', scene)
     const counting = !count.hidden && !count.closest('[hidden]')
-    const unlit = $('.date-garden.is-unlit', scene)
-    scene.classList.add('is-dusk')
-    spaces.garden.ready.then(ok => { if (ok) unlit.hidden = true })
-    sparks(scene, 9, phone.matches ? 24 : 34)
-    const light = () => setTimeout(() => {
-      window.WeddingMusic?.cue('lights')
-      spaces.garden.open(5200)
-      scene.classList.replace('is-dusk', 'is-lit')
-      setTimeout(() => { unlit.hidden = true }, 3800)
-    }, 500)
-    // Số đếm ngược hiện ngay; đèn trong vườn thì đợi khách thấy phần này rồi mới sáng dần.
-    if (counting) {
-      stage(count, () => $$('.count-card', count).map((card, i) => read(card, i * 40, 10)), null, legible)
-      stage(count.closest('.countdown-wrap'), null, light)
-    }
+    if (counting) stage(count, () => $$('.count-card', count).map((card, i) => read(card, i * 40, 10)), null, legible)
     if (!calendar || calendar.closest('[hidden]')) return
-    if (!counting) stage(calendar.closest('.calendar-card'), null, light)
     // Các ngày hiện thành một làn sóng chéo rất nhanh, từ góc trên bên trái xuống, ngày cưới cùng một nhịp.
     const cells = $$('td', calendar).filter(cell => cell.textContent.trim())
     stage(calendar, () => cells.map(cell => read(cell, (cell.cellIndex + cell.parentNode.rowIndex * 1.5) * 13, 5)), null, legible)
@@ -396,13 +366,12 @@ window.InvitationEffects = (() => {
     stage(heart, () => rings.map((ring, i) => ring.animate([{ opacity: 0, transform: 'scale(.8)' }, { opacity: .85, offset: .22 }, { opacity: 0, transform: 'scale(2.7)' }], { duration: 2800, delay: 350 + i * 800, easing: 'cubic-bezier(.2,.5,.3,1)' })))
   }
   function venue(main) {
-    const theatre = $('.theatre', main), swag = $('.theatre-swag', main), photo = $('.venue-photo', main), image = $('img', photo)
+    const photo = $('.venue-photo', main)
     const items = $$('.schedule-item', main), rise = (item, delay) => {
       const art = $('.schedule-art', item)
       return art && read(art, delay, 9)
     }
     const card = $('.venue-card', main), info = $('.venue-info', main)
-    stage(theatre, () => [play(swag, [{ opacity: 0, transform: 'translateY(-10px) scale(.97)' }, { opacity: 1, transform: 'none' }], 900, 40)])
     // Ảnh sảnh luôn ở cỡ lớn. Ống kính 3D bắt đầu lướt từ lúc ảnh vừa vào màn hình và lướt mãi, không có đoạn mở đầu nào.
     if (photo.offsetWidth) stage(photo, null, () => spaces.hall.ready.then(ready => { if (ready) spaces.hall.open(2600) }), legible)
     stage(info, () => $$('.venue-credit, .venue-hall, .venue-name, .venue-address', info).map((line, i) => read(line, i * 40)), null, legible)
@@ -411,34 +380,67 @@ window.InvitationEffects = (() => {
     stage(swatches, () => $$('.swatch-dot', swatches).map((dot, i) => float(dot, 700, i * 90, 13)))
   }
   /*
-   * Cuốn sổ đang khép, bìa vải in chữ nhũ vàng. Bìa mở ra quanh gáy sổ; trên màn hình rộng, sổ đang khép nằm giữa trang rồi dịch về chỗ khi mở,
-   * mặt trong của bìa chính là trang bên trái.
+   * Cuốn sổ đang khép nằm hơi ngả, bìa vải dập chữ nhũ vàng. Bìa cứng mở ra quanh gáy, vài tờ giấy đầu cong mình lật theo,
+   * và cả cuốn dựng thẳng dần về đúng chỗ. Tờ giấy cuối mang chính nội dung trang bên trái, nên khi lớp diễn được gỡ đi thì không thấy đổi gì.
    */
   function openBook(main) {
-    const book = $('.guestbook-spread', main), left = $('#wishLeft', book)
-    let page = null
+    const book = $('.guestbook-spread', main), host = $('.guestbook-leaf', book), left = $('#wishLeft', book)
+    const single = matchMedia('(max-width: 620px)').matches
+    const OPEN = 2100, WAIT = 420, LEAF = 1650, leaves = single ? 2 : 3
+    let first = null, take = null
+    // Bề rộng theo bố cục, vì cuốn sổ đang nghiêng và nhỏ lại một chút khi còn khép.
+    const measure = () => parseFloat(getComputedStyle(left).width) || left.offsetWidth
     stage(book, () => {
-      const single = matchMedia('(max-width: 620px)').matches
-      const cover = layer('fx-cover', book), front = make('div', 'fx-cover-front', cover)
+      const cover = layer('fx-cover', host), front = make('div', 'fx-cover-front', cover), back = make('div', 'fx-cover-back', cover)
+      make('i', 'fx-cover-edge', cover)
       make('b', '', front).textContent = window.WEDDING_DATA?.couple?.monogram ?? ''
-      const back = make('div', 'fx-cover-back', cover), time = { duration: 3000, delay: 550, easing: SWING, fill: 'both' }
-      // Đổi mặt bìa đúng lúc bìa dựng thẳng đứng, giống nắp phong bì. Lớp ngoài chỉ xoay, vì đổi cả độ mờ ở đó thì khối bị ép phẳng.
-      const angle = single ? 128 : 180, upright = 90 / angle
+      make('span', '', front).textContent = $('[data-bind="event.displayDate"]', main)?.textContent.trim() ?? ''
+      const angle = single ? 128 : 180, time = { duration: OPEN, delay: WAIT, easing: SWING, fill: 'both' }
       const motions = [
-        vanish(cover.animate([{ transform: 'rotateY(0deg)' }, { transform: 'rotateY(-' + angle + 'deg)' }], time), cover),
-        front.animate([{ opacity: 0 }, { opacity: .45 }], { ...time, pseudoElement: '::after' }),
-        front.animate([{ opacity: 1 }, { opacity: 1, offset: upright }, { opacity: 0, offset: upright }, { opacity: 0 }], time),
-        // Trên điện thoại bìa tan đi lúc còn là một nẹp mỏng, trước khi kịp che gáy sổ.
-        back.animate([{ opacity: 0 }, { opacity: 0, offset: upright }, { opacity: 1, offset: upright },
-          ...(single ? [{ opacity: 1, offset: .74 }, { opacity: 0, offset: .88 }, { opacity: 0 }] : [{ opacity: 1 }])], time)
+        cover.animate([{ transform: 'rotateY(0deg)' }, { transform: 'rotateY(-' + angle + 'deg)' }], time),
+        front.animate([{ opacity: 0 }, { opacity: .5 }], { ...time, pseudoElement: '::after' }),
+        back.animate([{ opacity: 1 }, { opacity: 1, offset: .42 }, { opacity: 0 }], { ...time, pseudoElement: '::after' })
       ]
-      if (single) return motions
-      page = back.appendChild(make('ul', 'guestbook-paper'))
+      // Sổ một trang: bìa tan đi khi đã qua khỏi gáy.
+      if (single) for (const side of cover.children) motions.push(side.animate([{ opacity: 1 }, { opacity: 1, offset: .56 }, { opacity: 0, offset: .8 }, { opacity: 0 }], time))
+      // Các tờ giấy nối nhau lật theo bìa. Tờ trên cùng nằm cao nhất ở bên phải và thấp nhất ở bên trái.
+      const blank = side => make('ul', 'guestbook-paper is-' + side), width = measure()
+      first = { width }
+      const turns = Array.from({ length: leaves }, (_, i) => {
+        const under = i === leaves - 1 && !single ? Object.assign(left.cloneNode(true), { id: '', className: 'guestbook-paper is-left' }) : blank('left')
+        return window.PageTurn.turn(host, { front: blank('right'), back: under, width, single, duration: LEAF, delay: WAIT + 430 + i * 270, lift: [(leaves - i) * .7, i * .7], quiet: i > 0 })
+      })
+      if (!single) first.pages = $$('.is-back .guestbook-paper', turns[leaves - 1].leaf)
+      motions.push(...turns.flatMap(turn => turn.motions))
+      const long = WAIT + 430 + (leaves - 1) * 270 + LEAF
+      // Nửa bên trái chưa có gì cho tới khi bìa và các tờ giấy hạ xuống che kín nó.
       const half = { clipPath: 'inset(-90px -90px -90px 50%)' }
-      const hidden = $$('.guestbook-cover, .wishes', book).map(node => node.animate([half, half], { ...time, delay: 0, duration: time.delay + time.duration }))
-      motions[0].finished.catch(() => {}).then(() => hidden.forEach(motion => motion.cancel()))
-      return [...motions, ...hidden, book.animate([{ translate: '-25% 0' }, { translate: '0 0' }], { ...time, fill: 'backwards' })]
-    }, () => page?.replaceChildren(...left.cloneNode(true).children), staged)
+      const hidden = single ? [] : $$('.guestbook-cover, .wishes, .guestbook-mark', book).slice(0, 2).map(node => node.animate([half, half], { duration: long, fill: 'both' }))
+      // Bóng của cuốn sổ khép hẹp bằng một nửa, và loang ra khi bìa đã ngả qua gáy.
+      if (!single) hidden.push($('.guestbook-shadow', book).animate([{ transform: 'scaleX(.5)' }, { transform: 'scaleX(.5)', offset: .4 }, { transform: 'none' }], time))
+      const settle = book.animate([{ translate: single ? '0 0' : '-25% 0', rotate: 'x 15deg', scale: '.95' }, { translate: '0 0', rotate: 'x 0deg', scale: '1' }],
+        { duration: OPEN + 300, delay: WAIT - 120, easing: 'cubic-bezier(.5,.02,.18,1)', fill: 'both' })
+      take = () => {
+        cover.remove()
+        for (const turn of turns) turn.remove()
+        for (const motion of [...hidden, settle]) motion.cancel()
+      }
+      Promise.allSettled(motions.map(motion => motion.finished)).then(take)
+      return [...motions, ...hidden, settle]
+    }, () => {
+      // Khách vừa xoay máy thì các tờ giấy đã đo sai cỡ: bỏ màn mở, để cuốn sổ mở sẵn.
+      if (Math.abs(first.width - measure()) > 1) return take()
+      // Lời chúc có thể vừa tải về sau lúc dựng.
+      for (const page of first.pages ?? []) page.replaceChildren(...left.cloneNode(true).children)
+      window.WeddingMusic?.cue('book', WAIT - 60)
+    }, staged)
+    // Các tờ giấy được dựng sẵn khi tay cuộn đang nghỉ, để không chen vào lúc khách kéo tới gần.
+    const early = async () => {
+      await wait(1600)
+      while (performance.now() - scrolled < 350) await wait(200)
+      arm(book)
+    }
+    early()
   }
   function forms(main) {
     for (const form of $$('#rsvpForm, #wishForm', main)) {
@@ -487,7 +489,7 @@ window.InvitationEffects = (() => {
     const loops = new IntersectionObserver(entries => {
       for (const { target, isIntersecting } of entries) target.classList.toggle('is-live', isIntersecting)
     })
-    for (const node of $$('.hero, .date-scene, .gift-art, .finale', main)) loops.observe(node)
+    for (const node of $$('.hero, .gift-art, .finale', main)) loops.observe(node)
     addEventListener('scroll', () => { scrolled = performance.now() }, { passive: true })
     cover(main, arriving)
     layOut(main)

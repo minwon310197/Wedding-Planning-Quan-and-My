@@ -254,8 +254,9 @@ void main() {
   blur = 0.;
   light = 1.;
   // Chỉ lấy cánh hoa hồng và trắng (ô 0, 1, 3, 4, 6, 7), không lấy cánh xanh.
-  leaf = floor(seed.w * 5.99);
-  leaf += step(2., leaf) + step(4., leaf);
+  // Chỉ lấy bốn cánh kem và hồng phấn: ô 0, 1, 6, 7.
+  leaf = floor(seed.w * 3.99);
+  leaf += 4. * step(2., leaf);
   if (kind == 0) {
     p += vec2(sin(beat * .5) + .5 * sin(beat * 1.1), cos(beat * .4) * .8) * .022;
     px = 13. + 10. * near;

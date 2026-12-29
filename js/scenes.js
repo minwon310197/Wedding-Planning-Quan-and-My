@@ -1,5 +1,5 @@
 /*
- * Chuyển cảnh của thiệp cưới: nền lụa đổi sắc theo từng mục, nội dung nhẹ nhàng hiện lên, nhảy giữa các mục.
+ * Chuyển cảnh của thiệp cưới: khung cảnh sau thiệp đổi theo từng mục, nội dung nhẹ nhàng hiện lên, nhảy giữa các mục.
  * Hiệu ứng riêng của từng phần (tiêu đề, tên hai bạn, voan, khu vườn lên đèn) nằm trong js/effects.js.
  * - Mỗi phần chạy một lần. Không cảnh nào giữ màn hình hay chạy theo tay cuộn.
  * - Chỉ dùng transform và opacity nên trình duyệt tự chạy trên GPU; xong thì trả lại phần tử như chưa có gì.
@@ -26,8 +26,11 @@ window.InvitationScenes = (() => {
     return node
   }
 
-  // ---------- Nền lụa ----------
-  /* Mỗi sắc là một góc, một quầng sáng và năm mốc màu. CSS và WebGL cùng đọc bảng này nên luôn khớp nhau. */
+  // ---------- Sắc lụa ----------
+  /*
+   * Mỗi sắc là một góc, một quầng sáng và năm mốc màu. CSS và WebGL cùng đọc bảng này nên luôn khớp nhau.
+   * Lụa là nền của phòng ảnh, và là màu chờ của trang lúc khung cảnh chưa về.
+   */
   const TONES = {
     dawn: { angle: 118, glow: [.5, .46, .46, .9], stops: [['#f6dfde', 0], ['#fcf0ed', .3], ['#fffaf6', .48], ['#dfebf6', .8], ['#c6dced', 1]] },
     dawnTall: { angle: 180, glow: [.5, .74, .6, 1], stops: [['#d7e6f3', 0], ['#eef4f9', .3], ['#fffbf8', .58], ['#fbeeec', .8], ['#f5dcdd', 1]] },
@@ -36,10 +39,16 @@ window.InvitationScenes = (() => {
     sky: { angle: 196, glow: [.32, .3, .5, .6], stops: [['#c5dbec', 0], ['#d6e6f3', .3], ['#e6f0f8', .55], ['#f7ecec', .8], ['#f4dadc', 1]] },
     pearl: { angle: 138, glow: [.5, .42, .6, .8], stops: [['#d9e7f3', 0], ['#f2f6fa', .28], ['#fffbf7', .5], ['#fbeeeb', .76], ['#f3d8da', 1]] }
   }
+  /* Khung cảnh sau thiệp (js/landscape.js): một ngày một đêm trong khu vườn. Mỗi cảnh có sắc lụa chờ và tiếng nền riêng. */
+  const PLACES = {
+    may: ['dawn', 'morning'], ho: ['letter', 'water'], vuon: ['sky', 'evening'], kinh: ['pearl', 'evening'],
+    nen: ['blush', 'water'], voan: ['letter', 'morning'], doi: ['pearl', 'evening']
+  }
+  /* Mỗi mục đứng trong một cảnh, và một mức cánh hoa rơi. */
   const SECTIONS = {
-    hero: ['dawn', 1], 'loi-moi': ['letter', .7], couple: ['blush', .75], 'ngay-cuoi': ['sky', .55], 'lich-trinh': ['pearl', .4],
-    rsvp: ['blush', .5], gift: ['blush', .6], 'so-loi-chuc': ['letter', .5], album: ['pearl', .35],
-    'loi-cam-on': ['dawn', 1]
+    hero: ['may', .8], 'loi-moi': ['ho', .5], couple: ['ho', .5], 'ngay-cuoi': ['vuon', .3], 'lich-trinh': ['kinh', .25],
+    rsvp: ['nen', .3], gift: ['voan', .4], 'so-loi-chuc': ['voan', .35], album: ['doi', .3],
+    'loi-cam-on': ['may', .8]
   }
   const look = name => TONES[name === 'dawn' && tall.matches ? 'dawnTall' : name]
   function gradient({ angle, glow: [x, y, reach, strength], stops }) {
@@ -47,49 +56,100 @@ window.InvitationScenes = (() => {
       'linear-gradient(' + angle + 'deg,' + stops.map(([color, mark]) => color + ' ' + mark * 100 + '%').join(',') + ')'
   }
 
-  let backdrop, veil, tone
-  function dressBackdrop(main) {
+  let backdrop, veil, place, flat = false
+  function dressBackdrop() {
     backdrop = $('#backdrop')
     veil = $('#pageVeil')
-    for (const name of new Set(Object.values(SECTIONS).map(([value]) => value))) {
+    for (const [name, [tone]] of Object.entries(PLACES)) {
       const layer = make('i')
-      layer.dataset.tone = name
-      layer.style.background = gradient(look(name))
-      backdrop.prepend(layer)
+      layer.dataset.place = name
+      layer.style.background = gradient(look(tone))
+      backdrop.append(layer)
     }
-    $('#hero', main).style.setProperty('--dawn', gradient(look('dawn')))
-    setTone('dawn')
+    stand('may')
   }
-  function setTone(name) {
-    if (tone === name) return
-    tone = name
-    for (const layer of $$('i', backdrop)) layer.classList.toggle('is-on', layer.dataset.tone === name)
-    if (silky) window.SilkCanvas?.tint(look(name), 1.7)
+  /* Khách đọc tới đâu thì đứng ở cảnh đó. Khi js/landscape.js đang vẽ thì các lớp ở đây nằm yên, chỉ tiếng nền đổi theo. */
+  function stand(name) {
+    if (place === name) return
+    place = name
+    for (const layer of $$('i', backdrop)) layer.classList.toggle('is-on', layer.dataset.place === name)
+    if (flat) hang(name)
+    window.WeddingMusic?.ambience?.(PLACES[name][1])
+  }
+  /* Máy không vẽ được cảnh động, hoặc liên kết có ?calm=1: treo chính tấm ảnh của cảnh, hai cảnh mờ dần vào nhau. */
+  function hang(name) {
+    const layer = $('[data-place="' + name + '"]', backdrop), src = window.LandscapeCanvas?.picture(name)
+    if (!src || layer.dataset.hung) return
+    layer.dataset.hung = 'true'
+    const image = new Image()
+    image.src = src
+    image.decode().then(() => {
+      const photo = make('b')
+      photo.style.backgroundImage = 'url("' + src + '")'
+      layer.append(photo)
+    }).catch(() => delete layer.dataset.hung)
+  }
+  /* Dựng trước khung cảnh trong lúc khách còn ngắm phong bì (js/effects.js gọi). */
+  let ready = null
+  function rehearse() {
+    return ready ??= Promise.resolve(window.LandscapeCanvas?.prepare(backdrop) ?? false).then(ok => {
+      if (ok) window.LandscapeCanvas.warm('may')
+      return ok
+    })
+  }
+  function openView(main) {
+    const path = []
+    for (const node of stopsOf(main)) {
+      const [scene] = sectionOf(node)
+      // Hai mục liền nhau cùng một cảnh thì khung cảnh đứng nguyên, không tan vào chính nó.
+      if (path[path.length - 1]?.scene !== scene) path.push({ node, scene })
+    }
+    rehearse().then(ok => ok && window.LandscapeCanvas.enter(main, path)).then(ok => {
+      if (ok || navigator.connection?.saveData) return
+      flat = true
+      hang(place)
+    })
   }
   /*
-   * Phòng ảnh (js/love-story.js) phủ kín trang nên mượn luôn dải lụa đang gợn của trang: cả thiệp chỉ có một canvas lụa.
-   * Đóng phòng thì lụa về lại sau trang, đúng sắc của phần khách đang xem.
+   * Phòng ảnh (js/love-story.js) phủ kín trang bằng một dải lụa đang gợn. Trong lúc ấy khung cảnh sau thiệp nghỉ.
    */
   function wash(host, name) {
     host.style.background = gradient(look(name))
   }
   function drape(host, name) {
     wash(host, name)
-    if (silky) window.SilkCanvas?.lay(host, look(name), 900)
+    window.LandscapeCanvas?.cover(true)
+    window.SilkCanvas?.lay(host, look(name), 900)
   }
   function undrape() {
-    if (silky) window.SilkCanvas?.lay($('.backdrop-silk', backdrop), look(tone), 900)
+    window.LandscapeCanvas?.cover(false)
   }
-  function followTones(main) {
+  // Câu mời đứng riêng dưới bìa trên điện thoại (.hero-note) vẫn thuộc cảnh của bìa.
+  const stopsOf = main => Array.from(main.children).filter(node => node.offsetHeight && !node.matches('.hero-note'))
+  const sectionOf = node => SECTIONS[node.id] ?? SECTIONS[node.dataset.invitationSection] ?? SECTIONS['loi-moi']
+  let lit = false
+  function followPlaces(main) {
+    let low = false
+    const title = $('.theatre-title', main), shade = () => title?.classList.toggle('is-dusk', low && place === 'vuon')
     const middle = new IntersectionObserver(entries => {
       for (const { target, isIntersecting } of entries) {
         if (!isIntersecting) continue
-        const [name, density] = SECTIONS[target.id] ?? SECTIONS[target.dataset.invitationSection] ?? SECTIONS['loi-moi']
-        setTone(name)
+        const [name, density] = sectionOf(target)
+        stand(name)
+        shade()
         window.PetalsCanvas?.setDensity(density)
+        // Đèn vườn sáng dần dọc lối đi ở lần đầu khách tới, kèm một tiếng ngân rất khẽ.
+        if (name !== 'vuon' || lit) continue
+        lit = true
+        setTimeout(() => { if (place === 'vuon') window.WeddingMusic?.cue('lights') }, 1500)
       }
     }, { rootMargin: '-50% 0px -50% 0px' })
-    for (const scene of main.children) if (!scene.hidden) middle.observe(scene)
+    for (const scene of stopsOf(main)) middle.observe(scene)
+    // Tiêu đề tiếp theo ló lên giữa lùm cây tối của khu vườn: mang màu ngà ở đó, rồi trở về màu mực khi lên tới bầu trời.
+    if (title) new IntersectionObserver(entries => {
+      low = entries.pop().isIntersecting
+      shade()
+    }, { rootMargin: '-73% 0px 0px 0px', threshold: .5 }).observe(title)
   }
 
   // ---------- Hiện lên khi cuộn tới ----------
@@ -199,19 +259,14 @@ window.InvitationScenes = (() => {
 
   // ---------- Dựng ----------
   let on = false
-  let silky = false
   function dress(main) {
     on = !reduced.matches
     main.classList.toggle('is-animated', on)
     if (!on) for (const node of [...waiting.keys()]) skip(node)
   }
   function enter(main, arriving) {
-    if (!arriving) setTone('dawn')
-    followTones(main)
-    setTimeout(() => {
-      silky = true
-      window.SilkCanvas?.lay($('.backdrop-silk', backdrop), look(tone), 2400)
-    }, arriving ? 3200 : 0)
+    followPlaces(main)
+    openView(main)
     sign($('#loi-cam-on', main))
     if (!on) return
     // Hiệu ứng lặp chỉ chạy khi đang được nhìn thấy, để máy nghỉ trong lúc khách đọc phần khác.
@@ -361,11 +416,11 @@ window.InvitationScenes = (() => {
   }
 
   function prepare(main) {
-    dressBackdrop(main)
+    dressBackdrop()
     guide(main)
     leadOn(main)
     dress(main)
   }
 
-  return Object.freeze({ compact, prepare, enter, travel, wash, drape, undrape, landing, mailReply, mailWish })
+  return Object.freeze({ compact, prepare, rehearse, enter, travel, wash, drape, undrape, landing, mailReply, mailWish })
 })()

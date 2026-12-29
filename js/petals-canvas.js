@@ -108,12 +108,12 @@ void main() {
 
   const random = (from, to) => from + Math.random() * (to - from)
   const clamp = value => Math.max(0, Math.min(1, value))
-  // Hồng và kem là chính. Cánh xanh (ô 2, 5) và cánh nhìn nghiêng (ô 6) chỉ điểm xuyết.
-  const LEAVES = [0, 0, 0, 1, 1, 2, 3, 3, 4, 4, 5, 6, 7, 7]
-  // Độ đậm của từng ô: cánh hồng được nhuộm thêm cho tươi, cánh xanh giữ nhạt.
-  const RICH = [1.34, 1.2, 1.06, 1.22, 1.34, 1.06, 1.2, 1.34]
+  // Chỉ kem và hồng phấn: cánh xanh (ô 2, 5) và cánh hồng đậm (ô 3) trong tấm ảnh không dùng tới, để trời đất phía sau là màu chính.
+  const LEAVES = [0, 0, 1, 1, 1, 4, 6, 6, 7]
+  // Độ đậm của từng ô: cánh hồng chỉ hơn cánh kem một chút.
+  const RICH = [1.04, 1.06, 1, 1, .96, 1, 1.06, 1.08]
   // Cánh bay sát ống kính chỉ lấy màu hồng nhạt, để lớp nhòe luôn sáng và sạch.
-  const CLOSE = [0, 4, 7]
+  const CLOSE = [0, 1, 7]
   const pick = list => list[Math.floor(Math.random() * list.length)]
   const leaf = () => pick(LEAVES)
   const flake = () => PETALS + Math.floor(Math.random() * (ROWS - PETALS))

@@ -46,12 +46,6 @@ def hall(depth):
     return grow(depth ** .62, 1, 1)
 
 
-def garden(depth):
-    """Quãng chuyển từ gần sang xa nằm trọn trong nền trời quanh cổng hoa, nên lá không bị kéo thành viền sẫm. Hoa sát ống kính được kéo lại gần cảnh giữa."""
-    near = depth ** .5 * .96
-    return grow(near - np.clip(near - .46, 0, 1) * .62, 6, 2.6)
-
-
 def ballroom(depth):
     """Bỏ các vật mảnh như khăn ăn, cành hoa đèn: chúng đi cùng mặt bàn thì ảnh mới liền."""
     flat = cv2.medianBlur((depth ** .8 * 255).astype(np.uint8), 31).astype(np.float32) / 255
@@ -74,8 +68,8 @@ def couple(low):
     return shape
 
 
-WORK = [(PHOTOS / 'chan-dung-my.webp', portrait), (PHOTOS / 'chan-dung-quan.webp', portrait), (PHOTOS / 'sanh-topaz-pavillon.webp', hall),
-        (PHOTOS / 'pavillon-30.jpg', ballroom), (PHOTOS / 'closing.webp', lawn), (ART / 'garden-dusk-tall.webp', garden), (ART / 'garden-dusk-wide.webp', garden),
+WORK = [(PHOTOS / 'chan-dung-doi.webp', portrait), (PHOTOS / 'sanh-topaz-pavillon.webp', hall),
+        (PHOTOS / 'pavillon-30.jpg', ballroom), (PHOTOS / 'closing.webp', lawn),
         *((PHOTOS / 'bo-anh' / name, couple(low)) for name, low in (('quen-01.webp', .5), ('hon-01.webp', .29), ('eng-01.webp', .26), ('pre-25.webp', .36)))]
 
 

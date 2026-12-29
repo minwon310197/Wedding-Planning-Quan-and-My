@@ -289,8 +289,17 @@ window.WEDDING_DATA = Object.freeze({
       drift: './assets/audio/sfx-petal.mp3',
       lights: './assets/audio/sfx-lights.mp3',
       shimmer: './assets/audio/sfx-shimmer.mp3',
-      page: './assets/audio/sfx-page.mp3',
+      // Hai chiếc nhẫn khép lại, bìa sổ lời chúc mở ra, một trang giấy lật qua.
+      rings: './assets/audio/sfx-rings.mp3',
+      book: './assets/audio/sfx-book.mp3',
+      page: './assets/audio/sfx-leaf.mp3',
       chime: './assets/audio/sfx-chime.mp3'
+    },
+    // Tiếng nền rất khẽ của từng khung cảnh, nằm dưới nhạc và tan vào nhau khi khách sang cảnh khác (js/scenes.js).
+    ambience: {
+      morning: './assets/audio/bed-morning.mp3',
+      water: './assets/audio/bed-water.mp3',
+      evening: './assets/audio/bed-evening.mp3'
     },
     // Khi Cloud của Trợ lý đám cưới đã cấu hình, tôn trọng công tắc Mở/Đóng thiệp.
     cloudGate: true

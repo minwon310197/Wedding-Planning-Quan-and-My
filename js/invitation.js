@@ -352,50 +352,41 @@
   }
   $('#demoBadge').hidden = D.showDemoBadge !== true
 
-  /* Hoa giấy và hình minh họa trang trí trong assets/generated/scene-*.webp. */
-  function paperArt(name, className, size) {
-    const img = el('img', className)
-    img.alt = ''
-    img.loading = 'lazy'
-    img.decoding = 'async'
-    img.width = img.height = size
-    img.src = './assets/generated/scene-' + name + '.webp'
-    return img
-  }
-
   // ---------- Chân dung ----------
   ;(function renderPortraits() {
     const host = $('#portraits')
     const couple = D.couple || {}
-    for (const [role, label, blooms] of [['bride', 'Cô dâu', ['peony', 'rose']], ['groom', 'Chú rể', ['hydrangea', 'anemone']]]) {
+    /*
+     * Hai chân dung có sẵn được cắt ra từ cùng một tấm ảnh hai bạn ngồi cạnh nhau. Chủ thiệp giữ cả hai thì hai chiếc nhẫn
+     * cùng nhìn vào tấm ảnh gốc ấy, và js/rings.js diễn cảnh tấm ảnh lớn thu lại thành hai nhẫn.
+     */
+    const PAIR = { bride: 'chan-dung-my.webp', groom: 'chan-dung-quan.webp', src: './assets/photos/thiep-cuoi/chan-dung-doi.webp' }
+    const pair = ['bride', 'groom'].every(role => {
+      const photo = couple[role + 'Photo']
+      return photo && !photo.zoom && text(photo.src).split('/').pop() === PAIR[role]
+    })
+    host.classList.toggle('is-pair', pair)
+    for (const [role, label] of [['bride', 'Cô dâu'], ['groom', 'Chú rể']]) {
       const card = el('article', 'portrait')
       card.dataset.portrait = role
       const frame = el('div', 'portrait-photo')
-      const arch = el('div', 'portrait-frame')
-      arch.append(el('i', 'portrait-back'), frame)
-      for (const bloom of blooms) {
-        const flower = paperArt('bloom-' + bloom, 'portrait-bloom', 300)
-        flower.setAttribute('aria-hidden', 'true')
-        arch.append(flower)
-      }
+      const ring = el('div', 'portrait-frame')
+      ring.append(frame, el('i', 'portrait-ring'))
       const img = el('img')
       img.loading = 'lazy'
       img.decoding = 'sync'
-      img.width = 900
-      img.height = 1200
-      const photo = couple[role + 'Photo'] || {}
+      img.width = pair ? 2300 : 900
+      img.height = pair ? 1591 : 1200
+      const photo = pair ? { src: PAIR.src } : couple[role + 'Photo'] || {}
       if (photo.zoom) img.style.scale = photo.zoom
       if (photo.zoomOrigin) img.style.transformOrigin = photo.zoomOrigin
       if (setImage(img, photo.src, label + ' ' + text(couple[role]), photo.objectPosition, photo.small)) frame.append(img)
       // Tên dài xuống dòng thì tên gọi luôn đi liền nhau: Nguyễn Châu / Trà My.
       const name = text(couple[role]).replace(/\s+/g, ' ').replace(/ (\S+)$/, '\u00a0$1')
-      card.append(arch, el('p', 'portrait-role', label), el('h3', 'portrait-name', name))
+      card.append(ring, el('p', 'portrait-role', label), el('h3', 'portrait-name', name))
       if (text(couple[role + 'Bio'])) card.append(el('p', 'portrait-bio', text(couple[role + 'Bio'])))
       host.append(card)
     }
-    const amp = el('span', 'portraits-amp', '&')
-    amp.setAttribute('aria-hidden', 'true')
-    host.append(amp)
   })()
 
   // ---------- Album: bốn chương Love story ----------
@@ -596,7 +587,13 @@
   ;(function renderSchedule() {
     const host = $('#schedule')
     const timeline = Array.isArray(get('event.timeline')) ? get('event.timeline') : []
-    // Tên mốc do chủ thiệp đặt nên tranh được chọn theo chữ; một mốc không khớp thì cả hàng không dùng tranh.
+    // Hình nét mảnh màu vàng sâm panh: cổng vòm đón khách, hai ly rượu, đôi nhẫn.
+    const LINES = {
+      welcome: ['M10 41V22a14 14 0 0 1 28 0v19', 'M15 41V23a9 9 0 0 1 18 0v18', 'M6 41h36', 'M24 14v27', 'M21.4 29v2.6M26.6 29v2.6', 'M24 3.4 25.6 5 24 6.6 22.4 5Z'],
+      toast: ['M12.6 9.6 21 7.3l1.5 11.2a5.3 5.3 0 0 1-10 2.7Z', 'M18.9 24.4 22 36.6M17.4 38.2l9.4-2.5', 'M12.7 15.6l9.2-2.5', 'M35.4 12.6 27 10.3', 'M35.4 12.6l.1 11.6a5.3 5.3 0 0 1-10 0', 'M24.8 18.4 27 10.3M35.5 18.6l-9.2-2.5', 'M29 27.6 25.9 39.8M21.2 38.8l9.4 2.5', 'M24 2.6v3M18.6 4l1 2M29.4 4l-1 2'],
+      rings: ['M17.6 17.4a11.6 11.6 0 1 0 6.9 11.1', 'M17.6 19.9a9.2 9.2 0 1 0 4.5 8', 'M23.6 24.4a11.6 11.6 0 1 1 .8 10.6', 'M26 26a9.2 9.2 0 1 1 .1 7.2', 'M17.6 17.4c4 .3 6.6 3 6.9 7', 'M31.2 17.2 27.6 12l2-3h5.6l2 3-3.6 5.2', 'M27.6 12h9.6M30.8 12l1.6 5.1L34 12'],
+    }
+    // Tên mốc do chủ thiệp đặt nên hình được chọn theo chữ; một mốc không khớp thì cả hàng không dùng hình.
     const drawings = [['welcome', /đón khách|check/i], ['toast', /khai tiệc|nâng ly|dùng tiệc/i], ['rings', /lễ|tân hôn|nhẫn/i]]
     const art = timeline.map(item => drawings.find(([, words]) => words.test(text(item.title)))?.[0])
     const drawn = art.length > 0 && art.every(Boolean)
@@ -604,7 +601,9 @@
     for (const [i, item] of timeline.entries()) {
       const li = el('li', 'schedule-item')
       if (drawn) {
-        li.append(paperArt('icon-' + art[i], 'schedule-art', 220))
+        const drawing = svgIcon(LINES[art[i]], 'schedule-art')
+        drawing.setAttribute('viewBox', '0 0 48 48')
+        li.append(drawing)
       }
       const time = el('time', 'schedule-time', text(item.time))
       if (eventDate && /^\d{2}:\d{2}$/.test(text(item.time))) {
@@ -1003,16 +1002,14 @@
     const leaf = $('#wishLeaf')
     const left = $('#wishLeft')
     const right = $('#wishRight')
-    const leafFront = $('#wishLeafFront')
-    const leafBack = $('#wishLeafBack')
     const singlePage = window.matchMedia('(max-width: 620px)')
     const url = useCloud ? '' : endpoint('wishesEndpoint')
-    const turnInterval = () => singlePage.matches ? 3000 : 5000
-    const turnDuration = () => singlePage.matches ? 860 : 1440
+    const turnInterval = () => singlePage.matches ? 4200 : 5800
+    const turnDuration = () => singlePage.matches ? 1250 : 1700
     let pageIndex = 0
     let items = []
-    let pageMotion
-    let shades = []
+    // Tờ giấy đang lật (js/page-turn.js).
+    let turning = null
     let autoplayTimer = 0
     let refreshTimer = 0
     let refreshing = false
@@ -1124,29 +1121,21 @@
       }
     }
 
-    /* Trang giấy và bóng của nó luôn chạy, dừng, tua cùng nhau. */
-    function together(act) {
-      for (const motion of [pageMotion, ...shades]) act(motion)
-    }
-
     function stopAnimation() {
-      if (!pageMotion) return
-      pageMotion.onfinish = null
-      together(motion => motion.cancel())
-      pageMotion = null
-      shades = []
-      leaf.classList.remove('is-turning')
-      leafFront.replaceChildren()
-      leafBack.replaceChildren()
+      turning?.remove()
+      turning = null
     }
 
-    /* Góc mà mắt nhìn thẳng vào cạnh giấy: trang chỉ còn một đường mảnh ở gáy nên biến mất không giật. */
-    function edgeOn() {
-      const eye = parseFloat(getComputedStyle(spread).perspective)
-      return Math.atan2(eye, spread.clientWidth / 2 - leaf.offsetLeft) * 180 / Math.PI
+    /* Một tờ giấy rời mang nội dung của trang, để js/page-turn.js chia thành nhiều dải. */
+    function sheet(wishes, side) {
+      const page = el('ul', 'guestbook-paper is-' + side)
+      paintPage(page, wishes)
+      return page
     }
 
     function turnPage(direction, automatic = false, held = false) {
+      // Cuốn sổ còn đang mở bìa (js/effects.js) thì chưa lật.
+      if ($('.fx-cover', leaf)) return scheduleTurn()
       const count = spreadCount()
       const index = automatic && count ? (pageIndex + direction) % count : pageIndex + direction
       if (!count || index < 0 || index >= count) {
@@ -1155,7 +1144,7 @@
       }
 
       // A second tap starts from the selected spread, even during a turn.
-      if (pageMotion) {
+      if (turning) {
         stopAnimation()
         paintSpread()
       }
@@ -1163,47 +1152,28 @@
       const after = pagesAt(index)
       pageIndex = index
 
-      function finishTurn() {
-        showSpread(automatic)
-        stopAnimation()
-      }
-
-      if (typeof leaf.animate !== 'function') {
-        finishTurn()
-      } else if (reducedMotion.matches) {
-        pageMotion = list.animate([{ opacity: 1 }, { opacity: .35 }],
-          { duration: 180, fill: 'forwards', easing: 'ease-out' })
-        pageMotion.onfinish = () => {
-          stopAnimation()
+      if (reducedMotion.matches) {
+        list.animate([{ opacity: 1 }, { opacity: .35 }], { duration: 180, fill: 'forwards', easing: 'ease-out' }).onfinish = event => {
+          event.target.cancel()
           showSpread(automatic)
           list.animate([{ opacity: .35 }, { opacity: 1 }], { duration: 230, easing: 'ease-out' })
         }
       } else {
-        const previousPage = direction < 0
-        const mobile = singlePage.matches
-        const flipping = mobile || previousPage ? 0 : 1
-        const staticPage = flipping === 0 ? left : right
-        const scrollTop = staticPage.scrollTop
-        // Sổ một trang: lật tới thì trang gập vào gáy, lật lui thì trang trước mở từ gáy ra và phủ lên trang đang xem.
-        const unfolding = mobile && previousPage
-        leaf.classList.toggle('is-previous', previousPage && !mobile)
-        paintPage(leafFront, unfolding ? after[0] : before[flipping])
-        paintPage(leafBack, mobile ? [] : after[1 - flipping])
-        leaf.classList.add('is-turning')
+        const forward = direction > 0, single = singlePage.matches
+        // Tờ giấy có hai mặt: mặt trước là trang phải, mặt sau là trang trái của lượt kế tiếp. Lật lui là đúng tờ ấy đi ngược lại.
+        const [near, far] = forward ? [before, after] : [after, before]
+        const front = sheet(single ? near[0] : near[1], single ? 'only' : 'right'), back = sheet(single ? [] : far[0], 'left')
+        const scrolls = single ? [forward ? left.scrollTop : 0, 0] : [forward ? right.scrollTop : 0, forward ? 0 : left.scrollTop]
+        // Trang nằm dưới tờ giấy đã sẵn nội dung mới trước khi tờ giấy nhấc lên.
+        if (forward) paintPage(single ? left : right, single ? after[0] : after[1])
+        else if (!single) paintPage(left, after[0])
         if (!automatic) window.WeddingMusic?.cue('page')
-        leafFront.scrollTop = unfolding ? 0 : scrollTop
-        // The next page is underneath the turning leaf before it moves.
-        if (!unfolding) paintPage(staticPage, after[flipping])
-        const angles = [0, mobile ? -edgeOn() : previousPage ? 180 : -180]
-        if (unfolding) angles.reverse()
-        const timing = { duration: turnDuration(), easing: held ? 'linear' : 'cubic-bezier(.46,.12,.3,1)', fill: 'forwards' }
-        pageMotion = leaf.animate(angles.map(angle => ({ transform: 'rotateY(' + angle + 'deg)' })), timing)
-        // Giấy nằm phẳng thì không có bóng, dựng lên thì bóng đậm dần.
-        const shade = angles.map(angle => Math.abs(angle) % 180 ? 1 : 0)
-        if (!mobile) shade.splice(1, 0, 1)
-        shades = [leafFront, leafBack].map(face => face.animate({ opacity: shade }, { ...timing, pseudoElement: '::after' }))
-        pageMotion.onfinish = finishTurn
-        if (held) together(motion => motion.pause())
+        turning = window.PageTurn.turn(leaf, { front, back, forward, single, scrolls, width: left.getBoundingClientRect().width, duration: turnDuration() })
+        turning.motions[0].onfinish = () => {
+          showSpread(automatic)
+          stopAnimation()
+        }
+        if (held) turning.pause()
       }
       scheduleTurn()
     }
@@ -1226,29 +1196,20 @@
       }
       const reach = singlePage.matches ? spread.clientWidth * .9 : spread.clientWidth * .62
       swipe.progress = Math.max(0, Math.min(.96, (swipe.origin - event.clientX) * swipe.turning / reach))
-      if (pageMotion) together(motion => { motion.currentTime = swipe.progress * motion.effect.getTiming().duration })
+      turning?.seek(swipe.progress)
     }
 
     function letGo(finish) {
       const { home, progress } = swipe
       swipe = null
-      if (!pageMotion) return
-      if (finish && progress > .16) {
-        together(motion => {
-          motion.updatePlaybackRate(1.35)
-          motion.play()
-        })
-        return
-      }
+      if (!turning) return
+      if (finish && progress > .16) return turning.play(1.35)
       pageIndex = home
-      pageMotion.onfinish = () => {
+      turning.motions[0].onfinish = () => {
         showSpread()
         stopAnimation()
       }
-      together(motion => {
-        motion.updatePlaybackRate(-1.6)
-        motion.play()
-      })
+      turning.play(-1.6)
     }
 
     previous.addEventListener('click', () => turnPage(-1))
@@ -1559,37 +1520,24 @@
   // ---------- Nhạc nền ----------
   const musicButton = $('#musicToggle')
   if (window.WeddingMusic) {
-    const glow = el('div', 'music-glow')
-    glow.setAttribute('aria-hidden', 'true')
-    for (let i = 0; i < 16; i++) {
-      const light = el('i')
-      const edge = 2 + (i * 7 % 17)
-      light.style.left = (i % 2 ? 100 - edge : edge) + '%'
-      light.style.top = (i * 31 % 97) + '%'
-      light.style.animationDelay = -i * 1.7 + 's'
-      light.style.animationDuration = 8 + (i % 5) + 's'
-      glow.append(light)
-    }
-    $('#backdrop').append(glow)
     const cues = get('integrations.musicLight') || []
     let level = 0
+    // Độ dày của từng đoạn nhạc: cánh hoa và đom đóm trong khung cảnh cùng sáng lên theo.
+    const shine = value => {
+      level = value
+      Petals.setLight(value)
+      window.LandscapeCanvas?.glow(value)
+    }
     WeddingMusic.init(text(get('integrations.musicUrl')), seconds => {
       let next = .45
       for (const [time, intensity] of cues) {
         if (time > seconds) break
         next = intensity
       }
-      if (level === next) return
-      level = next
-      glow.style.opacity = String(level)
-      Petals.setLight(level)
-    }, get('integrations.sounds') || {})
+      if (level !== next) shine(next)
+    }, get('integrations.sounds') || {}, get('integrations.ambience') || {})
     WeddingMusic.onChange(playing => {
-      if (!playing) {
-        level = 0
-        glow.style.opacity = '0'
-        Petals.setLight(0)
-      }
+      if (!playing) shine(0)
       musicButton.classList.toggle('is-playing', playing)
       musicButton.setAttribute('aria-pressed', String(playing))
       musicButton.setAttribute('aria-label', playing ? 'Tắt nhạc nền' : 'Bật nhạc nền')

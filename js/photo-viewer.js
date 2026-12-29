@@ -47,7 +47,8 @@ window.PhotoViewer = (() => {
   function enterLayer(close) {
     const layer = { close, depth: layers.length + 1 }
     layers.push(layer)
-    if (!inFrame) try { history.pushState({ ...history.state, layer: layer.depth }, '') } catch { /* Trình duyệt trong ứng dụng có thể chặn. */ }
+    // Đóng lại thì khách vẫn ở đúng chỗ đang xem, không bị trình duyệt kéo về mục đã bấm trên thanh điều hướng.
+    if (!inFrame) try { history.scrollRestoration = 'manual'; history.pushState({ ...history.state, layer: layer.depth }, '') } catch { /* Trình duyệt trong ứng dụng có thể chặn. */ }
     return layer
   }
   function leaveLayer(layer) {
@@ -59,6 +60,7 @@ window.PhotoViewer = (() => {
   addEventListener('popstate', () => {
     const depth = history.state?.layer ?? 0
     for (const layer of layers.splice(depth).reverse()) layer.close()
+    if (!layers.length) setTimeout(() => { if (!layers.length) history.scrollRestoration = 'auto' }, 300)
   })
 
   function create({ source, music, onToggle }) {

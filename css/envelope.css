@@ -147,7 +147,7 @@
 .is-ready .flap-outside::before { content: ""; position: absolute; inset: 0; background: url(../assets/generated/envelope-flap-kia.webp) center / 100% 100% no-repeat; opacity: calc(.42 + var(--ex) * .75); }
 .flap-inside { z-index: 1; bottom: 100%; opacity: 0; transform: rotateX(-180deg); transform-origin: 50% 100%; }
 .flap-lining { inset: 0; background: url(../assets/generated/envelope-flapback.webp) center / 100% 100% no-repeat; }
-/* Ánh nhũ lướt qua lớp lót hoa văn ngay khi nắp vừa mở hẳn. */
+/* Ánh nhũ lướt qua lớp lót lụa ngay khi nắp vừa mở hẳn. */
 .flap-sheen, .card-sheen { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
 .flap-sheen { -webkit-mask: url(../assets/generated/envelope-flapback.webp) center / 100% 100% no-repeat; mask: url(../assets/generated/envelope-flapback.webp) center / 100% 100% no-repeat; }
 .flap-sheen i, .card-sheen i { inset: -20% auto -20% 0; width: 46%; background: linear-gradient(90deg, transparent, rgba(255, 248, 226, .3) 25%, rgba(255, 248, 226, .9) 50%, rgba(255, 248, 226, .3) 75%, transparent); transform: translateX(-140%) skewX(-16deg); }

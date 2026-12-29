@@ -99,43 +99,18 @@ def grain(size):
     return np.tile(patch, (size[0] // patch.shape[0] + 1, size[1] // patch.shape[1] + 1))[:size[0], :size[1]]
 
 
-def beads(deep, at, step, radius):
-    """Hàng hạt ngọc chạy đều quanh mép, cách mép một quãng at."""
-    import cv2
-    path = max(cv2.findContours((deep > at).astype(np.uint8), cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_NONE)[0], key=len)[:, 0].astype(np.float32)
-    path = ndimage.gaussian_filter1d(path, 6, axis=0, mode='wrap')
-    along = np.r_[0, np.cumsum(np.linalg.norm(np.diff(path, axis=0, append=path[:1]), axis=1))]
-    count = round(along[-1] / step)
-    closed = np.vstack([path, path[:1]])
-    marks = np.arange(count) * along[-1] / count
-    spots = np.stack([np.interp(marks, along, closed[:, i]) for i in (0, 1)], 1)
-    drawn = np.zeros(deep.shape, np.float32)
-    reach = int(radius + 3)
-    for x, y in spots:
-        cx, cy = int(round(x)), int(round(y))
-        yy, xx = np.mgrid[max(0, cy - reach):min(deep.shape[0], cy + reach + 1), max(0, cx - reach):min(deep.shape[1], cx + reach + 1)]
-        ball = np.sqrt(np.clip(radius ** 2 - (xx - x) ** 2 - (yy - y) ** 2, 0, None))
-        area = drawn[yy.min():yy.max() + 1, xx.min():xx.max() + 1]
-        np.maximum(area, ball, out=area)
-    return drawn
-
-
-def motif(size, zoom, shift):
-    """Hoa hồng, phi yến và dây leo của tấm lót, thu lại và đặt cân giữa nắp. Trả về độ sẫm của hoa lá, nét dây vàng và chi tiết khắc."""
-    sheet = Image.fromarray(load('liner').astype(np.uint8))
-    sheet = np.asarray(sheet.resize((round(sheet.width * zoom), round(sheet.height * zoom)), Image.LANCZOS)).astype(np.float32)
-    sheet = np.pad(sheet, ((0, 0), (400, 400), (0, 0)), 'symmetric')
-    left, top = (sheet.shape[1] - size[1]) // 2, shift
-    sheet = sheet[top:top + size[0], left:left + size[1]]
-    light = sheet @ (.3, .59, .11)
-    ground = ndimage.percentile_filter(light[::4, ::4], 88, 31)
-    ground = np.asarray(Image.fromarray(ndimage.gaussian_filter(ground, 6)).resize((size[1], size[0]), Image.BICUBIC))
-    warm = sheet[..., 0] - sheet[..., 2]
-    calm = np.median(warm)
-    ink = np.clip((ground - light) / 60, 0, 1)
-    bloom = np.clip((calm - 10 - warm) / 26, 0, 1)
-    vine = np.clip((warm - calm - 14) / 26, 0, 1) * np.clip(ink * 5, 0, 1)
-    return bloom, vine, light - ndimage.gaussian_filter(light, 7)
+def sprigs(size):
+    """Hai nhành ô-liu đối xứng ôm lấy chóp nắp, lấy từ ảnh một nhành thật. Trả về độ cao của nét dập chìm."""
+    stem = trim(cut('sprig-olive')).rotate(9, Image.BICUBIC, expand=True)
+    stem = stem.resize((560, round(stem.height * 560 / stem.width)), Image.LANCZOS)
+    drawn = Image.new('L', (size[1], size[0]), 0)
+    left, top = size[1] // 2 + 92, size[0] - 176 - stem.height
+    for side in (stem, stem.transpose(Image.FLIP_LEFT_RIGHT)):
+        drawn.paste(side.getchannel('A'), (left if side is stem else size[1] - left - stem.width, top), side.getchannel('A'))
+    solid = np.asarray(drawn).astype(np.float32) / 255
+    # Lá phồng tròn từ mép vào giữa, gân lá lấy theo sáng tối của ảnh.
+    deep = np.minimum(ndimage.distance_transform_edt(solid > .5), 13).astype(np.float32)
+    return ndimage.gaussian_filter(solid * 1.1 + np.sqrt(deep) * 1.15, 1.5)
 
 
 FINE = 1600   # dựng ở cỡ này rồi mới thu về cỡ xuất
@@ -149,30 +124,20 @@ def flap_front(sun=''):
     # Mép gập trên cùng là nếp giấy liền với thân thư, nhưng chỉ vàng vẫn chạy đủ một vòng.
     deep = ndimage.distance_transform_edt(np.pad(alpha > .5, 4))[4:-4, 4:-4].astype(np.float32)
     rng = np.random.default_rng(3)
-    line = lambda at, thick: np.clip(thick / 2 + .8 - np.abs(deep - at), 0, 1)
-    band = np.maximum(line(17, 4.6), line(37, 2))
-    pearls = beads(deep, 27, 13.5, 3.7)
-    bloom, vine, detail = motif((tall, FINE), .86, 92)
-    # Hoa lá lùi dần khi tới sát viền và khi xuống tới chóp nắp, nơi có nơ và dấu sáp.
-    room = np.clip((deep - 48) / 16, 0, 1)
-    y = np.arange(tall)[:, None] / tall
-    room = room * np.clip((.86 - y) / .16, 0, 1)
-    bloom, vine = bloom * room, vine * room
-    petals = ndimage.gaussian_filter(bloom, 1.6) * 2.2 + ndimage.gaussian_filter(bloom, 5) * 4.6 + bloom * np.clip(detail, -40, 40) * .055
-    height = petals + ndimage.gaussian_filter(vine, 1.0) * 2.6 + np.minimum(deep, 7) * .42
-    paper_n = slope(ndimage.gaussian_filter(height, .7) + grain((tall, FINE)) * .016, .55)
+    band = np.clip(3.2 / 2 + .8 - np.abs(deep - 24), 0, 1)
+    raised = sprigs((tall, FINE))
+    height = raised + np.minimum(deep, 7) * .42
+    paper_n = slope(ndimage.gaussian_filter(height, .7) + grain((tall, FINE)) * .016, .5)
     lit, gloss = shine(paper_n, SUNS[sun])
     # Chân nét dập lõm hơn mặt giấy nên hứng ít sáng.
-    pit = np.clip(ndimage.gaussian_filter(petals, 9) - petals, 0, 3) / 3
-    color = np.array(PAPER, np.float32) * (.36 + .64 * lit)[..., None] * (1 - .30 * pit)[..., None]
-    color += (bloom * 13)[..., None] * (1, 1, .9) + (gloss * (.35 + bloom) * 105)[..., None]
-    # Dây leo và viền ép nhũ; cánh hoa chỉ điểm nhũ ở gờ cao nhất.
-    foil_h = ndimage.gaussian_filter(np.maximum(band, vine), 1.1) * 3.4 + pearls * 1.0
-    foil_n = slope(foil_h, .62)
-    crest = bloom * np.clip((detail - 7) / 20, 0, 1) * .5
-    foil = np.clip(np.maximum.reduce([band, np.clip(vine * 1.7, 0, 1), np.clip(pearls * 1.3, 0, 1), crest]), 0, 1)
+    pit = np.clip(ndimage.gaussian_filter(raised, 8) - raised, 0, 2) / 2
+    color = np.array(PAPER, np.float32) * (.4 + .6 * lit)[..., None] * (1 - .16 * pit)[..., None]
+    color += (gloss * .35 * 105)[..., None]
+    # Chỉ một nét chỉ vàng chạy quanh nắp.
+    foil_n = slope(ndimage.gaussian_filter(band, 1.1) * 3.4, .62)
+    foil = np.clip(band, 0, 1)
     halo = np.clip(ndimage.gaussian_filter(foil, 2.2) * 1.3 - foil, 0, 1)[..., None]
-    color = color * (1 - .26 * halo)
+    color = color * (1 - .2 * halo)
     color = color * (1 - foil[..., None]) + metal(foil_n, SUNS[sun], rng) * foil[..., None]
     # Bề dày của tờ giấy ở mép nắp.
     rim = np.clip(1 - deep / 3.2, 0, 1)[..., None]
@@ -224,8 +189,11 @@ def paper():
 
 
 def lining():
-    """Lòng thư và mặt trong của nắp: cùng một tấm lót in hoa, viền giấy và chỉ vàng quanh nắp."""
-    sheet = Image.fromarray(load('liner').astype(np.uint8))
+    """Lòng thư và mặt trong của nắp: cùng một tấm lụa ngà trơn, viền giấy và chỉ vàng quanh nắp."""
+    silk = load('liner-plain')
+    # Vân nước của lụa chỉ nên thoáng thấy, nên bớt đi quá nửa.
+    silk = ndimage.gaussian_filter(silk, (22, 22, 0)) * .62 + silk * .38
+    sheet = Image.fromarray(np.clip(silk * np.array([1.045, 1.04, 1.03]), 0, 255).astype(np.uint8))
     size = fit(sheet, WIDE)
     inside = np.asarray(size.crop((0, 0, WIDE, HIGH))).astype(np.float32)
     # Sâu trong lòng thư thì tối hơn, mép trên hắt bóng của nếp gấp.
@@ -360,7 +328,7 @@ def bow():
 
 
 def extras():
-    save(fit(trim(cut('sprig'), 2), 480), 'envelope-sprig', 78)
+    save(fit(trim(cut('sprig-olive'), 2), 480), 'envelope-sprig', 78)
     save(trim(cut('card')).resize((1000, 645), Image.LANCZOS), 'envelope-card', 82)
 
 
@@ -369,7 +337,7 @@ def scene():
         image = Image.fromarray(load(f'scene-{name}').astype(np.uint8)).resize(size, Image.LANCZOS)
         save(image, f'envelope-silk-{name}', 74)
     for name, place in [('top', 'top-left'), ('bottom', 'bottom-right')]:
-        image = cut(f'flowers-{place}')
+        image = cut(f'white-{place}')
         left, top, right, bottom = box(image)
         # Giữ nguyên hai mép chạm góc màn hình, chỉ cắt phần trống phía trong.
         image = image.crop((0, 0, right, bottom) if name == 'top' else (left, top, image.width, image.height))

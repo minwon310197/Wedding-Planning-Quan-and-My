@@ -419,7 +419,7 @@ window.InvitationMotion = (() => {
   /*
    * Màn mở thư, khoảng 5 giây, mọi nhịp gối lên nhau và khớp với assets/audio/sfx-opening.mp3:
    * dấu sáp nhận cú chạm, tỏa hai vòng nhũ và vụn vàng → ống kính tiến vào giữa hai cụm hoa → nơ lụa tuột, nhành hoa rời ra
-   * → nắp thư nâng lên cùng dấu sáp nguyên vẹn, lộ lớp lót hoa văn, tia sáng tỏa ra → tấm thiệp viền vàng trượt lên giữa cánh hoa
+   * → nắp thư nâng lên cùng dấu sáp nguyên vẹn, lộ lớp lót lụa trơn, tia sáng tỏa ra → tấm thiệp viền vàng trượt lên giữa cánh hoa
    * → tấm ảnh trên thiệp lớn dần thành ảnh bìa trong lúc dải voan bay chéo qua màn hình, hai sợi sáng theo ra và viết tên hai bạn.
    * Các mốc trong BEAT giữ chuyển động của giấy, ánh sáng và cánh hoa cùng nhịp.
    */

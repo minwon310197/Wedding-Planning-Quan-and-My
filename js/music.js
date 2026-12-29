@@ -47,6 +47,8 @@ window.WeddingMusic = (() => {
   let resumeOnVisible = false
   let retryOnGesture = false
   let playId = 0
+  let gathered = false
+  let sounds = {}
 
   // ---------- Hộp nhạc Web Audio ----------
   let ctx = null
@@ -209,7 +211,8 @@ window.WeddingMusic = (() => {
     }
     audio = new Audio()
     audio.loop = true
-    audio.preload = 'auto'
+    // Nhạc nặng vài MB: đợi phong bì về đủ (gather) rồi mới tải, để không giành đường truyền với những gì khách thấy trước.
+    audio.preload = 'none'
     audio.volume = 0
     audio.addEventListener('error', useFallback)
     audio.addEventListener('pause', () => {
@@ -224,7 +227,14 @@ window.WeddingMusic = (() => {
       if (playing && !fallback) onTime(audio.currentTime)
     })
     audio.src = url
-    loadSounds(effects)
+    sounds = effects
+  }
+  /* Tải sẵn nhạc và các tiếng động: gọi khi màn phong bì đã hiện, hoặc ngay khi khách bật nhạc. */
+  function gather() {
+    if (!audio || fallback || gathered) return
+    gathered = true
+    audio.preload = 'auto'
+    loadSounds(sounds)
   }
 
   // ---------- Hiệu ứng âm thanh ----------
@@ -234,10 +244,10 @@ window.WeddingMusic = (() => {
   const sounding = new Map()
   let hush = 0
 
-  /* Vài chục KB, tải sẵn khi khách còn ngắm phong bì để tiếng đầu tiên kịp đúng lúc chạm. */
-  function loadSounds(sounds) {
+  /* Vài chục KB, tải khi khách còn ngắm phong bì để tiếng đầu tiên kịp đúng lúc chạm. */
+  function loadSounds(list) {
     if (!window.AudioContext && !window.webkitAudioContext) return
-    for (const [name, url] of Object.entries(sounds)) {
+    for (const [name, url] of Object.entries(list)) {
       bytes[name] = fetch(url).then(reply => reply.ok ? reply.arrayBuffer() : null).catch(() => null)
     }
   }
@@ -329,6 +339,8 @@ window.WeddingMusic = (() => {
       bed = null
     }
     if (!target) return
+    // Mỗi vòng tiếng nền đã giải nén nặng chừng chín MB: chỉ giữ vòng đang phát, các vòng khác khi cần thì đọc lại từ tệp đã tải.
+    for (const name of Object.keys(loops)) if (name !== target) delete loops[name]
     const source = fx.createBufferSource(), gain = fx.createGain()
     source.buffer = await loops[target]
     source.loop = true
@@ -349,6 +361,7 @@ window.WeddingMusic = (() => {
       setPlaying(startBox())
       return
     }
+    gather()
     wakeSounds()
     // Trên iOS Safari, audio.volume luôn là 1 (chỉ đọc).
     if (resuming) audio.volume = TARGET
@@ -408,6 +421,7 @@ window.WeddingMusic = (() => {
 
   return Object.freeze({
     init,
+    gather,
     cue,
     ambience,
     silence,

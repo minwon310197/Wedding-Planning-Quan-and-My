@@ -106,15 +106,16 @@ void main() {
   /* host: khung .portraits. Trả về { ready, open }: ready là false khi máy không dựng được, open() bắt đầu diễn. */
   function mount(host, photoUrl, mapUrl) {
     const kit = window.SpaceCanvas?.kit
-    let gl, canvas, at, frame = 0, seen = false, began = 0, last = 0, clock = 0, middle = 0, look = [0, 0], dead = false, late = 0, counted = 0, sharp = 2
+    let gl, canvas, at, gauge, frame = 0, seen = false, began = 0, last = 0, clock = 0, middle = 0, look = [0, 0], dead = false, asleep = false, stale = false, sheets = [], late = 0, counted = 0, sharp = 2
     async function build() {
       if (calm.matches || navigator.connection?.saveData || !kit) return false
-      const [photo, depth] = await Promise.all([photoUrl, mapUrl].map(kit.load))
+      const bitmaps = await Promise.all([photoUrl, mapUrl].map(url => kit.sheet(url)))
       canvas = document.createElement('canvas')
       canvas.className = 'rings-canvas'
       canvas.setAttribute('aria-hidden', 'true')
       gl = canvas.getContext('webgl2', { alpha: true, premultipliedAlpha: true, antialias: false, depth: false, powerPreference: 'low-power', failIfMajorPerformanceCaveat: true })
       if (!gl) return false
+      gauge = kit.meter(gl)
       const made = kit.program(gl, kit.VERTEX, FRAGMENT(kit.MARCH))
       if (!await kit.linked(gl, made)) return false
       gl.useProgram(made)
@@ -124,8 +125,7 @@ void main() {
       gl.enableVertexAttribArray(corner)
       gl.vertexAttribPointer(corner, 2, gl.FLOAT, false, 0, 0)
       at = Object.fromEntries(['photo', 'depth', 'lens', 'look', 'sun', 'dolly', 'morph', 'arcs', 'dot1', 'gleam', 'time'].map(name => [name, gl.getUniformLocation(made, name)]))
-      kit.texture(gl, 0, photo)
-      kit.texture(gl, 1, depth)
+      lay(bitmaps)
       gl.uniform1i(at.photo, 0)
       gl.uniform1i(at.depth, 1)
       canvas.addEventListener('webglcontextlost', () => {
@@ -143,11 +143,31 @@ void main() {
       }, { rootMargin: '10% 0px' }).observe(canvas)
       document.addEventListener('visibilitychange', wake)
       fit()
+      kit.doze(canvas, {
+        drop() {
+          asleep = true
+          for (const made of sheets.splice(0)) gl?.deleteTexture(made)
+        },
+        async fill(valid) {
+          const again = await Promise.all([photoUrl, mapUrl].map(url => kit.sheet(url)))
+          if (!valid() || !gl) return true
+          lay(again)
+          asleep = false
+          if (stale) fit()
+          stale = false
+          return true
+        }
+      })
       return true
+    }
+    function lay([photo, depth]) {
+      sheets = [kit.texture(gl, 0, photo), kit.texture(gl, 1, depth, { grey: true, flat: true })]
+      for (const bitmap of [photo, depth]) bitmap.close?.()
     }
     function fit() {
       const width = canvas.clientWidth, height = canvas.clientHeight
       if (!gl || !width || !height) return
+      if (asleep) return void (stale = true)
       const scale = Math.min(Math.max(window.devicePixelRatio || 1, 1.5), sharp)
       canvas.width = Math.round(width * scale)
       canvas.height = Math.round(height * scale)
@@ -174,13 +194,16 @@ void main() {
       gl.uniform1f(at.dot1, Math.min(3.4, 1.4 + host.clientWidth * .0032) / host.clientWidth)
       gl.uniform1f(at.gleam, arcs > 0 && arcs < 1 ? Math.sin(Math.PI * arcs) : 0)
       gl.uniform1f(at.time, clock)
+      gauge.begin()
       gl.drawArrays(gl.TRIANGLES, 0, 3)
+      gauge.end()
     }
     function tick(now) {
       frame = requestAnimationFrame(tick)
       const playing = began && now - began < LONG + 300
-      if (!playing && now - last < 1000 / 30 - 4) return
+      if (!kit.due(now, last, playing, 1, gauge)) return
       const gap = now - last
+      if (asleep) return
       clock += Math.min(.05, gap / 1000)
       last = now
       draw(now)

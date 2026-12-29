@@ -78,7 +78,8 @@ vec3 view(sampler2D photo, sampler2D map, vec4 crop, vec4 pose, vec4 air, vec2 g
   }
   // Trời trong đọc từ bản ảnh thu nhỏ, để các dải màu rất êm không lộ ô vuông do nén ảnh.
   float bare = 1. - smoothstep(.006, .05, depth);
-  vec3 tone = mix(textureGrad(photo, p, dx, dy).rgb, textureLod(photo, p, 4.).rgb, bare);
+  vec3 tone = bare < 1. ? textureGrad(photo, p, dx, dy).rgb : vec3(0.);
+  if (bare > 0.) tone = mix(tone, textureLod(photo, p, 4.).rgb, bare);
   float lamp = trait(map, p, vec2(1., 1.)), flicker = .84 + .16 * sin(time * 2.1 + p.x * 41.) * sin(time * 3.1 + p.y * 33. + p.x * 9.);
   if (ground.y > .5) {
     // Đèn sáng dần dọc lối đi, từ chỗ khách đứng tới cổng hoa.
@@ -138,39 +139,43 @@ void main() {
   const SPARKS = 34
 
   // Dùng chung cách dựng chương trình và nạp ảnh với js/space.js.
-  const { program, linked, load, pointer } = window.SpaceCanvas?.kit ?? {}
-  let gl, canvas, host, main, scenic, dots, sky, spray, fog, past
+  const { program, linked, texture, load, sheet, nextFrame, due, meter, pointer } = window.SpaceCanvas?.kit ?? {}
+  let gl, canvas, host, main, gauge, scenic, dots, sky, spray, fog, past
   let stops = [], marks = [], pos = 0, keep = 0, from = 0
   let frame = 0, last = 0, clock = 0, moving = 0, lastY = -1, sharp = 1, counted = 0, late = 0, covered = false, still = false
   let look = [0, 0], shine = .6, music = 0
   const shelf = new Map()
 
   // ---------- Dựng ----------
-  function texture(image, repeat = false) {
-    const made = gl.createTexture()
-    gl.bindTexture(gl.TEXTURE_2D, made)
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, image)
-    for (const side of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, side, repeat ? gl.REPEAT : gl.CLAMP_TO_EDGE)
-    gl.generateMipmap(gl.TEXTURE_2D)
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR)
-    return made
-  }
+  const SIDE = 256
   /* Tấm nhiễu mềm lặp kín bốn phía, dùng cho mây, sương, gió và gợn nước. */
   function noise() {
-    const side = 256, sum = new Float32Array(side * side)
+    const sum = new Float32Array(SIDE * SIDE), line = new Float32Array(65)
     for (const [cells, weight] of [[4, .46], [8, .27], [16, .15], [32, .08], [64, .04]]) {
-      const grid = Float32Array.from({ length: cells * cells }, Math.random), at = (x, y) => grid[(y % cells) * cells + x % cells]
-      const step = Array.from({ length: side }, (_, i) => { const t = i * cells / side, f = t % 1; return [Math.floor(t), f * f * (3 - 2 * f)] })
-      for (let y = 0; y < side; y++) for (let x = 0; x < side; x++) {
-        const [i, u] = step[x], [j, v] = step[y]
-        sum[y * side + x] += weight * ((at(i, j) * (1 - u) + at(i + 1, j) * u) * (1 - v) + (at(i, j + 1) * (1 - u) + at(i + 1, j + 1) * u) * v)
+      const grid = Float32Array.from({ length: cells * cells }, Math.random), span = SIDE / cells
+      const ease = Float32Array.from({ length: span }, (_, i) => { const f = i / span; return f * f * (3 - 2 * f) })
+      for (let y = 0; y < SIDE; y++) {
+        const j = Math.floor(y / span), v = ease[y % span], above = j * cells, below = (j + 1) % cells * cells
+        for (let i = 0; i <= cells; i++) line[i] = weight * (grid[above + i % cells] * (1 - v) + grid[below + i % cells] * v)
+        for (let x = 0, at = y * SIDE; x < SIDE; x++, at++) {
+          const i = x / span | 0, u = ease[x % span]
+          sum[at] += line[i] * (1 - u) + line[i + 1] * u
+        }
       }
     }
     // Kéo giãn cho đủ từ tối tới sáng, vì cộng nhiều lớp thì các giá trị dồn về giữa.
-    const low = sum.reduce((a, b) => Math.min(a, b)), high = sum.reduce((a, b) => Math.max(a, b)), sheet = new ImageData(side, side)
-    sum.forEach((value, i) => sheet.data.fill(Math.round((value - low) / (high - low) * 255), i * 4, i * 4 + 3))
-    for (let i = 3; i < sheet.data.length; i += 4) sheet.data[i] = 255
-    return sheet
+    let low = Infinity, high = -Infinity
+    for (const value of sum) { if (value < low) low = value; if (value > high) high = value }
+    return Uint8Array.from(sum, value => Math.round((value - low) / (high - low) * 255))
+  }
+  function haze() {
+    const made = gl.createTexture()
+    gl.bindTexture(gl.TEXTURE_2D, made)
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, SIDE, SIDE, 0, gl.RED, gl.UNSIGNED_BYTE, noise())
+    for (const side of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, side, gl.REPEAT)
+    gl.generateMipmap(gl.TEXTURE_2D)
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR)
+    return made
   }
   function shape(made, data, name, size) {
     const vao = gl.createVertexArray()
@@ -191,13 +196,14 @@ void main() {
     canvas.setAttribute('aria-hidden', 'true')
     gl = canvas.getContext('webgl2', { alpha: false, antialias: false, depth: false, powerPreference: 'low-power', failIfMajorPerformanceCaveat: true })
     if (!gl) return false
+    gauge = meter(gl)
     const made = program(gl, VERTEX, FRAGMENT), points = program(gl, SPARK_VERTEX, SPARK_FRAGMENT)
     if (!await linked(gl, made) || !await linked(gl, points)) return false
     scenic = { made, at: slots(made) }
     dots = { made: points, at: slots(points) }
     sky = shape(made, [-1, -1, 3, -1, -1, 3], 'corner', 2)
     spray = shape(points, Array.from({ length: SPARKS * 4 }, Math.random), 'seed', 4)
-    fog = texture(noise(), true)
+    fog = haze()
     past = gl.createTexture()
     gl.useProgram(made)
     for (const [unit, name] of ['photoA', 'mapA', 'photoB', 'mapB', 'unlit', 'fog', 'past'].entries()) gl.uniform1i(scenic.at[name], unit)
@@ -210,9 +216,6 @@ void main() {
     return true
   }
 
-  /* Giải mã ảnh ở luồng phụ, vì nạp thẳng thẻ ảnh thì trình duyệt giải mã lại ngay giữa lúc khách đang cuộn. */
-  const sheet = url => fetch(url).then(answer => answer.ok ? answer.blob() : Promise.reject(new Error(url))).then(blob => createImageBitmap(blob)).catch(() => load(url))
-  const nextFrame = () => new Promise(requestAnimationFrame)
   /* Ảnh của một cảnh. Trả về cảnh khi đã nằm sẵn trong card đồ họa, không thì bắt đầu tải và trả về null. */
   function fetchScene(name) {
     const url = picture(name)
@@ -222,15 +225,15 @@ void main() {
     scene = { url }
     shelf.set(name, scene)
     const files = [url, url.replace('.webp', '-ban-do.webp'), ...(SCENES[name].dim ? [url.replace('.webp', '-unlit.webp')] : [])]
-    Promise.all(files.map(sheet)).then(async ([photo, map, unlit]) => {
+    Promise.all(files.map(url => sheet(url))).then(async ([photo, map, unlit]) => {
       const made = { ratio: photo.width / photo.height }
       // Mỗi khung hình chỉ đưa một tấm vào card đồ họa.
       for (const [kind, image] of Object.entries({ map, unlit, photo })) {
         if (!image) continue
         await nextFrame()
         if (!gl) return
-        gl.activeTexture(gl.TEXTURE7)
-        made[kind] = texture(image)
+        // Bản đồ xám chỉ có một kênh và luôn được đọc ở cỡ gốc.
+        made[kind] = texture(gl, 7, image, kind === 'map' ? { grey: true, flat: true } : {})
         image.close?.()
       }
       if (shelf.get(name) !== scene) return drop(made)
@@ -327,6 +330,7 @@ void main() {
     if (!b) blend = 0
     if (!a) blend = 1
     blank(false)
+    gauge.begin()
     gl.viewport(0, 0, canvas.width, canvas.height)
     gl.disable(gl.BLEND)
     gl.useProgram(scenic.made)
@@ -351,6 +355,7 @@ void main() {
     gl.uniform1f(dots.at.unit, canvas.width / host.clientWidth)
     gl.uniform2f(dots.at.look, look[0], look[1])
     gl.drawArrays(gl.POINTS, 0, SPARKS)
+    gauge.end()
   }
   function blank(value) { host.classList.toggle('is-blank', value) }
 
@@ -359,7 +364,7 @@ void main() {
     if (scrollY !== lastY) moving = now
     lastY = scrollY
     const busy = now - moving < 700 || keep > 0
-    if (still ? !busy : !busy && now - last < 1000 / 30 - 4) return
+    if (still && !busy || !due(now, last, busy, 0, gauge)) return
     // Vừa gọi dậy thì mốc giờ của khung hình có thể còn đứng trước last: không cho cảnh trôi ngược.
     const gap = Math.max(0, now - last), dt = Math.min(.05, gap / 1000), wanted = goal()
     last = now

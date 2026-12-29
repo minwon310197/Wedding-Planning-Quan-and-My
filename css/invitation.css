@@ -1012,10 +1012,9 @@ html:not(.has-keys) :focus-visible { outline: none; }
     background: radial-gradient(ellipse 41% 112% at 12% 50%, rgba(255, 251, 248, .97) 45%, rgba(255, 249, 246, .9) 62%, rgba(255, 249, 246, .25) 84%, transparent);
   }
 }
-/* Các cảnh đứng lùi hẳn sang phải (js/closing.js), chữ nằm trọn trên nền kem. */
-@media (min-width: 821px) {
-  .finale-media.is-scenic::after { background: linear-gradient(90deg, rgba(255, 251, 248, .98) 34%, rgba(255, 250, 247, .92) 42%, rgba(255, 249, 246, .5) 50%, rgba(255, 249, 246, .16) 58%, transparent 66%); }
-}
+/* Khi canvas đã thay tấm ảnh thì nó tự vẽ nền kem dưới chữ và chỗ mờ dần ở mép trên (VEILS trong js/closing.js). */
+.finale-media.is-scenic { -webkit-mask: none; mask: none; }
+.finale-media.is-scenic::after { display: none; }
 .finale-content { position: relative; z-index: 2; display: grid; justify-items: center; gap: .8rem; width: min(100%, 34rem, 40vw); min-width: 0; }
 .finale .eyebrow { color: var(--rose); font: 400 clamp(4.6rem, 8.6vw, 9rem)/1.1 var(--font-script); white-space: nowrap; letter-spacing: 0; text-indent: 0; text-transform: none; }
 .finale-title:not(.sr-only) { font: 500 var(--fs-h3)/1.2 var(--font-serif); }
@@ -1052,8 +1051,6 @@ html:not(.has-keys) :focus-visible { outline: none; }
   .finale-media::after { background: linear-gradient(180deg, rgba(255, 250, 247, .5), rgba(255, 250, 247, .72) 30%, rgba(255, 250, 247, .1) 62%, transparent); }
   .finale-image { object-position: 48% 100%; }
   /* Mỗi cảnh đặt hai bạn ngay dưới phần chữ, nên ảnh phải rõ hẳn từ chỗ gương mặt trở xuống. */
-  .finale-media.is-scenic { -webkit-mask-image: linear-gradient(180deg, transparent 9%, rgba(0, 0, 0, .7) 34%, #000 48%); mask-image: linear-gradient(180deg, transparent 9%, rgba(0, 0, 0, .7) 34%, #000 48%); }
-  .finale-media.is-scenic::after { background: linear-gradient(180deg, rgba(255, 250, 247, .55), rgba(255, 250, 247, .74) 30%, rgba(255, 250, 247, .56) 42%, transparent 54%); }
   .finale-content { width: min(100%, 31rem); margin-inline: auto; }
 }
 

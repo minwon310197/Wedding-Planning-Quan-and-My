@@ -10,7 +10,6 @@
 'use strict';
 window.GateCanvas = (() => {
   const reduced = window.MotionChoice
-  const FRAME = 1000 / 30
   const DEPTH = .052
   const VERTEX = `#version 300 es
 in vec2 corner;
@@ -118,7 +117,7 @@ void main() {
 
   // Mỗi bậc là một mức nét. Hai bậc đầu vẽ cả tấm ảnh nên cần nét, bậc cuối chỉ vẽ voan và lá.
   const LEVELS = [{ sharp: 2.5, deep: 1 }, { sharp: 1.75, deep: 1 }, { sharp: 1.25, deep: 0 }]
-  let canvas, gl, uniforms, frame = 0, last = 0, clock = 0, seen = false, level = 0, deep = 1, rise = 0, late = 0, counted = 0
+  let canvas, gl, uniforms, kit, gauge, sheets = [], asleep = false, stale = false, frame = 0, last = 0, clock = 0, seen = false, level = 0, deep = 1, rise = 0, late = 0, counted = 0
 
   // ---------- Góc nhìn và gió theo tay khách ----------
   // look trôi chậm về aim. push là lò xo mềm: vuốt thì voan bay theo tay, buông ra thì đưa lại một nhịp rồi yên.
@@ -173,18 +172,12 @@ void main() {
     deep += (LEVELS[level].deep - deep) * ease
   }
 
-  function build(images) {
+  async function build(images) {
     gl = canvas.getContext('webgl2', { alpha: true, antialias: false, depth: false, premultipliedAlpha: true, powerPreference: 'low-power', failIfMajorPerformanceCaveat: true })
     if (!gl) return false
-    const program = gl.createProgram()
-    for (const [type, source] of [[gl.VERTEX_SHADER, VERTEX], [gl.FRAGMENT_SHADER, FRAGMENT]]) {
-      const shader = gl.createShader(type)
-      gl.shaderSource(shader, source)
-      gl.compileShader(shader)
-      gl.attachShader(program, shader)
-    }
-    gl.linkProgram(program)
-    if (!gl.getProgramParameter(program, gl.LINK_STATUS)) return false
+    gauge = kit.meter(gl)
+    const program = kit.program(gl, VERTEX, FRAGMENT)
+    if (!await kit.linked(gl, program)) return false
     gl.useProgram(program)
     gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer())
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW)
@@ -192,22 +185,19 @@ void main() {
     gl.enableVertexAttribArray(corner)
     gl.vertexAttribPointer(corner, 2, gl.FLOAT, false, 0, 0)
     uniforms = Object.fromEntries(['photo', 'wind', 'depth', 'time', 'power', 'wide', 'deep', 'dolly', 'look', 'hand', 'push'].map(name => [name, gl.getUniformLocation(program, name)]))
-    for (const [unit, image] of images.entries()) {
-      gl.activeTexture(gl.TEXTURE0 + unit)
-      gl.bindTexture(gl.TEXTURE_2D, gl.createTexture())
-      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, image)
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE)
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE)
-      gl.generateMipmap(gl.TEXTURE_2D)
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR)
-    }
+    lay(images)
     gl.uniform1i(uniforms.photo, 0)
     gl.uniform1i(uniforms.wind, 1)
     gl.uniform1i(uniforms.depth, 2)
     return true
   }
+  function lay(images) {
+    sheets = images.map((image, unit) => kit.texture(gl, unit, image))
+    for (const image of images) image.close?.()
+  }
   function fit() {
     if (!gl || !canvas.clientWidth) return
+    if (asleep) return void (stale = true)
     const scale = Math.min(window.devicePixelRatio || 1, LEVELS[level].sharp)
     canvas.width = Math.round(canvas.clientWidth * scale)
     canvas.height = Math.round(canvas.clientHeight * scale)
@@ -216,9 +206,10 @@ void main() {
   }
   function tick(now) {
     frame = requestAnimationFrame(tick)
-    if (now - last < FRAME - 4) return
+    if (!kit.due(now, last, false, 1, gauge)) return
     const gap = now - last
     last = now
+    if (asleep) return
     const dt = Math.min(.05, gap / 1000)
     clock += Math.min(.1, gap / 1000)
     steer(dt)
@@ -234,7 +225,9 @@ void main() {
     gl.uniform2f(uniforms.hand, hand.x, hand.y)
     gl.uniform2f(uniforms.push, Math.max(-1.6, Math.min(1.6, push.x)), Math.max(-1, Math.min(1, push.y)))
     gl.uniform1f(uniforms.power, Math.min(1, (clock - began) / .6))
+    gauge.begin()
     gl.drawArrays(gl.TRIANGLES, 0, 3)
+    gauge.end()
   }
   /* Máy chậm thì xuống từng bậc, vẫn chậm thì thôi hẳn để dành sức cho việc cuộn trang. */
   function pace(gap) {
@@ -264,17 +257,16 @@ void main() {
 
   /* Dựng sẵn khi phong bì còn đóng, để lúc thiệp mở ra không phải nạp gì. host là khung chứa ảnh, image là ảnh bìa. */
   async function prepare(host, image, windUrl, depthUrl) {
-    if (canvas || reduced.matches || navigator.connection?.saveData) return
+    kit = window.SpaceCanvas?.kit
+    if (canvas || !kit || reduced.matches || navigator.connection?.saveData) return
     canvas = document.createElement('canvas')
     canvas.className = 'gate-wind'
     canvas.setAttribute('aria-hidden', 'true')
-    const maps = [windUrl, depthUrl].map(url => Object.assign(new Image(), { src: url }))
+    // Giải mã ngoài luồng chính để không khựng nhịp nào của màn mở thư.
+    const again = () => Promise.all([image.currentSrc || image.src, windUrl, depthUrl].map(url => kit.sheet(url)))
     try {
-      await Promise.all([image, ...maps].map(picture => picture.decode()))
-      // Giải mã ngoài luồng chính để không khựng nhịp nào của màn mở thư.
-      const photo = await createImageBitmap(image)
-      if (!build([photo, ...maps])) return
-      photo.close()
+      await image.decode()
+      if (!await build(await again())) return
     } catch { return }
     host.append(canvas)
     canvas.addEventListener('webglcontextlost', () => {
@@ -288,6 +280,21 @@ void main() {
     gl.drawArrays(gl.TRIANGLES, 0, 3)
     new ResizeObserver(fit).observe(canvas)
     document.addEventListener('visibilitychange', wake)
+    kit.doze(canvas, {
+      drop() {
+        asleep = true
+        for (const made of sheets.splice(0)) gl?.deleteTexture(made)
+      },
+      async fill(valid) {
+        const bitmaps = await again()
+        if (!valid() || !gl) return true
+        lay(bitmaps)
+        asleep = false
+        if (stale) fit()
+        stale = false
+        return true
+      }
+    })
     if (called) start()
   }
   /* Gọi khi tấm ảnh đã về đúng chỗ trên bìa. Chưa dựng xong thì prepare() tự gọi lại. */

@@ -95,6 +95,12 @@ Khoảng cách của rèm, hoa và mức dời của ống kính nằm ở đầ
 
 Mỗi cảnh gồm bốn tệp `canh-<tên>-{wide,tall}.webp` và `canh-<tên>-{wide,tall}-ban-do.webp` (riêng khu vườn là `garden-dusk-*`, thêm bản chưa lên đèn đuôi `-unlit`). Ảnh gốc tạo theo [art/landscape/prompts.md](./art/landscape/prompts.md), dựng bằng `python art/landscape/build.py <Depth Anything V2 Small>.onnx [tên cảnh]`. Giữ độ gợn nước thật nhỏ: đẩy mạnh thì mặt hồ thành sọc và nến bị méo. Máy yếu thì khung cảnh tự vẽ thưa điểm ảnh hơn rồi đứng yên lúc khách đọc; máy không có WebGL2 hoặc `?calm=1` thì hiện chính tấm ảnh ấy.
 
+**Nhịp vẽ.** Mọi canvas hỏi `due()` trong `js/space.js` trước khi vẽ. Hàm này đo nhịp của màn hình và thời gian card đồ họa vẽ mỗi cảnh (`meter()`): cảnh nhẹ thì vẽ đủ mọi khung khi khách cuộn, cảnh nặng hoặc máy đang đuối thì các cảnh thay phiên nhau (`lane`). Cảnh ra khỏi màn hình thì `doze()` trả lại bộ nhớ ảnh. Ảnh lớn được giải nén trong `js/image-worker.js`, máy không có Worker thì giải nén ngay trong trang. Cảnh cuối trang dò chiều sâu ở một tấm nhỏ trước rồi mới vẽ; nền kem dưới chữ do shader vẽ theo bảng `VEILS` và `WASH` trong `js/closing.js`, còn `css/invitation.css` giữ một bản giống hệt cho lúc canvas chưa chạy, nên sửa bên này thì sửa cả bên kia. Thêm canvas mới thì cũng phải hỏi `due()`.
+
+Laptop có hai card đồ họa thường mở Chrome bằng card Intel. Đo trên máy đó phải thêm `--force_low_power_gpu` và mở cửa sổ rộng, vì đo bằng card rời thì cảnh nào cũng thấy mượt.
+
+**Đóng gói.** `package-pages.cjs` bỏ các dòng chú thích trong mã của thiệp và gắn `?v=<phiên bản>` vào mọi tên ảnh có đuôi. Vì vậy đừng so sánh tên tệp có đuôi trong mã; so tên không đuôi. Thử một thay đổi thì mở cả bản đã đóng gói, không chỉ mã nguồn.
+
 **Cô dâu và chú rể.** Tấm ảnh chung `chan-dung-doi.webp` hiện nguyên khổ, rồi mép ảnh mềm lại, thu về thành hai chiếc nhẫn vàng lồng nhau (`js/rings.js`, độ dài ở `LONG`). Tâm và cỡ hai chiếc nhẫn khai báo ở đầu tệp đó, theo đúng chỗ hai gương mặt trong ảnh; đổi ảnh thì đổi theo và dựng lại bản đồ gần xa. Nếu trình soạn thiệp đặt ảnh riêng cho từng người thì hai chiếc nhẫn đứng yên, mỗi nhẫn một ảnh.
 
 **Sổ lời chúc.** Bìa bọc vải lụa trơn, giấy ngà, vẽ bằng CSS trên hai tấm chất liệu `guestbook-cloth.webp` và `guestbook-paper.webp`. Trang giấy cong do `js/page-turn.js` chia tờ giấy thành nhiều dải dọc; khách vuốt tới đâu, trang lật tới đó. Màn mở bìa là `openBook()` trong `js/effects.js`.

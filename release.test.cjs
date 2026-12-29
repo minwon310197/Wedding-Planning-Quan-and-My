@@ -55,6 +55,14 @@ test('release is fail-closed; staging uses synthetic public configuration only',
   const downloads=read(path.join(folder,'js/invitation.js')).split('\n').filter(line=>/\.download = |\[, type = /.test(line))
   assert(downloads.some(line=>line.includes('QR-mung-cuoi-')))
   assert(downloads.every(line=>!line.includes('?v=')),downloads.join('\n'))
+  // Số phiên bản chỉ dành cho địa chỉ. Tên tệp trần dùng để so sánh mà dính ?v= thì trên web không bao giờ khớp nữa.
+  for(const file of files.filter(f=>/\.js$/.test(f)))assert.doesNotMatch(read(path.join(folder,file)),/(['"`])[\w-]+\.(?:webp|png|woff2)\?v=\d+\1/,file)
+  // Và asset() phải nhận địa chỉ có số phiên bản, không thì ảnh lặng lẽ biến mất.
+  const invitation=read(path.join(folder,'js/invitation.js'))
+  const accepts=new RegExp(invitation.match(/typeof url === 'string' && \/(.+?)\/\.test\(url\)/)[1])
+  const versioned=[...invitation.matchAll(/'(\.\/assets\/[^']+\?v=\d+)'/g)].map(match=>match[1])
+  assert(versioned.length)
+  for(const url of versioned)assert.match(url,accepts)
   assert(read(path.join(folder,'supabase-config.js')).includes('sb_publishable_fixture_only'))
   const closed=pack('--maintenance')
   assert.deepEqual(fs.readdirSync(path.join(__dirname,closed)),['index.html'])

@@ -744,7 +744,8 @@ void main() {
   function upload(image) {
     const cell = document.createElement('canvas')
     cell.width = cell.height = CELL
-    const pen = cell.getContext('2d')
+    // Vẽ bằng bộ nhớ thường: từng ô được chép ngay sang canvas chính, vẽ bằng card đồ họa thì mỗi lần chép phải chờ nó trả lời.
+    const pen = cell.getContext('2d', { willReadFrequently: true })
     gl.bindTexture(gl.TEXTURE_2D_ARRAY, gl.createTexture())
     gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true)
     gl.texStorage3D(gl.TEXTURE_2D_ARRAY, 7, gl.RGBA8, CELL, CELL, LAYERS)

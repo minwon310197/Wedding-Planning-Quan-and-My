@@ -61,6 +61,7 @@
       Promise.race([envelopeLoaded, pause(15000)]),
       Promise.race([contentBound, pause(2600)])
     ])
+    window.WeddingMusic?.gather()
     await Motion.presentEnvelope(splash, screen)
     Petals.init($('#petalsCanvas'), bundled.art.petals)
   })()
@@ -254,7 +255,8 @@
   // Chỉ chấp nhận đường dẫn tương đối trong site (./...), không có ".." hay giao thức lạ.
   function asset(url) {
     if (mediaUrls.has(url)) return url
-    return typeof url === 'string' && /^\.\/[\w\-./%]+$/.test(url) && !url.includes('..') ? url : ''
+    // Bản đăng web có số phiên bản ở cuối địa chỉ: ./assets/…webp?v=123
+    return typeof url === 'string' && /^\.\/[\w\-./%]+(?:\?v=\d+)?$/.test(url) && !url.includes('..') ? url : ''
   }
 
   function httpsUrl(url, hosts) {
@@ -359,11 +361,12 @@
     /*
      * Hai chân dung có sẵn được cắt ra từ cùng một tấm ảnh hai bạn ngồi cạnh nhau. Chủ thiệp giữ cả hai thì hai chiếc nhẫn
      * cùng nhìn vào tấm ảnh gốc ấy, và js/rings.js diễn cảnh tấm ảnh lớn thu lại thành hai nhẫn.
+     * Tên ảnh ở đây không ghi đuôi, vì lúc đăng web package-pages.cjs gắn số phiên bản vào sau mọi đuôi ảnh.
      */
-    const PAIR = { bride: 'chan-dung-my.webp', groom: 'chan-dung-quan.webp', src: './assets/photos/thiep-cuoi/chan-dung-doi.webp' }
+    const PAIR = { bride: 'chan-dung-my', groom: 'chan-dung-quan', src: './assets/photos/thiep-cuoi/chan-dung-doi.webp' }
     const pair = ['bride', 'groom'].every(role => {
       const photo = couple[role + 'Photo']
-      return photo && !photo.zoom && text(photo.src).split('/').pop() === PAIR[role]
+      return photo && !photo.zoom && text(photo.src).split('/').pop().split('.')[0] === PAIR[role]
     })
     host.classList.toggle('is-pair', pair)
     for (const [role, label] of [['bride', 'Cô dâu'], ['groom', 'Chú rể']]) {

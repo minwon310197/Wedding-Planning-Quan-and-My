@@ -2,6 +2,7 @@
 
 const fs = require('node:fs');
 const path = require('node:path');
+const vm = require('node:vm');
 
 const projectRoot = path.resolve(__dirname);
 const photoExtensions = /\.(?:webp|jpg|jpeg|png)$/i;
@@ -41,6 +42,7 @@ const allowlist = [
   'js/wedding-data.js',
   'js/invitation.js',
   'js/music.js',
+  'js/image-worker.js',
   'js/petals-canvas.js',
   'js/silk.js',
   'js/motion-choice.js',
@@ -409,6 +411,20 @@ function validatePageScripts(html, planner, version) {
   }
 }
 
+/*
+ * Chú thích trong mã của thiệp chiếm một phần tư dung lượng khách phải tải, nên bản đăng bỏ các dòng chỉ có chú thích.
+ * Chỉ đụng tới dòng trọn vẹn là chú thích, và để lại dòng trống nên số dòng khi báo lỗi vẫn khớp với mã trong repo.
+ */
+function withoutComments(source, relativePath) {
+  const blank=text=>text.replace(/[^\n]+/g,'')
+  let trimmed=source.replace(/\r\n/g,'\n').replace(/^[ \t]*\/\*(?:(?!\*\/)[^])*\*\/[ \t]*$/gm,blank)
+  if(relativePath.endsWith('.js')){
+    trimmed=trimmed.replace(/^[ \t]*\/\/.*$/gm,'')
+    new vm.Script(trimmed,{filename:relativePath})
+  }
+  return trimmed
+}
+
 function packagePages() {
   assertNoSymlinkSegments(projectRoot);
   assertNoSymlinkSegments(__filename);
@@ -434,6 +450,7 @@ function packagePages() {
     validatePageScripts(html,true);
     validatePageScripts(guestHtml,false);
   }
+  const invitationCode=new Set([...guestHtml.matchAll(/(?:src|href)="\.\/([^"]+\.(?:js|css))"/g)].map(([,file])=>file))
   const checksDirectory = path.join(projectRoot, '.local-checks');
   try {
     const stats = fs.lstatSync(checksDirectory);
@@ -507,9 +524,12 @@ function packagePages() {
         validatePageScripts(page,relativePath==='index.html',version);
         fs.writeFileSync(outputPath,page,{flag:'wx'})
       }else if(relativePath.endsWith('.css') || ['js/workspace.js','js/invitation.js','invitation/model.js'].includes(relativePath)){
-        const source=fs.readFileSync(absolutePath,'utf8')
+        const raw=fs.readFileSync(absolutePath,'utf8')
+        const source=invitationCode.has(relativePath)?withoutComments(raw,relativePath):raw
         const versioned=source.replace(/\.(webp|png|woff2)(?=['")])/g,'.$1?v='+version)
         fs.writeFileSync(outputPath,versioned,{flag:'wx'})
+      }else if(invitationCode.has(relativePath)&&relativePath.endsWith('.js')){
+        fs.writeFileSync(outputPath,withoutComments(fs.readFileSync(absolutePath,'utf8'),relativePath),{flag:'wx'})
       }else fs.copyFileSync(absolutePath, outputPath, fs.constants.COPYFILE_EXCL);
     }
     inspectOutput(outputDirectory, packagedFiles);

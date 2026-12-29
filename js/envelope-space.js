@@ -177,7 +177,7 @@ void main() {
   const swell = t => t * t * (3 - 2 * t)
   const glide = t => t < .5 ? 4 * t * t * t : 1 - (2 - 2 * t) ** 3 / 2
 
-  let host, letter, screen, canvas, gl, kit, scene, bloom, dust, plate, box = [0, 0, 1, 1], places = []
+  let host, letter, screen, canvas, gl, kit, gauge, scene, bloom, dust, plate, box = [0, 0, 1, 1], places = []
   let frame = 0, last = 0, clock = 0, W = 0, H = 0, level = 0, counted = 0, late = 0
   let entered = -1, flown = -1, live = false, ended = false, loaded = ''
   const look = { x: 0, y: 0 }, aim = { x: 0, y: 0 }
@@ -194,12 +194,18 @@ void main() {
   const flowers = () => Array.from(host.querySelectorAll('.envelope-bouquet'))
   async function lay(program, urls, from) {
     const images = await Promise.all(urls.map(kit.load))
-    if (!gl) return
-    images.forEach((image, i) => {
-      const unit = from + i, old = program.sheets[unit]
+    // Mỗi tấm nạp ở một nhịp riêng để màn chờ không khựng, rồi cả bộ mới thay bộ cũ cùng một lúc.
+    const fresh = []
+    for (const [i, image] of images.entries()) {
+      if (i) await new Promise(resolve => setTimeout(resolve))
+      if (!gl) return
+      fresh.push(kit.texture(gl, from + i, image))
+    }
+    for (const [i, sheet] of fresh.entries()) {
+      const old = program.sheets[from + i]
       if (old) gl.deleteTexture(old)
-      program.sheets[unit] = kit.texture(gl, unit, image)
-    })
+      program.sheets[from + i] = sheet
+    }
   }
   function ready(made, names) {
     return { made, at: Object.fromEntries(names.map(name => [name, gl.getUniformLocation(made, name)])), array: gl.createVertexArray(), sheets: {} }
@@ -219,6 +225,7 @@ void main() {
     canvas.className = 'space-stage'
     gl = canvas.getContext('webgl2', { alpha: false, antialias: false, depth: false, powerPreference: 'low-power', failIfMajorPerformanceCaveat: true })
     if (!gl) return false
+    gauge = kit.meter(gl)
     gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true)
     const urls = sheets()
     const made = [kit.program(gl, kit.VERTEX, SCENE), kit.program(gl, STEM, FLOWERS), kit.program(gl, DUST, SPECK)]
@@ -362,14 +369,16 @@ void main() {
   function tick(now) {
     if (screen.hidden) return finish()
     frame = requestAnimationFrame(tick)
-    // Ngắm thư thì ba mươi hình mỗi giây là đủ êm; lúc rèm vén và lúc bay vào thì vẽ từng khung hình.
+    // Lúc rèm vén và lúc bay vào thì vẽ dày nhất mà máy theo kịp, lúc ngắm thư thì theo nhịp đứng yên của trang.
     const quick = flown >= 0 || clock - entered < 2.8
-    if (!quick && now - last < 1000 / 30 - 4) return
+    if (gauge ? !kit.due(now, last, quick, 0, gauge) : !quick && now - last < 1000 / 30 - 4) return
     const gap = now - last, dt = Math.min(.05, gap / 1000)
     last = now
     clock += dt
     steer(dt)
+    gauge?.begin()
     draw()
+    gauge?.end()
     pace(gap)
   }
   /* Máy không theo kịp thì vẽ thưa điểm ảnh hơn. */

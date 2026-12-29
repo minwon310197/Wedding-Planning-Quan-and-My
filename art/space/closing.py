@@ -128,6 +128,33 @@ def shape(depth, plan):
     return done
 
 
+# BiRefNet cắt vào mặt ở vài góc nghiêng, nhất là dưới gọng kính.
+# Các mốc (hàng, cột) trên nửa trái 900 × 1350 bám theo mép ngoài
+# của ảnh màu. Giữ cả điểm ảnh khử răng cưa rồi mới mờ dần ra nền.
+PROFILE_EDGES = {
+    26: [(828, 534.5), (833, 535), (837, 534.3), (838, 534.4), (840, 536), (842, 537.5), (846, 539.5), (848, 542)],
+    27: [(752, 611), (755, 610.6), (759, 608.7), (760, 608.5), (762, 610.3), (765, 610.7), (769, 611.5), (771, 614)],
+    23: [(684, 540), (688, 541), (690, 540.6), (695, 537.4), (697, 536.7), (699, 537.4), (701, 540.2), (704, 542.5)],
+    28: [(601, 510), (605, 509), (608, 507.4), (610, 506.55), (612, 506),
+         (613, 505.95), (614, 506.05), (615, 506.4), (616, 507.05),
+         (617, 508), (619, 510.5), (622, 511.5), (625, 513)],
+}
+
+
+def retain_profile(edge, number):
+    if number not in PROFILE_EDGES:
+        return
+    height, width = edge.shape
+    rows, columns = np.asarray(PROFILE_EDGES[number]).T
+    y = np.arange(height) * 1350 / height
+    x = np.arange(width) * 900 / width
+    band = (y >= rows[0]) & (y <= rows[-1])
+    distance = x[None, :] - np.interp(y[band], rows, columns)[:, None]
+    # Chỉ bổ sung dải hẹp phía trong đường viền, không đụng vào người còn lại.
+    keep = np.clip(np.minimum(distance + 1, 12 - distance), 0, 1)
+    edge[band] = np.maximum(edge[band], keep)
+
+
 def main():
     models, source, proof = [Path(value) for value in sys.argv[1:4]]
     chosen = [int(value) for value in sys.argv[4:]] or list(SCENES)
@@ -163,9 +190,11 @@ def main():
 
         # Bóp viền vào một chút để không mang theo màu nền cũ quanh tóc.
         edge = np.clip((matte - .12) / .84, 0, 1)
+        retain_profile(edge, number)
         pair = np.hstack([edge, cv2.resize(body, (middle.width, middle.height), interpolation=cv2.INTER_CUBIC)])
         pair = Image.fromarray((np.clip(pair, 0, 1) * 255).round().astype(np.uint8))
-        pair.convert('RGB').save(PHOTOS / f'canh-{number:02d}-nguoi.webp', quality=86, method=6)
+        pair.convert('RGB').save(PHOTOS / f'canh-{number:02d}-nguoi.webp', quality=86, method=6,
+                                 lossless=number in PROFILE_EDGES)
 
         plate = backdrop(patch, large.resize((800, 1200), Image.LANCZOS), cv2.resize(matte, (800, 1200), interpolation=cv2.INTER_AREA))
         plate.save(PHOTOS / f'canh-{number:02d}-nen.webp', quality=74, method=6)

@@ -354,7 +354,8 @@ window.LoveStory = (() => {
       made.free = () => {
         made.gone = true
         for (const observer of [size, watching, seen]) observer.disconnect()
-        for (const film of $$('video', node)) film.removeAttribute('src')
+        // Gọi load() thì máy mới thật sự trả lại bộ giải mã phim.
+        for (const film of $$('video', node)) { film.pause(); film.removeAttribute('src'); film.load() }
         made.space?.close()
         sheet.remove()
       }
@@ -543,6 +544,8 @@ window.LoveStory = (() => {
       const from = { image: $('.chapter-photo', node), pane: $('.chapter-window', node) }
       await present(index, { from: from.image.naturalWidth ? from : null, lifted: () => { node.style.visibility = 'hidden' } })
       node.style.visibility = ''
+      // Phòng ảnh đã phủ kín: trang thiệp phía sau ẩn đi để điện thoại trả lại bộ nhớ của các lớp hình.
+      if (page) document.documentElement.classList.add('is-in-room')
       busy = false
     }
 
@@ -560,6 +563,7 @@ window.LoveStory = (() => {
       const made = page, node = panels[at], image = $('.chapter-photo', node), pane = $('.chapter-window', node)
       busy = true
       page = null
+      document.documentElement.classList.remove('is-in-room')
       const box = node.getBoundingClientRect()
       if (box.top < 0 || box.bottom > innerHeight) node.scrollIntoView({ block: 'center', behavior: 'instant' })
       cover.undrape()
@@ -596,6 +600,7 @@ window.LoveStory = (() => {
       return button
     }))
     $('.room-close', dialog).addEventListener('click', leave)
+    Viewer.holdPage(dialog)
     dialog.addEventListener('cancel', event => {
       if (event.target !== dialog) return
       event.preventDefault()

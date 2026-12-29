@@ -448,7 +448,13 @@ void main() {
     /* Tải sẵn cảnh đầu tiên khi khách còn ngắm phong bì. */
     warm(name) { load?.(picture(name)).catch(() => {}) },
     /* Phòng ảnh đang phủ kín trang thì cảnh nghỉ. */
-    cover(value) { covered = value; wake() },
+    cover(value) {
+      covered = value
+      // Chỉ giữ cảnh đang đứng, trả lại bộ nhớ của các cảnh kề. Quay về trang thì arrive() tải lại.
+      if (value && gl) for (const name of [...shelf.keys()]) if (name !== stops[Math.round(pos)]?.scene && shelf.get(name).photo) forget(name)
+      current = -1
+      wake()
+    },
     /* Nhạc dày lên thì đom đóm sáng hơn, nhạc lắng thì dịu lại. */
     glow(value) { music = value }
   })

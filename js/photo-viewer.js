@@ -2,6 +2,8 @@
  * Xem ảnh và phim ở cỡ lớn (#lightbox). Dùng chung cho mọi bộ ảnh của thiệp.
  * - Ảnh bay từ đúng ô khách vừa bấm ra giữa màn hình, đóng lại thì bay về ô của tấm đang xem.
  * - Bấm nút hoặc phím mũi tên: ảnh cũ tan, ảnh mới hiện ngay giữa màn hình. Vuốt ngang: hai ảnh trượt theo tay. Vuốt xuống: đóng.
+ * - Chụm hai ngón hoặc chạm hai lần thì chỉ tấm ảnh phóng to. Không để trình duyệt phóng cả trang: iPhone sẽ vẽ lại mọi lớp của trang ở độ nét
+ *   gấp nhiều lần, hết bộ nhớ và tự tải lại thiệp.
  * - Mục có video thì ảnh bìa của phim đi qua đúng các chuyển cảnh trên, tới nơi rồi phim mới chạy đè khít lên.
  *   Phim có tiếng (sound) có thanh điều khiển và nhạc nền tạm dừng; đoạn phim ngắn không tiếng thì tự lặp.
  * - Nút Quay lại của điện thoại đóng lớp trên cùng trước (layers).
@@ -40,6 +42,16 @@ window.PhotoViewer = (() => {
     }
   }
 
+  // ---------- Phóng to ----------
+  /* Khách đã phóng to cả trang từ trước khi mở ảnh thì để trình duyệt giữ thao tác, cho họ thu nhỏ lại được. */
+  const zoomed = () => (window.visualViewport?.scale ?? 1) > 1.02
+  window.visualViewport?.addEventListener('resize', () => document.documentElement.classList.toggle('is-magnified', zoomed()))
+  /* Chặn cú chụm hai ngón phóng to cả trang trong node. Safari chỉ nghe gesturestart, trình duyệt khác theo touch-action trong CSS. */
+  function holdPage(node) {
+    const stop = event => { if (!zoomed() && event.cancelable && (event.touches?.length ?? 2) > 1) event.preventDefault() }
+    for (const type of ['gesturestart', 'gesturechange', 'touchmove']) node.addEventListener(type, stop, { passive: false })
+  }
+
   // ---------- Nút Quay lại ----------
   /* Mỗi lớp mở ra thêm một bước vào lịch sử, nên nút Quay lại đóng lớp trên cùng thay vì rời thiệp. */
   const layers = []
@@ -72,7 +84,10 @@ window.PhotoViewer = (() => {
     let items = [], index = 0, tileAt = () => null, trigger = null, layer = null
     let drag = null, moving = false, closing = false, resume = false
 
-    const GAP = 48
+    const GAP = 48, NEAR = 5
+    // Phần phóng to của ảnh đang xem: cỡ và quãng dời khỏi giữa màn hình. fingers là các ngón đang chạm.
+    let zoom = { size: 1, x: 0, y: 0 }, pinch = null, pan = null, tap = null, pinched = 0, easing = null
+    const fingers = new Map()
     const around = at => (at + items.length) % items.length
 
     // Vừa đổi nguồn thì node có thể chưa có kích thước, nên đo từ ảnh đã tải xong (loaded).
@@ -238,6 +253,10 @@ window.PhotoViewer = (() => {
 
     function reset() {
       for (const node of [image, incoming]) node.style.transform = ''
+      zoom = { size: 1, x: 0, y: 0 }
+      pinch = pan = null
+      easing?.cancel()
+      dialog.classList.remove('is-close-up')
       veil.style.opacity = ''
       incoming.hidden = true
     }
@@ -248,6 +267,7 @@ window.PhotoViewer = (() => {
      */
     async function show(step, from = 0, speed = 0) {
       if (moving || closing || items.length < 2) return
+      if (zoom.size > 1) reset()
       moving = true
       cutFilm()
       const distance = stage.clientWidth + GAP, next = around(index + step)
@@ -299,23 +319,125 @@ window.PhotoViewer = (() => {
       show(event.key === 'ArrowRight' ? 1 : -1)
     })
     dialog.addEventListener('click', event => {
-      if (event.target.closest('button, img, video, figcaption') || drag?.moved) return
+      if (event.target.closest('button, img, video, figcaption') || drag?.moved || zoom.size > 1 || performance.now() - pinched < 400) return
+      // Stage đang giữ con trỏ nên cú chạm vào ảnh cũng báo về stage: hỏi lại theo chỗ chạm.
+      const { left, right, top, bottom } = image.getBoundingClientRect()
+      if (!image.hidden && event.clientX > left && event.clientX < right && event.clientY > top && event.clientY < bottom) return
       close()
     })
     addEventListener('resize', () => {
       if (!dialog.open || image.hidden) return
+      if (zoom.size > 1) reset()
       fit(image)
       if (!film.hidden) fitFilm()
     }, { passive: true })
-    // Khi khách đã phóng to bằng hai ngón, trả lại thao tác kéo cho trình duyệt.
-    const zoomed = () => (window.visualViewport?.scale ?? 1) > 1.02
-    window.visualViewport?.addEventListener('resize', () => {
-      stage.style.touchAction = zoomed() ? 'auto' : ''
+    holdPage(dialog)
+
+    // ---------- Phóng to tấm ảnh ----------
+    const pose = ({ size, x, y }) => 'translate(' + x.toFixed(2) + 'px,' + y.toFixed(2) + 'px) scale(' + size.toFixed(4) + ')'
+    /* Giữa tấm ảnh khi chưa phóng, theo màn hình. */
+    function heart() {
+      const { left, top } = stage.getBoundingClientRect()
+      return [left + stage.clientWidth / 2, top + stage.clientHeight / 2]
+    }
+    /* Ảnh chỉ dời tới khi mép của nó chạm mép màn hình. */
+    function within({ size, x, y }) {
+      const hold = (value, long, room, off) => { const most = long > room ? (long - room) / 2 + off : 0; return Math.max(-most, Math.min(most, value)) }
+      return {
+        size, x: hold(x, image.offsetWidth * size, dialog.clientWidth, 0),
+        y: hold(y, image.offsetHeight * size, dialog.clientHeight, Math.abs(heart()[1] - dialog.clientHeight / 2))
+      }
+    }
+    /* Phóng tới cỡ size mà điểm của ảnh đang nằm ở start vẫn nằm dưới ngón tay ở now. */
+    function under(from, size, start, now) {
+      const middle = heart(), at = axis => now[axis] - middle[axis] - (start[axis] - middle[axis] - (axis ? from.y : from.x)) * size / from.size
+      return { size, x: at(0), y: at(1) }
+    }
+    function place(next) {
+      zoom = next
+      image.style.transform = pose(zoom)
+      dialog.classList.toggle('is-close-up', zoom.size > 1)
+    }
+    function glideTo(next) {
+      const start = pose(zoom)
+      place(next)
+      easing = image.animate([{ transform: start }, { transform: pose(next) }], { duration: calm.matches ? 1 : 280, easing: CRISP })
+      if (next.size > 1) return
+      image.style.transform = ''
+      roll()
+    }
+    function settle() {
+      glideTo(zoom.size < 1.08 ? { size: 1, x: 0, y: 0 } : within(zoom))
+    }
+    function grip() {
+      const [a, b] = fingers.values()
+      return { middle: [(a.x + b.x) / 2, (a.y + b.y) / 2], wide: Math.max(20, Math.hypot(a.x - b.x, a.y - b.y)) }
+    }
+    function pinchStart() {
+      // Ngón đầu có thể đã kéo ảnh đi một chút: bỏ cú kéo ấy.
+      if (drag) drag.done = true
+      drag = pan = tap = null
+      stage.classList.remove('is-dragging')
+      incoming.ticket = null
+      delete incoming.dataset.index
+      incoming.hidden = true
+      incoming.style.transform = veil.style.opacity = ''
+      cutFilm()
+      easing?.cancel()
+      pinch = { ...grip(), from: zoom }
+    }
+    const usable = event => !(moving || closing || image.hidden || zoomed() || event.target === film && film.controls)
+    stage.addEventListener('pointerdown', event => {
+      if (event.pointerType === 'mouse' && event.button !== 0 || !usable(event)) return
+      fingers.set(event.pointerId, { x: event.clientX, y: event.clientY })
+      if (fingers.size === 2) {
+        stage.setPointerCapture(event.pointerId)
+        pinchStart()
+      } else if (fingers.size === 1 && zoom.size > 1) {
+        stage.setPointerCapture(event.pointerId)
+        easing?.cancel()
+        pan = { x: event.clientX, y: event.clientY, from: zoom }
+      }
     })
+    stage.addEventListener('pointermove', event => {
+      const finger = fingers.get(event.pointerId)
+      if (!finger) return
+      finger.x = event.clientX
+      finger.y = event.clientY
+      if (tap && Math.hypot(finger.x - tap.x, finger.y - tap.y) > 30) tap = null
+      if (pinch && fingers.size > 1) {
+        const now = grip(), size = Math.max(.8, Math.min(NEAR, pinch.from.size * now.wide / pinch.wide))
+        place(under(pinch.from, size, pinch.middle, now.middle))
+      } else if (pan) place(within({ size: zoom.size, x: pan.from.x + finger.x - pan.x, y: pan.from.y + finger.y - pan.y }))
+    })
+    function lift(event) {
+      if (!fingers.delete(event.pointerId)) return
+      if (pinch && fingers.size < 2) {
+        pinch = null
+        pinched = performance.now()
+        settle()
+        // Ngón còn lại kéo tiếp tấm ảnh đang phóng to.
+        const [rest] = fingers.values()
+        if (rest && zoom.size > 1) pan = { ...rest, from: zoom }
+        return
+      }
+      const still = !pan || Math.hypot(event.clientX - pan.x, event.clientY - pan.y) < 8
+      if (!fingers.size) pan = null
+      if (event.type !== 'pointerup' || !still || drag?.moved || performance.now() - pinched < 400) return
+      // Chạm hai lần liền nhau: phóng to vào đúng chỗ chạm, chạm hai lần nữa thì thu về.
+      const at = [event.clientX, event.clientY]
+      if (tap && event.timeStamp - tap.time < 320 && Math.hypot(at[0] - tap.x, at[1] - tap.y) < 30) {
+        tap = null
+        if (moving || closing) return
+        cutFilm()
+        glideTo(zoom.size > 1 ? { size: 1, x: 0, y: 0 } : within(under(zoom, 2.5, at, at)))
+      } else tap = { x: at[0], y: at[1], time: event.timeStamp }
+    }
+    for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) stage.addEventListener(type, lift)
 
     // ---------- Vuốt ----------
     stage.addEventListener('pointerdown', event => {
-      if (!event.isPrimary || event.button !== 0 || moving || closing || zoomed()) return
+      if (!event.isPrimary || event.button !== 0 || moving || closing || zoomed() || zoom.size > 1 || pinch) return
       // Phim có thanh điều khiển thì chạm vào phim là để tua, dừng hoặc chỉnh tiếng.
       if (event.target === film && film.controls) return
       drag = { id: event.pointerId, x: event.clientX, y: event.clientY, axis: '', dx: 0, dy: 0, moved: false, trail: [] }
@@ -384,7 +506,8 @@ window.PhotoViewer = (() => {
     for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) stage.addEventListener(type, release)
 
     dialog.addEventListener('close', () => {
-      drag = null
+      drag = tap = null
+      fingers.clear()
       moving = false
       image.ticket = incoming.ticket = null
       cutFilm()
@@ -396,5 +519,5 @@ window.PhotoViewer = (() => {
     return Object.freeze({ open, close })
   }
 
-  return Object.freeze({ create, pictureIn, poseAt, enterLayer, leaveLayer })
+  return Object.freeze({ create, pictureIn, poseAt, enterLayer, leaveLayer, holdPage })
 })()

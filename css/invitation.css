@@ -1157,11 +1157,22 @@ html:not(.has-keys) :focus-visible { outline: none; }
 /* ---------- Xem ảnh lớn ---------- */
 .lightbox { width: 100vw; height: 100vh; height: 100dvh; max-width: none; max-height: none; margin: 0; padding: 0; overflow: hidden; border: 0; background: transparent; color: #f6efe9; }
 .lightbox::backdrop { background: transparent; }
-.lightbox-veil { position: absolute; inset: 0; background: rgba(18, 22, 30, .9); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
+.lightbox-veil { position: absolute; inset: 0; background: rgba(18, 22, 30, .94); }
 .lightbox-inner { position: relative; width: 100%; height: 100%; padding: max(4.4rem, env(safe-area-inset-top)) 5.4rem 1.4rem; }
 .lightbox-figure { display: grid; grid-template-rows: minmax(0, 1fr) auto; gap: .7rem; height: 100%; }
-.lightbox-stage { grid-area: 1 / 1; position: relative; min-width: 0; min-height: 0; touch-action: pinch-zoom; cursor: grab; }
+.lightbox-stage { grid-area: 1 / 1; position: relative; min-width: 0; min-height: 0; cursor: grab; }
 .lightbox-stage.is-dragging { cursor: grabbing; }
+/* Hai ngón chỉ phóng to tấm ảnh (js/photo-viewer.js), không phóng cả trang. */
+.lightbox, .lightbox * { touch-action: none; }
+.is-magnified .lightbox, .is-magnified .lightbox * { touch-action: auto; }
+.lightbox figcaption, .lb-prev, .lb-next { transition: opacity .2s; }
+.lightbox.is-close-up :is(figcaption, .lb-prev, .lb-next) { opacity: 0; pointer-events: none; }
+/* Bỏ bóng và góc bo thì máy phóng thẳng tấm ảnh gốc, nét hơn. */
+.lightbox.is-close-up .lightbox-photo { border-radius: 0; box-shadow: none; }
+/* Khách phóng to cả trang: các lớp ba chiều nằm phẳng lại, vì điện thoại phải vẽ từng lớp ở độ nét gấp nhiều lần. */
+.is-magnified .chapters { perspective: none; }
+.is-magnified .chapter { transform: none; }
+.is-magnified .guestbook-leaf { display: none; }
 .lightbox-photo { position: absolute; inset: 0; max-width: none; margin: auto; border-radius: 6px; box-shadow: 0 30px 70px -20px rgba(0, 0, 0, .6); user-select: none; -webkit-user-drag: none; will-change: transform; }
 .lightbox-status { grid-area: 1 / 1; z-index: 1; place-self: center; }
 .lightbox-figure figcaption { display: block; min-height: 1.8rem; text-align: center; }

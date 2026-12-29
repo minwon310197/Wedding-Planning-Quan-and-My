@@ -610,7 +610,7 @@ void main() {
       if (!turn && time - moving > 260 && time - last < 1000 / 30 - 4) return
       const gap = time - last, dt = Math.min(.12, gap / 1000)
       last = time
-      if (document.querySelector('dialog[open]')) return
+      if (document.querySelector('dialog[open]')) return spare()
       hand.x += (kit.pointer.tx - hand.x) * Math.min(1, dt * 3)
       hand.y += (kit.pointer.ty - hand.y) * Math.min(1, dt * 3)
       clock += dt
@@ -630,8 +630,15 @@ void main() {
       }
       counted = late = 0
     }
+    /* Cảnh dựng sẵn cho lần đổi kế tiếp chỉ đáng giữ khi khách đang xem. */
+    function spare() {
+      if (!next || turn) return
+      release(next)
+      next = null
+    }
     function wake() {
       cancelAnimationFrame(frame)
+      if (!seen) spare()
       if (!gl || !seen || document.hidden) return
       last = performance.now()
       frame = requestAnimationFrame(tick)

@@ -58,6 +58,10 @@ button.chapter { cursor: pointer; }
 /* ---------- Phòng ảnh của một chương ---------- */
 .room { width: 100vw; height: 100vh; height: 100dvh; max-width: none; max-height: none; margin: 0; padding: 0; overflow: hidden; border: 0; background: transparent; color: var(--ink); }
 .room::backdrop { background: transparent; }
+.room, .room-page { touch-action: pan-y; }
+.is-magnified :is(.room, .room-page) { touch-action: auto; }
+/* Phòng ảnh phủ kín màn hình thì trang thiệp phía sau không giữ lớp hình nào. */
+.is-in-room body > :not(dialog) { visibility: hidden !important; }
 .room-stage, .room-sheet, .room-page { position: absolute; inset: 0; }
 .room-stage { overflow: hidden; }
 .room-page { isolation: isolate; overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: rgba(120, 140, 175, .5) transparent; }

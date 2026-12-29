@@ -718,8 +718,8 @@ html:not(.has-keys) :focus-visible { outline: none; }
   text-align: left;
   isolation: isolate;
 }
-/* Thẻ hồi đáp và thẻ lời chúc cùng một loại giấy ngà, viền màu mận chín, bo góc. */
-.rsvp-grid, .wish-desk, .rsvp-stage.paired { border: 2px solid var(--rose); border-radius: 16px; background: url(../assets/generated/paper-grain.webp) 0 0 / 96px #fffdfa; box-shadow: 0 30px 50px -28px rgba(62, 92, 136, .5), 0 2px 5px rgba(43, 60, 89, .06); }
+/* Thẻ hồi đáp và thẻ lời chúc cùng một loại giấy ngà, bo góc. */
+.rsvp-grid, .wish-desk { border: 2px solid var(--rose); border-radius: 16px; background: url(../assets/generated/paper-grain.webp) 0 0 / 96px #fffdfa; box-shadow: 0 30px 50px -28px rgba(62, 92, 136, .5), 0 2px 5px rgba(43, 60, 89, .06); }
 @media (min-width: 901px) {
   .rsvp-stage { grid-template-columns: minmax(0, 1fr) minmax(0, 35rem); }
   .rsvp-stage .rsvp-heading { text-align: left; }
@@ -753,16 +753,19 @@ html:not(.has-keys) :focus-visible { outline: none; }
 .reply-seal { inset: 43.5% auto auto 38.5% !important; z-index: 7; width: 23%; aspect-ratio: 1; background-image: url(../assets/generated/wax-seal.webp) !important; }
 
 /* Nhãn đứng trên, ô nhập có khung mảnh, mỗi lựa chọn là một hàng nền xám ấm trải hết bề ngang. */
-.form { display: grid; gap: 1.4rem; }
+.form { display: grid; gap: 1.15rem; }
 .field { display: grid; gap: .45rem; min-width: 0; margin: 0; padding: 0; border: 0; }
 .field > :is(span, legend, label) { padding: 0; font-size: 1rem; font-weight: 500; line-height: 1.4; }
 .field > legend { margin-bottom: .45rem; }
+/* Câu hỏi ngắn: nhãn bên trái, ô chọn bên phải, chung một hàng. */
+.field.is-inline { grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: .6rem; }
+.is-inline > :is(span, label) { line-height: 1.3; }
+.is-inline small { display: block; }
 .field small, .field-hint { color: var(--ink-soft); font-size: var(--fs-small); font-weight: 400; }
-.need { color: var(--rose); font-style: normal; }
 .field input:not([type="radio"]), .field textarea {
   width: 100%;
-  min-height: 50px;
-  padding: .65rem 1rem;
+  min-height: 46px;
+  padding: .45rem 1rem;
   border: 1px solid #948c86;
   border-radius: 8px;
   background-color: #fffefc;
@@ -775,25 +778,31 @@ html:not(.has-keys) :focus-visible { outline: none; }
 .field:is([aria-invalid="true"]) input:not([type="radio"]), .field :is(input, textarea)[aria-invalid="true"] { border-color: #b3334f; box-shadow: 0 0 0 1px #b3334f; }
 /* Chọn bằng một chạm: ô tròn thật nằm trong nhãn, chỉ ẩn phần nhìn. */
 .choices { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: .55rem; }
-.choices.is-stacked { grid-auto-flow: row; }
 .choice { position: relative; display: grid; cursor: pointer; }
 .choice input { position: absolute; inset: 0; z-index: 1; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
-.choice > span { position: relative; min-height: 50px; padding: calc((50px - 1.4em) / 2 - 1px) 2.9rem calc((50px - 1.4em) / 2 - 1px) 1rem; border: 1px solid transparent; border-radius: 8px; background: #efebe7; line-height: 1.4; transition: background-color .25s, border-color .25s, transform .3s var(--ease-out); }
+.choice > span { position: relative; min-height: 46px; padding: calc((46px - 1.4em) / 2 - 1px) 1.95rem calc((46px - 1.4em) / 2 - 1px) .7rem; border: 1px solid transparent; border-radius: 8px; background: #efebe7; line-height: 1.4; transition: background-color .25s, border-color .25s, transform .3s var(--ease-out); }
 /* Vòng tròn nhỏ ở cuối hàng, chọn rồi thì thành dấu tích. */
-.choice > span::after { content: ""; position: absolute; top: calc(50% - .65rem); right: .95rem; width: 1.3rem; height: 1.3rem; border: 1px solid #948c86; border-radius: 50%; background: #fffefc center / 78% no-repeat; transition: background-color .25s, border-color .25s; }
+.choice > span::after { content: ""; position: absolute; top: calc(50% - .55rem); right: .6rem; width: 1.1rem; height: 1.1rem; border: 1px solid #948c86; border-radius: 50%; background: #fffefc center / 78% no-repeat; transition: background-color .25s, border-color .25s; }
 .choice input:checked + span { border-color: var(--rose); background: var(--blush-100); }
 .choice input:checked + span::after { border-color: var(--rose); background-color: var(--rose); background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23fff' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m5.5 12.5 4.3 4.2 8.7-9'/%3E%3C/svg%3E"); }
 .choice:active > span { transform: scale(.985); }
 .choice input:focus-visible + span { outline: 3px solid var(--blue); outline-offset: 2px; }
 [aria-invalid="true"] .choice > span { border-color: #b3334f; }
 @media (hover: hover) and (pointer: fine) { .choice:hover input:not(:checked) + span { background: #e8e2dd; } }
+@media (max-width: 430px) { .choice > span { font-size: .94rem; } }
+/* Máy hẹp: bỏ vòng tròn để câu trả lời vẫn nằm gọn một dòng. */
+@media (max-width: 389px) {
+  .choice > span { padding-inline: .5rem; text-align: center; }
+  .choice > span::after { display: none; }
+}
 /* Số người: gõ thẳng vào ô hoặc bấm bớt, thêm. */
-.stepper { display: grid; grid-template-columns: minmax(0, 1fr) 48px 48px; }
-.stepper input { grid-area: 1 / 1 / 2 / -1; appearance: textfield; -moz-appearance: textfield; font-variant-numeric: lining-nums; }
+.stepper { display: grid; grid-template-columns: 46px 3rem 46px; }
+.stepper input:not([type="radio"]) { grid-area: 1 / 1 / 2 / -1; padding-inline: 46px; text-align: center; appearance: textfield; -moz-appearance: textfield; font-variant-numeric: lining-nums; }
 .stepper input::-webkit-inner-spin-button, .stepper input::-webkit-outer-spin-button { margin: 0; -webkit-appearance: none; }
-.stepper button { grid-row: 1; display: grid; place-items: center; margin-block: 1px; padding: 0; border: 0; border-left: 1px solid #ddd5ce; background: none; color: var(--rose); transition: color .2s, background-color .2s; }
-.stepper button:first-of-type { grid-column: 2; }
-.stepper button:last-of-type { grid-column: 3; margin-right: 1px; border-radius: 0 7px 7px 0; }
+.stepper button { z-index: 1; grid-row: 1; display: grid; place-items: center; margin: 1px; padding: 0; border: 0; border-radius: 7px; background: none; color: var(--rose); transition: color .2s, background-color .2s; }
+.stepper button:first-of-type { grid-column: 1; }
+.stepper button:last-of-type { grid-column: 3; }
+@media (max-width: 374px) { .is-inline .stepper { grid-template-columns: 44px 2.2rem 44px; } }
 .stepper button:active { background: var(--blush-100); }
 .stepper button[aria-disabled="true"] { color: #b9b2ad; cursor: default; }
 .stepper svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
@@ -950,32 +959,27 @@ html:not(.has-keys) :focus-visible { outline: none; }
 .guestbook-arrow { width: 48px; min-height: 48px; padding: 0; }
 .guestbook-pagination [aria-disabled="true"] { opacity: .45; cursor: default; }
 #wishPageStatus { min-width: 5.6rem; color: var(--ink-soft); font-size: var(--fs-small); font-variant-numeric: tabular-nums; }
-.wish-desk { position: relative; display: grid; width: min(100%, 35rem); margin: 0 auto 2.5rem; padding: clamp(2.2rem, 4vw, 3.2rem) clamp(1.5rem, 4vw, 3.2rem); }
+.wish-desk { position: relative; display: grid; width: min(100%, 35rem); margin: 0 auto 2.5rem; padding: clamp(2.2rem, 4vw, 3.2rem) clamp(1.5rem, 4vw, 3.2rem); border: 1px solid var(--line); }
 
 .wish-desk .card-title { font: 500 clamp(2rem, 1.6rem + 1.4vw, 2.7rem)/1.1 var(--font-serif); }
 .guestbook-compose { grid-template-columns: minmax(0, 1fr); text-align: left; }
 .guestbook-compose > .card-title { margin: 0; text-align: center; }
-.wish-compose-message textarea { min-height: 7rem; }
-/* Hai biểu mẫu nằm chung một tấm thẻ: màn hình rộng có đường kẻ ở giữa, điện thoại thì trên và dưới. */
-.rsvp-stage.paired { align-items: stretch; gap: 0; max-width: 64rem; grid-template-columns: minmax(0, 1fr); padding: 6px; }
+.wish-compose-message textarea { min-height: 6.4rem; }
+/* Như cuối một lá thư: ký tên rồi gửi, chung một hàng. */
+.wish-sign { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: .75rem; }
+.wish-sign .btn-send { width: auto; min-height: 46px; padding: .4rem 1.3rem; border: 1px solid var(--rose); border-radius: 8px; background: none; color: var(--rose); font-size: 1rem; box-shadow: none; }
+@media (hover: hover) and (pointer: fine) { .wish-sign .btn-send:hover { background: var(--blush-100); } }
+@media (max-width: 360px) { .wish-sign { grid-template-columns: minmax(0, 1fr); } }
+/* Hai thẻ riêng đứng cạnh nhau, điện thoại thì trên và dưới. Thẻ xác nhận là việc chính nên viền và nút đậm;
+   thẻ lời chúc nhẹ hơn: viền mảnh màu champagne, nút viền. */
+.rsvp-stage.paired { align-items: stretch; gap: 2rem; grid-template-columns: minmax(0, 1fr); }
 .paired .rsvp-blooms { display: none; }
-.paired .rsvp-heading { text-align: center; }
+.paired .rsvp-heading { display: grid; gap: .2rem; text-align: center; }
 .paired .lead.small { margin: 0 auto; font-size: .92rem; line-height: 1.5; text-wrap: balance; }
-.paired .rsvp-grid, .paired .wish-desk { align-content: start; gap: 1.1rem; width: 100%; margin: 0; padding: 1.5rem clamp(1rem, 3vw, 2.2rem) 1.6rem; border: 0; border-radius: 0; background: none; box-shadow: none; }
-.paired .wish-desk { border-top: 1px solid var(--line); }
-.paired #rsvpTitle, .paired .guestbook-compose > .card-title { margin: 0; font: 500 clamp(1.9rem, 2.6vw, 2.3rem)/1.15 var(--font-serif); }
-.paired .rsvp-heading { display: grid; gap: .2rem; }
-.paired .form { gap: 1.1rem; }
-/* Điện thoại: câu trả lời nằm gọn một dòng. */
-@media (max-width: 560px) {
-  .rsvp-stage.paired { padding: 4px; }
-  .paired .rsvp-grid, .paired .wish-desk { padding-inline: .85rem; }
-  .is-stacked .choice > span { padding-inline: .8rem 2.25rem; font-size: .92rem; letter-spacing: -.01em; }
-  .is-stacked .choice > span::after { right: .7rem; width: 1.2rem; height: 1.2rem; }
-}
-@media (max-width: 380px) { .is-stacked .choice > span { font-size: .88rem; } }
-.paired .field textarea { min-height: 6.4rem; line-height: 1.5; }
-.paired .form .btn-send { margin-top: .3rem; }
+.paired .rsvp-grid, .paired .wish-desk { align-content: start; gap: 1rem; width: 100%; margin: 0; padding: 1.4rem clamp(1rem, 3vw, 2rem) 1.5rem; }
+.paired #rsvpTitle, .paired .guestbook-compose > .card-title { margin: 0; font: 500 clamp(1.8rem, 2.4vw, 2.1rem)/1.15 var(--font-serif); }
+.paired .form { gap: 1rem; }
+.paired .field textarea { line-height: 1.5; }
 /* Đã trả lời thì không nhắc xác nhận sớm nữa. */
 .paired .rsvp-grid:has(.rsvp-done:not([hidden])) .lead { display: none; }
 .paired .rsvp-done { gap: .35rem; padding: .2rem 0 0; }
@@ -985,20 +989,29 @@ html:not(.has-keys) :focus-visible { outline: none; }
 .paired .done-icon { width: 52px; height: 52px; margin-block: .2rem; }
 .paired .done-icon svg { width: 26px; }
 .guestbook > .gifting { margin-top: 1.5rem; }
-@media (min-width: 861px) {
-  .rsvp-stage.paired { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .paired .rsvp-grid, .paired .wish-desk { padding-block: 1.9rem; }
-  /* Hai cột: ô đầu tiên của mỗi bên nằm ngang nhau. */
-  .paired .guestbook-compose > .card-title { margin-bottom: 1.6rem; }
-  .paired .wish-desk { align-content: stretch; margin-block: 1.4rem; padding-block: .5rem; border: solid var(--line); border-width: 0 0 0 1px; }
+/* Từ máy tính bảng: bốn câu hỏi xếp hai cột, thẻ thấp hẳn xuống. */
+@media (min-width: 720px) {
+  .paired .rsvp-grid, .paired .wish-desk { max-width: 44rem; margin-inline: auto; padding: 1.6rem 2rem 1.8rem; }
+  .paired #rsvpForm { grid-template-columns: minmax(0, 3fr) minmax(0, 4fr); column-gap: 1.2rem; }
+  .paired #rsvpForm > .field { align-content: start; }
+  /* Báo vắng thì ô số người ẩn đi, ô bên cạnh vẫn đứng yên. */
+  .paired #sideField { grid-column: 2; }
+  .paired #rsvpForm > :not(.field) { grid-column: 1 / -1; }
+  .paired #rsvpForm .is-inline { grid-template-columns: minmax(0, 1fr); gap: .45rem; }
+  .paired .is-inline > :is(span, label) { line-height: 1.4; }
+  .paired .is-inline small { display: inline; }
+  .paired .stepper { grid-template-columns: 46px minmax(0, 1fr) 46px; }
+}
+@media (min-width: 1180px) {
+  .rsvp-stage.paired { grid-template-columns: minmax(0, 1.75fr) minmax(0, 1fr); gap: 2.5rem; }
+  .paired .rsvp-grid, .paired .wish-desk { max-width: none; }
   /* Ô lời chúc giãn vừa đủ để hai nút nằm trên cùng một hàng. */
-  .paired .rsvp-grid { grid-template-rows: auto minmax(0, 1fr); }
-  .paired .guestbook-compose:not(:has(.wish-again:not([hidden]))) { grid-template-rows: auto auto minmax(0, 1fr); }
-  .paired .wish-compose-message { grid-template-rows: auto minmax(0, 1fr); }
+  .paired .wish-desk { align-content: stretch; }
+  .paired .guestbook-compose:not(:has(.wish-again:not([hidden]))) { grid-template-rows: auto minmax(0, 1fr); }
   .paired .wish-compose-message textarea { height: 100%; }
 }
 /* Gửi xong, một dấu sáp đóng xuống cùng lời nhắn rằng khách vẫn viết lại được. */
-.guestbook-compose:has(.wish-again:not([hidden])) > :is(.field, .btn) { display: none; }
+.guestbook-compose:has(.wish-again:not([hidden])) > :is(.field, .wish-sign) { display: none; }
 .guestbook-compose:has(.wish-again:not([hidden])) { align-content: start; }
 .guestbook-compose:has(.wish-again:not([hidden])) .form-status { padding: 0; background: none; color: var(--ink); font-weight: 500; text-align: center; text-wrap: balance; }
 .wish-again { display: grid; justify-items: center; gap: .35rem; text-align: center; outline: none; }

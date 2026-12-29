@@ -1257,7 +1257,7 @@
       if (!event.target.closest('.guestbook-end button')) return
       event.stopPropagation()
       const desk = form.closest('.wish-desk')
-      Scenes.travel(window.matchMedia('(min-width: 861px)').matches && desk.closest('.paired') || desk)
+      Scenes.travel(window.matchMedia('(min-width: 1180px)').matches && desk.closest('.paired') || desk)
       // Trên điện thoại không tự mở bàn phím che mất biểu mẫu.
       if (!Scenes.compact.matches && message.offsetParent) message.focus({ preventScroll: true })
     })
@@ -1415,7 +1415,7 @@
         error.textContent = 'Bạn điền tên và lời chúc giúp chúng mình nhé.'
         keepCompounds(error)
         error.hidden = false
-        ;(name ? form.elements.message : form.elements.name).focus()
+        ;(message ? form.elements.name : form.elements.message).focus()
         return
       }
       const wish = { type: 'wish', name, message, submittedAt: new Date().toISOString() }

@@ -370,31 +370,31 @@
           <form id="rsvpForm" class="form" novalidate>
             <p class="field-hint" id="rsvpPersonalized" hidden>Tên lấy từ link thiệp của bạn, sửa lại nếu cần nhé.</p>
             <div class="field">
-              <label for="rsvpName">Tên khách mời <i class="need" aria-hidden="true">*</i></label>
+              <label for="rsvpName">Tên khách mời</label>
               <input name="name" id="rsvpName" autocomplete="name" maxlength="80" required placeholder="VD: Nguyễn Văn An">
             </div>
             <fieldset class="field" id="attendingField" role="radiogroup" aria-required="true">
-              <legend>Bạn có tham dự được không? <i class="need" aria-hidden="true">*</i></legend>
-              <div class="choices is-stacked">
-                <label class="choice"><input type="radio" name="attending" value="yes" required><span>Chắc chắn rồi, mình sẽ tham&nbsp;dự</span></label>
-                <label class="choice"><input type="radio" name="attending" value="no"><span>Tiếc quá, mình không tham dự&nbsp;được</span></label>
+              <legend>Bạn có tham dự được không?</legend>
+              <div class="choices">
+                <label class="choice"><input type="radio" name="attending" value="yes" required><span>Mình sẽ đến</span></label>
+                <label class="choice"><input type="radio" name="attending" value="no"><span>Mình xin vắng</span></label>
               </div>
             </fieldset>
-            <div class="field" id="guestCountField">
-              <label for="rsvpGuests">Số lượng người tham dự <i class="need" aria-hidden="true">*</i> <small>(gồm cả bạn)</small></label>
+            <div class="field is-inline" id="guestCountField">
+              <label for="rsvpGuests">Số người <small>(gồm cả bạn)</small></label>
               <div class="stepper">
-                <input type="number" name="guests" id="rsvpGuests" min="1" max="5" step="1" inputmode="numeric" autocomplete="off" required placeholder="VD: 2">
                 <button type="button" data-step="-1" aria-label="Bớt một người" aria-controls="rsvpGuests"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12h12"/></svg></button>
+                <input type="number" name="guests" id="rsvpGuests" min="1" max="5" step="1" inputmode="numeric" autocomplete="off" required placeholder="0">
                 <button type="button" data-step="1" aria-label="Thêm một người" aria-controls="rsvpGuests"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12h12M12 6v12"/></svg></button>
               </div>
             </div>
-            <fieldset class="field" id="sideField" role="radiogroup" aria-required="true">
-              <legend>Bạn là khách của <i class="need" aria-hidden="true">*</i></legend>
+            <div class="field is-inline" id="sideField" role="radiogroup" aria-labelledby="sideLabel" aria-required="true">
+              <span id="sideLabel">Khách của</span>
               <div class="choices">
                 <label class="choice"><input type="radio" name="side" value="Nhà Trai" required><span>Nhà Trai</span></label>
                 <label class="choice"><input type="radio" name="side" value="Nhà Gái"><span>Nhà Gái</span></label>
               </div>
-            </fieldset>
+            </div>
             <p class="form-error" id="rsvpError" role="alert" hidden></p>
             <button type="submit" class="btn btn-send">Gửi xác nhận</button>
           </form>
@@ -415,21 +415,22 @@
       <div class="wish-desk">
         <form id="wishForm" class="form guestbook-compose" novalidate>
           <h3 class="card-title">Gửi lời chúc</h3>
-          <label class="field">
-            <span>Tên của bạn <i class="need" aria-hidden="true">*</i></span>
-            <input name="name" id="wishName" maxlength="60" autocomplete="name" required placeholder="VD: Minh Anh">
-          </label>
-          <label class="field wish-compose-message">
-            <span>Lời chúc <i class="need" aria-hidden="true">*</i></span>
-            <textarea name="message" rows="3" maxlength="500" required placeholder="Nhắn gì đó cho Quân &amp; My…"></textarea>
-          </label>
+          <div class="field wish-compose-message">
+            <textarea name="message" rows="3" maxlength="500" required aria-label="Lời chúc" placeholder="Nhắn gì đó cho Quân &amp; My…"></textarea>
+          </div>
+          <div class="wish-sign">
+            <label class="field">
+              <span>Tên của bạn</span>
+              <input name="name" id="wishName" maxlength="60" autocomplete="name" required placeholder="VD: Minh Anh">
+            </label>
+            <button type="submit" class="btn btn-send">Gửi lời chúc</button>
+          </div>
           <p class="form-error" id="wishError" role="alert" hidden></p>
           <p class="form-status" id="wishStatus" role="status" aria-live="polite" hidden></p>
           <div class="wish-again" id="wishAgain" hidden tabindex="-1">
             <p>Muốn sửa lời chúc? Bạn cứ gửi lại, Quân &amp; My sẽ lấy bản mới nhất.</p>
             <button type="button" class="btn btn-outline" id="wishRewrite">Viết lại</button>
           </div>
-          <button type="submit" class="btn btn-send">Gửi lời chúc</button>
         </form>
       </div>
       <h2 class="section-title" id="guestbookTitle">Sổ lời chúc</h2>

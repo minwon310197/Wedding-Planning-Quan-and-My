@@ -31,7 +31,6 @@ const meetingPhotos = [
   mediaPhoto('quen-02', 'Cạnh vườn hoa', { ratio: 3 / 4 }),
   mediaPhoto('quen-04', 'Ngắm đồi thông buổi chiều', { ratio: 4 / 3 }),
   mediaPhoto('quen-03', 'Cùng chiếc máy ảnh hồng', { ratio: 3 / 4 }),
-  mediaPhoto('quen-05', 'Tấm ảnh lấy liền', { ratio: 3 / 4 }),
   mediaPhoto('quen-07', 'Chung một chiếc ô', { ratio: 3 / 4 }),
   mediaPhoto('quen-09', 'Dạo phố buổi tối', { ratio: 4 / 3 }),
   mediaPhoto('quen-35', 'Nghỉ chân ở Singapore', { ratio: 3 / 4 }),

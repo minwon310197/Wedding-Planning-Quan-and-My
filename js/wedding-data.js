@@ -3,15 +3,127 @@
  * ------------------------------------------------------------------
  * Đây là file duy nhất chủ thiệp cần sửa để thay nội dung trang thiệp.
  * - Mọi đường dẫn ảnh/nhạc phải là đường dẫn tương đối, bắt đầu bằng "./".
- * - Ảnh album nằm trong ./assets/photos/thiep-cuoi/ và được khai báo trong collections.
- * - Phim chính thức nằm trong ./assets/videos/ và được khai báo trong film.
+ * - Ảnh album nằm trong ./assets/photos/thiep-cuoi/bo-anh/, phim nằm trong ./assets/videos/. Cả hai khai báo ngay dưới đây rồi xếp vào story.
  * - Nội dung trong <meta property="og:..."> ở đầu thiep-cuoi.html dành cho
  *   Zalo/Facebook và cần sửa tay nếu đổi tên hoặc ngày cưới.
  */
-// extra.wide: ảnh ngang. extra.double: ảnh ngang chiếm hai cột trong album trên máy tính.
+// extra.ratio: bề ngang chia bề cao của ảnh, để ô ảnh giữ đúng chỗ từ lúc ảnh chưa tải. Không ghi thì là ảnh đứng 2:3; wide: ảnh ngang 3:2.
 const mediaPhoto = (file, caption, extra) => {
   const path = './assets/photos/thiep-cuoi/bo-anh/' + file
-  return { src: path + '.webp', thumb: path + '-thumb.webp', caption, ...extra }
+  return { src: path + '.webp', thumb: path + '-thumb.webp', caption, ratio: extra?.wide ? 3 / 2 : 2 / 3, ...extra }
+}
+// Đoạn phim ngắn không tiếng: <tên>.mp4 để xem lớn, <tên>-xem.mp4 nhẹ hơn, tự chạy trong ô ảnh.
+const mediaClip = (file, caption, extra) => {
+  const path = './assets/videos/' + file
+  return { ...mediaPhoto(file, caption, { ratio: 9 / 16, ...extra }), video: path + '.mp4', loop: path + '-xem.mp4' }
+}
+const decorPhoto = (file, caption) => {
+  const src = './assets/photos/thiep-cuoi/bo-anh/trang-tri-' + file + '.webp'
+  return { src, thumb: src, caption, ratio: 2 / 3 }
+}
+
+const meetingPhotos = [
+  mediaPhoto('quen-01', 'Buổi hẹn bên cối xay gió', { ratio: 3 / 4 }),
+  mediaPhoto('quen-02', 'Cạnh vườn hoa', { ratio: 3 / 4 }),
+  mediaPhoto('quen-04', 'Ngắm đồi thông buổi chiều', { ratio: 4 / 3 }),
+  mediaPhoto('quen-03', 'Cùng chiếc máy ảnh hồng', { ratio: 3 / 4 }),
+  mediaPhoto('quen-08', 'My dưới cối xay gió', { ratio: 3 / 4 }),
+  mediaPhoto('quen-05', 'Tấm ảnh lấy liền', { ratio: 3 / 4 }),
+  mediaPhoto('quen-07', 'Chung một chiếc ô', { ratio: 3 / 4 }),
+  mediaPhoto('quen-10', 'My ngắm trời chiều', { ratio: 4 / 3 }),
+  mediaPhoto('quen-09', 'Dạo phố buổi tối', { ratio: 4 / 3 }),
+  mediaPhoto('quen-11', 'Bên bến cảng', { ratio: 3 / 4 }),
+  mediaPhoto('quen-12', 'Trên bãi biển', { ratio: 4 / 3 }),
+  mediaPhoto('quen-13', 'My bên bờ biển', { ratio: 3 / 4 }),
+  mediaPhoto('quen-14', 'Trước bể cá lớn', { ratio: 4 / 3 }),
+  mediaPhoto('quen-15', 'My trước bức tường vẽ cá', { ratio: 3 / 4 })
+]
+
+const proposalPhotos = [
+  mediaPhoto('hon-01', 'Quân và My trong buổi tối cầu hôn', { ratio: 3 / 4 }),
+  mediaPhoto('hon-03', 'My bên bàn tối', { ratio: 4 / 3 }),
+  mediaPhoto('hon-02', 'Hoa hồng và tấm bảng nhỏ trên bàn', { ratio: 3 / 4 }),
+  mediaPhoto('hon-08', 'Chiếc nhẫn trên bó hoa', { ratio: 3 / 4 }),
+  mediaPhoto('hon-05', 'Nhẫn đã trên tay', { ratio: 3 / 4 }),
+  mediaPhoto('hon-06', 'Chiếc nhẫn nhìn gần', { ratio: 3 / 4 }),
+  mediaPhoto('hon-07', 'My ôm bó hoa', { ratio: 844 / 1500 }),
+  mediaPhoto('hon-04', 'Cùng ăn tối bên sông', { ratio: 3 / 4 }),
+  mediaPhoto('hon-09', 'My dưới dàn đèn', { ratio: 844 / 1500 }),
+  mediaPhoto('hon-10', 'My đội khăn voan', { ratio: 3 / 4 })
+]
+
+const engagementPhotos = [
+  mediaPhoto('eng-01', 'Quân và My trong lễ đính hôn'),
+  mediaPhoto('eng-02', 'My bên bàn lễ'),
+  mediaPhoto('eng-03', 'Khoảnh khắc làm lễ'),
+  mediaPhoto('eng-04', 'Quân và My trước cổng hoa'),
+  mediaPhoto('eng-05', 'My bên người thân'),
+  mediaPhoto('eng-06', 'Quân và My trong ngày lễ'),
+  mediaPhoto('eng-10', 'Chân dung My trong áo dài'),
+  mediaPhoto('eng-13', 'Quân và My bên bàn lễ', { wide: true }),
+  mediaPhoto('eng-14', 'My bên hoa và lễ vật'),
+  mediaPhoto('eng-16', 'Ảnh kỷ niệm bên bàn lễ'),
+  mediaPhoto('eng-18', 'Nhà trai đến dự lễ', { wide: true }),
+  mediaPhoto('eng-19', 'Hai gia đình trong buổi lễ'),
+  mediaPhoto('eng-20', 'Buổi lễ nhìn từ trên cao'),
+  mediaPhoto('eng-21', 'Khoảnh khắc chụp ảnh cùng gia đình', { wide: true }),
+  mediaPhoto('eng-22', 'My và các bạn bên bàn lễ', { wide: true }),
+  mediaPhoto('eng-23', 'My trong không gian lễ đính hôn'),
+  mediaPhoto('eng-24', 'Cả nhà chụp ảnh trước cổng hoa', { wide: true }),
+  mediaPhoto('eng-25', 'Quân và My chụp ảnh cùng người thân', { wide: true }),
+  mediaPhoto('eng-98', 'Cùng chụp ảnh dưới cổng hoa'),
+  mediaPhoto('eng-99', 'Ảnh kỷ niệm cùng gia đình', { ratio: 3 / 4 }),
+  decorPhoto('doi-nhan', 'Đôi nhẫn đính hôn'),
+  decorPhoto('ban-le', 'Bàn lễ'),
+  decorPhoto('no-hong', 'Chiếc nơ hồng'),
+  decorPhoto('ly-ruou', 'Ly rượu trên bàn tiệc')
+]
+
+// Ba cột theo 3 concept đồ: 0 = studio (váy trắng + vest xám), 1 = bộ đen, 2 = sân vườn (váy trắng + vest be).
+const preweddingPhotos = [
+  mediaPhoto('pre-06', 'Sát bên nhau', { concept: 0 }),
+  mediaPhoto('pre-21', 'Cùng cười trước ống kính', { concept: 0 }),
+  mediaPhoto('pre-01', 'Quân và My bên cửa sổ', { concept: 0 }),
+  mediaPhoto('pre-20', 'My nâng bó hoa', { concept: 0 }),
+  mediaPhoto('pre-05', 'Bên khung cửa kính', { concept: 0 }),
+  mediaPhoto('pre-18', 'Cạnh khung cửa trắng', { concept: 0 }),
+  mediaPhoto('pre-22', 'Buổi chụp trong studio', { concept: 0 }),
+  mediaPhoto('pre-03', 'Cùng tựa vào nhau', { concept: 0 }),
+  mediaPhoto('pre-19', 'Quân cúi bên My', { concept: 0 }),
+  mediaPhoto('pre-25', 'Quân và My trong nắng qua rèm', { concept: 0 }),
+  mediaPhoto('pre-12', 'Chân dung Quân', { concept: 0 }),
+
+  mediaPhoto('pre-02', 'Quân và My trong trang phục đen', { concept: 1 }),
+  mediaPhoto('pre-30', 'Dưới mái hiên xanh', { concept: 1 }),
+  mediaPhoto('pre-29', 'Nắng trên lan can đá', { concept: 1 }),
+  mediaPhoto('pre-07', 'Bên tường cây xanh', { concept: 1 }),
+  mediaPhoto('pre-17', 'Nắng qua cửa sổ', { concept: 1 }),
+  mediaPhoto('pre-08', 'Dạo bước trong vườn', { concept: 1 }),
+  mediaPhoto('pre-04', 'Một góc studio', { concept: 1, wide: true }),
+  mediaPhoto('pre-16', 'Quân bên tường lá', { concept: 1 }),
+
+  mediaPhoto('pre-15', 'Bên nhau trên thảm cỏ', { concept: 2 }),
+  mediaPhoto('pre-24', 'My trong khăn voan', { concept: 2 }),
+  mediaPhoto('pre-10', 'Cùng nâng khăn voan', { concept: 2 }),
+  mediaPhoto('pre-09', 'Dưới tán cây', { concept: 2 }),
+  mediaPhoto('pre-28', 'Trên bậc thang', { concept: 2 }),
+  mediaPhoto('pre-23', 'Cùng đi dưới nắng', { concept: 2 }),
+  mediaPhoto('pre-11', 'Trước hiên nhà', { concept: 2 }),
+  mediaPhoto('pre-14', 'Bên lối nhỏ trong vườn', { concept: 2 }),
+  mediaPhoto('pre-27', 'Dạo bước bên hồ', { concept: 2 }),
+  mediaPhoto('pre-26', 'Dưới tán cây lớn', { concept: 2 }),
+  mediaPhoto('pre-13', 'My trong khu vườn', { concept: 2 })
+]
+
+const engagementFilm = {
+  src: './assets/photos/thiep-cuoi/dinh-hon-frame-dau.webp',
+  thumb: './assets/photos/thiep-cuoi/dinh-hon-frame-dau-800.webp',
+  caption: 'Phim lễ đính hôn',
+  ratio: 16 / 9,
+  video: './assets/videos/dinh-hon.mp4',
+  // Phim có tiếng: có thanh điều khiển và nhạc nền tạm dừng trong lúc xem.
+  sound: true,
+  duration: 180
 }
 
 window.WEDDING_DATA = Object.freeze({
@@ -70,115 +182,62 @@ window.WEDDING_DATA = Object.freeze({
     ]
   },
 
+  /*
+   * Bốn chương Love story trong mục Album. Mỗi chương là một ảnh bìa (image); bấm vào thì mở cả bộ (items: ảnh và phim).
+   * Ảnh bìa đứng đầu bộ ảnh nên không lặp lại trong lưới. layout 'concepts': ba cột theo concept; còn lại các hàng tự xếp khít theo tỉ lệ thật.
+   */
   story: [
     {
-      title: 'Lần đầu hẹn hò',
+      title: 'Làm quen',
       text: 'Hẹn một lần, rồi hẹn thêm nhiều lần nữa.',
-      image: './assets/photos/thiep-cuoi/story-1.webp',
-      objectPosition: 'center 50%'
-    },
-    {
-      title: 'Những chuyến đi',
-      text: 'Đi nhiều nơi, ăn nhiều món, chụp rất nhiều ảnh.',
-      image: './assets/photos/thiep-cuoi/story-2.webp',
-      closePortrait: true,
-      objectPosition: 'center 50%'
+      image: './assets/photos/thiep-cuoi/bo-anh/quen-01.webp',
+      objectPosition: '56% 70%',
+      core: [.56, .44],
+      tone: 'sky',
+      items: [...meetingPhotos.slice(0, 3), mediaClip('quen-clip', 'Quân và My tự quay', { ratio: 3 / 4 }), ...meetingPhotos.slice(3)]
     },
     {
       title: 'Cầu hôn',
       text: 'Một câu hỏi, một chữ “Có”.',
-      image: './assets/photos/thiep-cuoi/story-3.webp',
-      objectPosition: 'center 76%'
-    },
-    {
-      title: 'Lễ đính hôn',
-      text: 'Cùng gia đình hai bên.',
-      image: './assets/photos/thiep-cuoi/bo-anh/eng-13.webp',
-      objectPosition: 'center 46%'
-    },
-    {
-      title: 'Chụp ảnh cưới',
-      text: 'Ở studio và ngoài vườn.',
-      image: './assets/photos/thiep-cuoi/bo-anh/pre-01.webp',
-      objectPosition: 'center 46%'
-    }
-  ],
-
-  collections: [
-    {
-      title: 'Pre-wedding',
-      // Ba cột độc lập theo 3 concept đồ: 0 = studio (váy trắng + vest xám), 1 = bộ đen, 2 = sân vườn (váy trắng + vest be).
-      // Album thu gọn hiện 2 ảnh đầu mỗi cột.
-      layout: 'concepts',
-      photos: [
-        mediaPhoto('pre-06', 'Sát bên nhau', { concept: 0, objectPosition: 'center 32%' }),
-        mediaPhoto('pre-21', 'Cùng cười trước ống kính', { concept: 0, objectPosition: 'center 45%' }),
-        mediaPhoto('pre-01', 'Quân và My bên cửa sổ', { concept: 0, objectPosition: 'center 38%' }),
-        mediaPhoto('pre-20', 'My nâng bó hoa', { concept: 0, objectPosition: 'center 30%' }),
-        mediaPhoto('pre-05', 'Bên khung cửa kính', { concept: 0, objectPosition: 'center 42%' }),
-        mediaPhoto('pre-18', 'Cạnh khung cửa trắng', { concept: 0, objectPosition: 'center 36%' }),
-        mediaPhoto('pre-22', 'Buổi chụp trong studio', { concept: 0, objectPosition: 'center 38%' }),
-        mediaPhoto('pre-03', 'Cùng tựa vào nhau', { concept: 0, objectPosition: 'center 38%' }),
-        mediaPhoto('pre-19', 'Quân cúi bên My', { concept: 0, objectPosition: 'center 45%' }),
-        mediaPhoto('pre-25', 'Quân và My trong nắng qua rèm', { concept: 0, objectPosition: 'center 45%' }),
-        mediaPhoto('pre-12', 'Chân dung Quân', { concept: 0, objectPosition: 'center 30%' }),
-
-        mediaPhoto('pre-02', 'Quân và My trong trang phục đen', { concept: 1, objectPosition: 'center 35%' }),
-        mediaPhoto('pre-30', 'Dưới mái hiên xanh', { concept: 1, objectPosition: 'center 35%' }),
-        mediaPhoto('pre-29', 'Nắng trên lan can đá', { concept: 1, objectPosition: 'center 40%' }),
-        mediaPhoto('pre-07', 'Bên tường cây xanh', { concept: 1, objectPosition: 'center 38%' }),
-        mediaPhoto('pre-17', 'Nắng qua cửa sổ', { concept: 1, objectPosition: 'center 40%' }),
-        mediaPhoto('pre-08', 'Dạo bước trong vườn', { concept: 1, objectPosition: 'center 25%' }),
-        mediaPhoto('pre-04', 'Một góc studio', { concept: 1, wide: true, objectPosition: 'center 50%' }),
-        mediaPhoto('pre-16', 'Quân bên tường lá', { concept: 1, objectPosition: 'center 36%' }),
-
-        mediaPhoto('pre-15', 'Bên nhau trên thảm cỏ', { concept: 2, objectPosition: 'center 60%' }),
-        mediaPhoto('pre-24', 'My trong khăn voan', { concept: 2, objectPosition: 'center 35%' }),
-        mediaPhoto('pre-10', 'Cùng nâng khăn voan', { concept: 2, objectPosition: 'center 38%' }),
-        mediaPhoto('pre-09', 'Dưới tán cây', { concept: 2, objectPosition: 'center 55%' }),
-        mediaPhoto('pre-28', 'Trên bậc thang', { concept: 2, objectPosition: 'center 62%' }),
-        mediaPhoto('pre-23', 'Cùng đi dưới nắng', { concept: 2, objectPosition: 'center 60%' }),
-        mediaPhoto('pre-11', 'Trước hiên nhà', { concept: 2, objectPosition: 'center 60%' }),
-        mediaPhoto('pre-14', 'Bên lối nhỏ trong vườn', { concept: 2, objectPosition: 'center 65%' }),
-        mediaPhoto('pre-27', 'Dạo bước bên hồ', { concept: 2, objectPosition: 'center 62%' }),
-        mediaPhoto('pre-26', 'Dưới tán cây lớn', { concept: 2, objectPosition: 'center 68%' }),
-        mediaPhoto('pre-13', 'My trong khu vườn', { concept: 2, objectPosition: 'center 55%' })
-      ]
+      image: './assets/photos/thiep-cuoi/bo-anh/hon-01.webp',
+      objectPosition: '62% 70%',
+      core: [.6, .46],
+      tone: 'letter',
+      items: [...proposalPhotos.slice(0, 3), mediaClip('hon-clip', 'Khoảnh khắc cầu hôn'), ...proposalPhotos.slice(3)]
     },
     {
       title: 'Đính hôn',
-      photos: [
-        mediaPhoto('eng-01', 'Quân và My trong lễ đính hôn'),
-        mediaPhoto('eng-02', 'My bên bàn lễ'),
-        mediaPhoto('eng-03', 'Khoảnh khắc làm lễ'),
-        mediaPhoto('eng-04', 'Quân và My trước cổng hoa'),
-        mediaPhoto('eng-05', 'My bên người thân'),
-        mediaPhoto('eng-06', 'Quân và My trong ngày lễ'),
-        mediaPhoto('eng-10', 'Chân dung My trong áo dài'),
-        mediaPhoto('eng-13', 'Quân và My bên bàn lễ', { wide: true, objectPosition: '75% 50%' }),
-        mediaPhoto('eng-14', 'My bên hoa và lễ vật'),
-        mediaPhoto('eng-16', 'Ảnh kỷ niệm bên bàn lễ'),
-        mediaPhoto('eng-18', 'Nhà trai đến dự lễ', { wide: true, objectPosition: '33% 50%' }),
-        mediaPhoto('eng-19', 'Hai gia đình trong buổi lễ'),
-        mediaPhoto('eng-20', 'Buổi lễ nhìn từ trên cao'),
-        mediaPhoto('eng-21', 'Khoảnh khắc chụp ảnh cùng gia đình', { wide: true, double: true }),
-        mediaPhoto('eng-22', 'My và các bạn bên bàn lễ', { wide: true, double: true }),
-        mediaPhoto('eng-23', 'My trong không gian lễ đính hôn'),
-        mediaPhoto('eng-24', 'Cả nhà chụp ảnh trước cổng hoa', { wide: true, double: true }),
-        mediaPhoto('eng-25', 'Quân và My chụp ảnh cùng người thân', { wide: true, double: true }),
-        mediaPhoto('eng-98', 'Cùng chụp ảnh dưới cổng hoa'),
-        mediaPhoto('eng-99', 'Ảnh kỷ niệm cùng gia đình')
+      text: 'Cùng gia đình hai bên.',
+      image: './assets/photos/thiep-cuoi/bo-anh/eng-01.webp',
+      objectPosition: '58% 55%',
+      core: [.52, .4],
+      tone: 'blush',
+      items: [engagementPhotos[0], engagementFilm, ...engagementPhotos.slice(1)]
+    },
+    {
+      title: 'PreWedding',
+      text: 'Ở studio và ngoài vườn.',
+      image: './assets/photos/thiep-cuoi/bo-anh/pre-25.webp',
+      objectPosition: '46% 50%',
+      core: [.54, .38],
+      tone: 'pearl',
+      layout: 'concepts',
+      items: [
+        ...preweddingPhotos,
+        mediaClip('pre-clip-den', 'Một nụ hôn lên má', { concept: 1, at: 2 }),
+        mediaClip('pre-clip-ghe', 'Nghỉ chân giữa buổi chụp', { concept: 1, at: 6 }),
+        mediaClip('pre-clip-vuon', 'Điệu nhảy dưới tán hoa đỏ', { concept: 2, at: 3 })
       ]
     }
   ],
 
-  film: {
-    src: './assets/videos/dinh-hon.mp4',
-    poster: './assets/photos/thiep-cuoi/dinh-hon-frame-dau.webp',
-    posterSmall: './assets/photos/thiep-cuoi/dinh-hon-frame-dau-800.webp',
-    title: 'Lễ đính hôn',
-    duration: 180
-  },
+  // Các bộ ảnh có sẵn mà trình soạn thiệp cho chọn. Mã ảnh trong bản đã đăng là site:<tên tệp>.
+  collections: [
+    { title: 'Pre-wedding', layout: 'concepts', photos: preweddingPhotos },
+    { title: 'Đính hôn', photos: engagementPhotos },
+    { title: 'Làm quen', photos: meetingPhotos },
+    { title: 'Cầu hôn', photos: proposalPhotos }
+  ],
 
   // visible: false thì mục Mừng cưới ẩn khỏi thiệp. Bản đã đăng từ trình soạn thì theo ô bật/tắt của mục trong đó.
   // Bật lên mà cả hai người chưa có số tài khoản hoặc mã QR thì mục này hiện thông báo đang cập nhật.
@@ -236,13 +295,9 @@ window.WEDDING_DATA = Object.freeze({
 
   art: {
     banTiec: './assets/photos/thiep-cuoi/bo-anh/trang-tri-ban-tiec.webp',
-    noHong: './assets/photos/thiep-cuoi/bo-anh/trang-tri-no-hong.webp',
     phongLe: './assets/photos/thiep-cuoi/bo-anh/trang-tri-phong-le.webp',
-    lyRuou: './assets/photos/thiep-cuoi/bo-anh/trang-tri-ly-ruou.webp',
-    banLe: './assets/photos/thiep-cuoi/bo-anh/trang-tri-ban-le.webp',
     thiepTrenBan: './assets/photos/thiep-cuoi/bo-anh/trang-tri-thiep-tren-ban.webp',
     hoaTrenBan: './assets/photos/thiep-cuoi/bo-anh/trang-tri-hoa-tren-ban.webp',
-    doiNhan: './assets/photos/thiep-cuoi/bo-anh/trang-tri-doi-nhan.webp',
     // Ảnh cổng 60 x 90 không chữ, dựng bằng art/gate/build.py. Chữ nằm trong .hero-lettering của thiep-cuoi.html.
     heroDesktop: './assets/photos/thiep-cuoi/anh-cong-1440.webp',
     heroMobile: './assets/photos/thiep-cuoi/anh-cong-1080.webp',

@@ -423,17 +423,6 @@
         wrapper.append(input)
         return wrapper
       }
-      const layout = node('select')
-      for (const [value, title] of Object.entries(model.albumLayouts)) {
-        const option = node('option', '', title)
-        option.value = value
-        layout.append(option)
-      }
-      layout.value = data.albumSettings?.layout ?? 'strip'
-      layout.addEventListener('change', () => {
-        settings().layout = layout.value
-        edit()
-      })
       const input = node('input')
       input.type = 'file'
       input.multiple = true
@@ -584,10 +573,10 @@
       }
       const state = node('p', 'ied-field-hint')
       function describe() {
-        const bundled = (window.WEDDING_DATA?.collections ?? []).map(item => item.title+' ('+item.photos.length+' ảnh)').join(' và ')
+        const bundled = (window.WEDDING_DATA?.story ?? []).map(item => item.title+' ('+item.items.filter(shot => !shot.video).length+' ảnh)').join(', ')
         state.textContent = data.albumSettings?.publish
-          ? 'Thiệp đang dùng album bên dưới. Album tự chọn xếp theo thứ tự ảnh, không chia 3 cột theo 3 concept. Bỏ chọn để trở lại bộ ảnh có sẵn.'
-          : 'Thiệp đang dùng bộ ảnh có sẵn'+(bundled ? ': '+bundled : '')+'. Pre-wedding chia 3 cột theo 3 concept.'
+          ? 'Thiệp đang dùng ảnh bên dưới. Ảnh có sẵn nằm trong chương của nó, ảnh tải lên nằm ở chương cuối. Chương không có ảnh nào được chọn thì giữ bộ ảnh có sẵn. Bỏ chọn ô này để trở lại bộ ảnh có sẵn cho mọi chương.'
+          : 'Thiệp đang dùng bộ ảnh có sẵn'+(bundled ? ': '+bundled : '')+'. PreWedding chia 3 cột theo 3 concept.'
       }
       describe()
       return [
@@ -597,7 +586,6 @@
           describe()
           edit()
         }),
-        label('Bố cục album', layout),
         node('p','ied-field-hint','Thêm bộ ảnh có sẵn sẽ bỏ ảnh minh họa. Kéo ảnh để đổi thứ tự hoặc chọn số ở mục Vị trí trong album.'),
         importActions, label('Tải nhiều ảnh lên', input), tiles, panel,
         button('Xem trước album', () => {
@@ -695,8 +683,9 @@
         event:'Hướng dẫn photobooth có sẵn dưới lịch trình, không cần nhập.',
         rsvp:'Khi Sổ lời chúc đứng ngay sau, ô Gửi lời chúc nằm cạnh phiếu xác nhận.',
         gift:'Bỏ chọn Hiện Mừng cưới ở danh sách trên để ẩn cả mục. Khi hiện mà chưa có số tài khoản hay mã QR, khách chỉ thấy lời nhắn.',
-        story:'Khi đứng cạnh Album ảnh, dải ảnh này nằm chung trong mục Album.',
-        film:'Để trống liên kết thì thiệp phát video lễ đính hôn có sẵn.'
+        story:'Mỗi chương là một ảnh bìa trên thiệp. Khách bấm vào ảnh bìa để mở bộ ảnh và video của chương. Chương trùng tên với bộ có sẵn thì dùng bộ ảnh đó.',
+        album:'Ảnh của album nằm trong các chương Love story, ngay tại vị trí của Love story. Bỏ chọn Hiện Album ảnh thì khách chỉ thấy các ảnh bìa, không mở được bộ ảnh.',
+        film:'Video nằm trong chương Đính hôn, không còn là một mục riêng. Để trống liên kết thì thiệp phát video có sẵn. Bỏ chọn Hiện mục này để ẩn video.'
       }[part.id]
       return [
         section('Tên trên phong bì và thiệp',[textField(data,'groom','Tên chú rể'),textField(data,'bride','Tên cô dâu'),
@@ -721,18 +710,18 @@
 
     function buildFields() {
       const story = data.story.map((item, index) => card(
-        'Mốc ' + (index + 1),
+        (data.website ? 'Chương ' : 'Mốc ') + (index + 1),
         [
-          textField(item, 'title', 'Tên cột mốc'),
-          ...(!data.website ? [textField(item, 'text', 'Nội dung', 'textarea')] : []),
-          photo(item, 'image', 'Ảnh cột mốc ' + (index + 1), data.website && model.storyDefault(data.story, index)?.image || ''),
-          button('Xóa mốc', () => {
+          textField(item, 'title', data.website ? 'Tên chương' : 'Tên cột mốc'),
+          textField(item, 'text', data.website ? 'Lời dẫn (một câu ngắn)' : 'Nội dung', 'textarea'),
+          photo(item, 'image', (data.website ? 'Ảnh bìa chương ' : 'Ảnh cột mốc ') + (index + 1), data.website && model.storyDefault(data.story, index)?.image || ''),
+          button(data.website ? 'Xóa chương' : 'Xóa mốc', () => {
             data.story.splice(index, 1)
             edit(true)
           }, 'ied-remove')
         ]
       ))
-      story.push(collectionAdd('Thêm mốc', () => {
+      story.push(collectionAdd(data.website ? 'Thêm chương' : 'Thêm mốc', () => {
         data.story.push({ title: '', text: '', image: '' })
         edit(true)
       }))

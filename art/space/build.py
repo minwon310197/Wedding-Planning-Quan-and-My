@@ -1,6 +1,8 @@
 """Dựng bản đồ chiều sâu cho js/space.js, để ảnh trong thiệp thành một không gian có trước có sau.
 
-    python art/space/build.py <mô-hình-chiều-sâu.onnx> [thư-mục-xuất-ảnh-xem-thử]
+    python art/space/build.py <mô-hình-chiều-sâu.onnx> [thư-mục-xuất-ảnh-xem-thử] [tên-ảnh ...]
+
+Ghi thêm tên ảnh (ví dụ hon-01) thì chỉ dựng lại những ảnh đó.
 
 Mô hình là Depth Anything V2 Small (onnx), cùng tệp với art/gate/build.py. Mỗi bản đồ nằm cạnh ảnh gốc, thêm đuôi -sau:
 sáng là gần, tối là xa. Người được san bớt để gương mặt không bị kéo khi góc nhìn dời đi, và nới ra ngoài vài điểm ảnh
@@ -64,13 +66,24 @@ def lawn(depth):
     return grow(depth, 4, 3.6) * (1 - canopy) + calm * canopy
 
 
+def couple(low):
+    """Ảnh bìa bốn chương Love story. low là độ gần của phần xa nhất trên người hai bạn: từ đó trở lên gom thành một khối quanh .55, cảnh sau lưng lùi hẳn về sau."""
+    def shape(depth):
+        share = np.clip((depth - low + .1) / .11, 0, 1)
+        return grow(depth / low * .16 * (1 - share) + (.5 + (depth - low) * .4) * share, 5, 5)
+    return shape
+
+
 WORK = [(PHOTOS / 'chan-dung-my.webp', portrait), (PHOTOS / 'chan-dung-quan.webp', portrait), (PHOTOS / 'sanh-topaz-pavillon.webp', hall),
-        (PHOTOS / 'pavillon-30.jpg', ballroom), (PHOTOS / 'closing.webp', lawn), (ART / 'garden-dusk-tall.webp', garden), (ART / 'garden-dusk-wide.webp', garden)]
+        (PHOTOS / 'pavillon-30.jpg', ballroom), (PHOTOS / 'closing.webp', lawn), (ART / 'garden-dusk-tall.webp', garden), (ART / 'garden-dusk-wide.webp', garden),
+        *((PHOTOS / 'bo-anh' / name, couple(low)) for name, low in (('quen-01.webp', .5), ('hon-01.webp', .29), ('eng-01.webp', .26), ('pre-25.webp', .36)))]
 
 
 def main():
     session = onnxruntime.InferenceSession(sys.argv[1], providers=['CPUExecutionProvider'])
     for path, shape in WORK:
+        if sys.argv[3:] and path.stem not in sys.argv[3:]:
+            continue
         photo = Image.open(path).convert('RGB')
         depth = np.clip(shape(measure(session, photo)), 0, 1)
         scale = SIDE / max(photo.size)

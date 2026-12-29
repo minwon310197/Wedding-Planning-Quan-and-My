@@ -38,8 +38,8 @@ window.InvitationScenes = (() => {
   }
   const SECTIONS = {
     hero: ['dawn', 1], 'loi-moi': ['letter', .7], couple: ['blush', .75], 'ngay-cuoi': ['sky', .55], 'lich-trinh': ['pearl', .4],
-    rsvp: ['blush', .5], gift: ['blush', .6], 'so-loi-chuc': ['letter', .5], story: ['sky', .6], 'chuyen-chung-minh': ['sky', .6], album: ['pearl', .35],
-    film: ['blush', .5], 'loi-cam-on': ['dawn', 1]
+    rsvp: ['blush', .5], gift: ['blush', .6], 'so-loi-chuc': ['letter', .5], album: ['pearl', .35],
+    'loi-cam-on': ['dawn', 1]
   }
   const look = name => TONES[name === 'dawn' && tall.matches ? 'dawnTall' : name]
   function gradient({ angle, glow: [x, y, reach, strength], stops }) {
@@ -66,6 +66,17 @@ window.InvitationScenes = (() => {
     for (const layer of $$('i', backdrop)) layer.classList.toggle('is-on', layer.dataset.tone === name)
     if (silky) window.SilkCanvas?.tint(look(name), 1.7)
   }
+  /*
+   * Phòng ảnh (js/love-story.js) phủ kín trang nên mượn luôn dải lụa đang gợn của trang: cả thiệp chỉ có một canvas lụa.
+   * Đóng phòng thì lụa về lại sau trang, đúng sắc của phần khách đang xem.
+   */
+  function drape(host, name) {
+    host.style.background = gradient(look(name))
+    if (silky) window.SilkCanvas?.lay(host, look(name), 900)
+  }
+  function undrape() {
+    if (silky) window.SilkCanvas?.lay($('.backdrop-silk', backdrop), look(tone), 900)
+  }
   function followTones(main) {
     const middle = new IntersectionObserver(entries => {
       for (const { target, isIntersecting } of entries) {
@@ -82,9 +93,7 @@ window.InvitationScenes = (() => {
   // Hai chân dung và tấm thẻ địa điểm có màn mở riêng (js/effects.js).
   const RISING = '.hero-note p, .letter, .section .eyebrow, .big-date, .countdown-wrap, .calendar-card, ' +
     '.event-agenda > .card-title, .schedule-item, .dress-code .card-title, .swatches, .dress-note, .rsvp-grid, ' +
-    '.guestbook-spread, .wish-desk, .gifting, .milestone, .media-collections, .gallery-item:nth-child(n+10), .media-more'
-  // Ảnh nằm trong khung cắt mép thì lùi nhẹ về đúng cỡ trong lúc khung hiện lên.
-  const FRAMED = '.gallery-sheet img'
+    '.guestbook-spread, .wish-desk, .gifting'
   const waiting = new Map()
   const done = new WeakSet()
   let near, inside
@@ -95,13 +104,9 @@ window.InvitationScenes = (() => {
   /* Dựng sẵn khung hình đầu khi phần tử còn ở dưới màn hình, để lúc lọt vào không phải vẽ gấp. */
   function arm(node) {
     if (done.has(node) || waiting.has(node)) return
-    const motions = [node.animate([{ opacity: 0, transform: 'translateY(12px)' }, {}], { duration: 460, easing: 'cubic-bezier(.22,1,.36,1)', fill: 'backwards' })]
-    for (const photo of $$(FRAMED, node)) {
-      const size = parseFloat(getComputedStyle(photo).scale) || 1
-      motions.push(photo.animate([{ scale: String(size * 1.07) }, { scale: String(size) }], { duration: 1500, easing: SILK, fill: 'backwards' }))
-    }
-    for (const motion of motions) motion.pause()
-    waiting.set(node, motions)
+    const motion = node.animate([{ opacity: 0, transform: 'translateY(12px)' }, {}], { duration: 460, easing: 'cubic-bezier(.22,1,.36,1)', fill: 'backwards' })
+    motion.pause()
+    waiting.set(node, [motion])
   }
   function settle(node) {
     near?.unobserve(node)
@@ -159,11 +164,6 @@ window.InvitationScenes = (() => {
     lastY = y
     lastTime = now
   }
-  /* Ảnh vừa được khách gọi ra (đổi bộ ảnh, xem tất cả) thì hiện lên ngay. */
-  function restack(gallery) {
-    if (!on || quiet.matches) return
-    $$('.gallery-item', gallery).forEach((tile, i) => { if (i < 9) show(tile, Math.min(i, 5) * 60) })
-  }
 
   /* Lời cảm ơn: chữ "Thank you" (js/effects.js), câu cảm ơn, chiếc nơ rồi tên hai bạn lần lượt hiện ra khi khách đọc tới. */
   function sign(scene) {
@@ -215,7 +215,7 @@ window.InvitationScenes = (() => {
     const loops = new IntersectionObserver(entries => {
       for (const { target, isIntersecting } of entries) target.classList.toggle('is-live', isIntersecting)
     })
-    for (const node of $$('.hero-cue, .calendar-card, .film-card', main)) loops.observe(node)
+    for (const node of $$('.hero-cue, .calendar-card', main)) loops.observe(node)
     window.addEventListener('scroll', trackSpeed, { passive: true })
     // Máy bật "giảm chuyển động" thì chữ và thẻ đứng sẵn tại chỗ.
     if (quiet.matches) return
@@ -267,7 +267,7 @@ window.InvitationScenes = (() => {
 
   // ---------- Xem tiếp ----------
   /* Mỗi chạm đưa khách tới đúng phần kế tiếp, để không phải kéo dò. */
-  const STOPS = '#main > section, #main > footer, .couple-intro, .event-agenda, .wish-desk, .media-films'
+  const STOPS = '#main > section, #main > footer, .couple-intro, .event-agenda, .wish-desk'
   function next(main) {
     const line = window.scrollY + window.innerHeight * .3
     const stop = $$(STOPS).filter(node => node.offsetParent && landing(node) > line)
@@ -364,5 +364,5 @@ window.InvitationScenes = (() => {
     dress(main)
   }
 
-  return Object.freeze({ compact, prepare, enter, travel, restack, landing, mailReply, mailWish })
+  return Object.freeze({ compact, prepare, enter, travel, drape, undrape, landing, mailReply, mailWish })
 })()

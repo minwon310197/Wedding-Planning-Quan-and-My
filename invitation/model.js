@@ -58,10 +58,10 @@ window.InvitationModel = (() => {
       groomAccount:['Số tài khoản chú rể',''], groomHolder:['Chủ tài khoản chú rể',''],
       brideAccount:['Số tài khoản cô dâu',''], brideHolder:['Chủ tài khoản cô dâu',''] }],
     wishes: ['Sổ lời chúc', 'Sổ lời chúc', { empty:['Lời nhắn khi chưa có lời chúc','Chưa có lời chúc nào. Bạn viết lời đầu tiên nhé!'] }],
-    story: ['Chuyện tình yêu', '', { eyebrow:['Dòng trên tiêu đề',''] }],
+    story: ['Bốn chương Love story', 'Love story', { eyebrow:['Dòng trên tiêu đề',''] }],
     film: ['Video lễ đính hôn', 'Video lễ đính hôn', { name:['Tên video','Lễ đính hôn'], url:['Liên kết HTTPS tới video',''],
-      caption:['Chú thích ảnh trang trí',''] }],
-    album: ['Album ảnh', 'Album', { photosTitle:['Tiêu đề bộ ảnh',''] }],
+      caption:['Chú thích ảnh trang trí','','unused'] }],
+    album: ['Album ảnh', 'Album', { photosTitle:['Tiêu đề bộ ảnh','','unused'] }],
     thanks: ['Lời cảm ơn', '', { eyebrow:['Dòng chữ lớn','Thank you'] }]
   })
   /*
@@ -85,16 +85,43 @@ window.InvitationModel = (() => {
   }
   const formerDressNotes = ['dưới đây','trên đây'].map(place=>
     'Bạn có thể chọn một trong những tông màu '+place+' và mặc trang phục mình thấy thoải mái.')
-  // Mỗi dòng: số thứ tự của mốc trong WEDDING_DATA.story, tên cũ, lời kể cũ.
+  // Trước đây Love story là năm mốc, nay là bốn chương. Mỗi dòng: số thứ tự của chương trong WEDDING_DATA.story, tên mốc cũ, lời kể cũ.
   const formerStory = [
     [0,'Lần đầu gặp nhau','rồi hẹn thêm nhiều lần nữa.'],
-    [0,'Hẹn một lần','rồi hẹn thêm nhiều lần nữa.'],
+    [0,'Hẹn một lần','Hẹn một lần, rồi hẹn thêm nhiều lần nữa.'],
     [0,'Ngày đầu gặp nhau','Một cuộc hẹn giản dị, rồi những câu chuyện cứ nối dài lúc nào không hay.'],
-    [1,'Những chuyến đi cùng nhau','Cùng lên đường, thử những món mới và mang về nhiều câu chuyện để nhắc lại.'],
-    [2,'Lời cầu hôn','Một câu hỏi được chuẩn bị từ lâu và một lời đồng ý mở ra chặng đường mới.'],
-    [3,'Lễ Đính hôn','Một ngày ấm cúng bên hai gia đình.'],
-    [4,'Buổi chụp ảnh cưới','Những khoảnh khắc của Quân và My trong vườn và ở studio.']
+    [0,'Lần đầu hẹn hò','Hẹn một lần, rồi hẹn thêm nhiều lần nữa.'],
+    [0,'Những chuyến đi cùng nhau','Cùng lên đường, thử những món mới và mang về nhiều câu chuyện để nhắc lại.'],
+    [0,'Những chuyến đi','Đi nhiều nơi, ăn nhiều món, chụp rất nhiều ảnh.'],
+    [1,'Lời cầu hôn','Một câu hỏi được chuẩn bị từ lâu và một lời đồng ý mở ra chặng đường mới.'],
+    [2,'Lễ Đính hôn','Một ngày ấm cúng bên hai gia đình.'],
+    [2,'Lễ đính hôn','Cùng gia đình hai bên.'],
+    [3,'Buổi chụp ảnh cưới','Những khoảnh khắc của Quân và My trong vườn và ở studio.'],
+    [3,'Chụp ảnh cưới','Ở studio và ngoài vườn.']
   ]
+  const formerStoryImages = ['site:eng-13','site:pre-01']
+  /*
+   * Gộp các mốc cũ vào bốn chương. Hai mốc cùng một chương thì chập làm một. Lời kể hay ảnh do chủ thiệp tự đặt được giữ lại;
+   * mốc chủ thiệp tự thêm hoặc đã đổi tên thì vẫn là một chương riêng. Bản đã theo bốn chương thì trả về y nguyên.
+   */
+  function foldStory(story, chapters) {
+    if (!story.some(item => formerStory.some(([,title]) => title === item.title))) return story
+    const folded = []
+    for (const item of story) {
+      const index = formerStory.find(([,title]) => title === item.title)?.[0] ?? chapters.findIndex(chapter => chapter.title === item.title)
+      const chapter = chapters[index]
+      const text = formerStory.some(([,,words]) => words === item.text) ? '' : item.text
+      const image = formerStoryImages.includes(item.image) ? '' : item.image
+      if (!chapter) { folded.push(item); continue }
+      const same = folded.find(entry => entry.title === chapter.title)
+      if (!same) folded.push({ ...item, title:chapter.title, text:text || chapter.text, image })
+      else {
+        if (text && same.text === chapter.text) same.text = text
+        same.image ||= image
+      }
+    }
+    return folded
+  }
   const formerTimeline = [
     'Chụp ảnh lưu niệm và nhận những cái ôm thật chặt.',
     'Khoảnh khắc chúng mình chính thức về chung một nhà.',
@@ -122,11 +149,12 @@ window.InvitationModel = (() => {
           .filter(line => !/^#(?:EFE6DD\s+Be sữa|FADCE6\s+Hồng phấn|D8EEFA\s+Xanh da trời)$/iu.test(line.trim())).join('\n')
       }
     }
-    for (const item of data.story ?? []) {
-      formerStory.forEach(([i,title,words]) => {
-        if (item.title === title) item.title = site.story[i].title
-        if (item.text === words) item.text = site.story[i].text
-      })
+    if (data.story) {
+      const folded = foldStory(data.story, site.story)
+      const part = data.website?.find(item => item.id === 'story')
+      // Bản theo năm mốc cũ để trống tiêu đề vì Love story nằm chung mục Album. Nay cả mục mang tên Love story.
+      if (folded !== data.story && part && !part.title.trim()) part.title = siteSections.story[1]
+      data.story = folded
     }
     for (const item of data.timeline ?? []) {
       const i = formerTimeline.indexOf(item.desc)

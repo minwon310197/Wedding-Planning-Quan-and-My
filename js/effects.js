@@ -4,7 +4,7 @@
  * - Cô dâu & Chú rể: hai chân dung nằm sẵn trong khung vòm, chiều sâu của ảnh hiện dần khi khách cuộn tới.
  * - Ngày cưới: đèn vườn sáng dần dọc lối đi, trời sẫm lại. Địa điểm: ảnh sảnh tiệc phủ kín tấm thẻ rồi thu về khung, lộ phần chữ bên dưới.
  * - Sổ lời chúc: cuốn sổ đang khép tự mở bìa.
- * - Album: cả lưới ảnh hiện nhẹ tại chỗ khi khách cuộn tới.
+ * - Album: bốn ảnh bìa Love story là bốn cánh bình phong, từ từ mở ra khi khách cuộn tới (js/love-story.js).
  * - Lời cảm ơn: cứ năm giây đổi sang một cảnh ảnh cưới khác (js/closing.js).
  * - Ảnh luôn hiện đúng màu thật từ đầu tới cuối: không phủ trắng, không để tối rồi sáng lên.
  * - Chữ hiện đủ nét gần như ngay khi vào màn hình: chưa tới nửa giây, không nhòe (read). Chỉ cảnh ảnh mới diễn thong thả.
@@ -92,7 +92,7 @@ window.InvitationEffects = (() => {
     if (large.size) resting = setTimeout(() => {
       for (const node of large) {
         // Ảnh lớn thì tính theo chính tấm ảnh lớn (gather), không theo cái khung nhỏ mà nó sẽ thu về.
-        const box = (node.closest('.portraits, .theatre, .gallery')?.querySelector('.fx-sheet') ?? node).getBoundingClientRect(), seen = Math.min(innerHeight * .92, box.bottom) - Math.max(0, box.top)
+        const box = (node.closest('.portraits, .theatre')?.querySelector('.fx-sheet') ?? node).getBoundingClientRect(), seen = Math.min(innerHeight * .92, box.bottom) - Math.max(0, box.top)
         if (seen > Math.min(box.height, innerHeight) * .5) begin(node)
       }
     }, 450)
@@ -199,7 +199,7 @@ window.InvitationEffects = (() => {
       }
     }, { rootMargin: '0px 0px -9% 0px' })
     // Đo hết rồi mới tách chữ, để trình duyệt không phải dàn lại trang sau mỗi tiêu đề.
-    for (const title of $$('.section-title, #filmTitle', main).filter(node => !node.closest('.hero') && node.offsetHeight)) {
+    for (const title of $$('.section-title', main).filter(node => !node.closest('.hero') && node.offsetHeight)) {
       seen.observe(title)
       if (quiet.matches) continue
       const words = splitWords(title)
@@ -312,9 +312,9 @@ window.InvitationEffects = (() => {
       hall: deepen(hall.hidden ? null : $('img', hall), hall, { sway: [.026, .012], rest: .09, glide: .1, core: [.42, .4], focus: .3 }),
       closing: closing($('.finale-image', main))
     }
-    // Ảnh "Chuyện chúng mình" và chín ảnh album đầu cũng được tải sẵn lần lượt, để khách cuộn nhanh không gặp khung trống.
+    // Bốn ảnh bìa Love story cũng được tải sẵn lần lượt, để khách cuộn nhanh không gặp khung trống.
     if (!navigator.connection?.saveData) {
-      for (const image of [...$$('.milestone-photo img', main), ...$$('.gallery-item img', main).slice(0, 9)]) {
+      for (const image of $$('.chapter-photo', main)) {
         jobs.push(() => {
           image.loading = 'eager'
           return Promise.race([image.decode().catch(() => {}), wait(2500)])
@@ -569,29 +569,9 @@ window.InvitationEffects = (() => {
     if (lead?.offsetHeight) stage($('#rsvpTitle', main), () => [read(lead, 80)], null, legible)
     openBook(main)
   }
-  function story(main) {
-    const strip = $('.story', main), ribbon = $('.story-ribbon', main)
-    // Dải lụa trải ra từ trái sang, đi tới đâu ảnh hiện ra tới đó. Ảnh chỉ được mở khung, không xoay hay dời, nên không giật về chỗ.
-    // Mốc còn khuất bên phải đứng sẵn đủ hình, để khách kéo ngang tới đâu thấy ảnh ngay tới đó.
-    stage(strip, () => [
-      play(ribbon, [{ clipPath: 'inset(-20% 100% -20% 0)' }, { clipPath: 'inset(-20% 0 -20% 0)' }], 1300, 0, FLOW),
-      ...$$('.milestone', strip).filter(item => item.getBoundingClientRect().left < innerWidth).flatMap((item, i) => {
-        const photo = $('.milestone-photo', item), node = $('.milestone-node', item)
-        return [
-          photo && play(photo, [{ clipPath: 'inset(-6% 106% -30% -6%)' }, { clipPath: 'inset(-6% -12% -30% -6%)' }], 900, 40 + i * 90, FLOW),
-          node && play(node, [{ opacity: 0, transform: 'scale(.86)' }, { opacity: 1, transform: 'none' }], 700, 180 + i * 90)
-        ]
-      })
-    ])
-  }
   function album(main) {
-    const gallery = $('#gallery', main), film = $('.film-frame', main), details = $('.photo-details-film', main)
-    if (!quiet.matches) stage(gallery, () => [play(gallery, [
-      { opacity: .85, transform: 'translateY(5px)' }, { opacity: 1, transform: 'none' }
-    ], READ, 0, CRISP)])
-    // Khung phim và ảnh bên trong cùng tiến lại gần thành một khối, đủ màu từ đầu; bốn ảnh nhỏ tới sau.
-    if (film) stage(film.closest('.film-card'), () => [play(film.closest('.film-card'), [{ transform: 'translateY(44px) scale(.94)' }, { transform: 'none' }], 1800, 0)])
-    stage(details, () => $$('img', details).map((image, i) => float(image, 1500, 420 + i * 150, 14)))
+    const screen = $('#chapters', main)
+    if (screen?.offsetHeight) stage(screen, () => window.LoveStory.unfold(screen), null, staged)
   }
   function thanks(main) {
     const scene = $('#loi-cam-on', main), content = $('.finale-content', scene), word = $('.eyebrow', scene), photo = $('.finale-image', scene)
@@ -640,7 +620,7 @@ window.InvitationEffects = (() => {
       }
     }, arriving ? 1800 : 0)
     setTimeout(() => rehearse(main), arriving ? 1200 : 300)
-    const rest = [titles, portraits, date, venue, forms, story, album, thanks, twinkle]
+    const rest = [titles, portraits, date, venue, forms, album, thanks, twinkle]
     // Vào thẳng một mục thì dựng ngay. Vừa mở thư thì đợi tấm ảnh bay về tới bìa rồi mỗi khung hình dựng một phần, để không khựng.
     if (!arriving) return rest.forEach(act => act(main))
     setTimeout(() => requestAnimationFrame(function next() {

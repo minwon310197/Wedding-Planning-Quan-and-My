@@ -19,7 +19,8 @@ window.SpaceCanvas = (() => {
     'sanh-topaz-pavillon-800.webp': PHOTOS + 'sanh-topaz-pavillon-sau.webp',
     'pavillon-30.jpg': PHOTOS + 'pavillon-30-sau.webp',
     'garden-dusk-tall.webp': ART + 'garden-dusk-tall-sau.webp',
-    'garden-dusk-wide.webp': ART + 'garden-dusk-wide-sau.webp'
+    'garden-dusk-wide.webp': ART + 'garden-dusk-wide-sau.webp',
+    ...Object.fromEntries(['quen-01', 'hon-01', 'eng-01', 'pre-25'].map(name => [name + '.webp', PHOTOS + 'bo-anh/' + name + '-sau.webp']))
   }
 
   const VERTEX = `#version 300 es
@@ -92,6 +93,9 @@ void main() {
   const spaces = new Set()
   const pointer = { x: 0, y: 0, tx: 0, ty: 0 }
   let frame = 0, last = 0, lastY = 0, moving = 0, clock = 0
+  // Phòng ảnh (js/love-story.js) đang phủ kín trang: các không gian nằm trên trang nghỉ, chỉ vẽ không gian trong phòng.
+  let covered = false
+  const shown = space => space.seen && (!covered || space.scroller)
 
   // ---------- Dựng ----------
   function texture(gl, unit, image) {
@@ -154,7 +158,7 @@ void main() {
     gl.viewport(0, 0, canvas.width, canvas.height)
     Object.assign(space, { flat, box })
     const { top } = host.getBoundingClientRect()
-    space.middle = top + scrollY + height / 2
+    space.middle = top + space.scrolled() + height / 2
     draw(space, !space.placed)
     space.placed = true
   }
@@ -164,9 +168,10 @@ void main() {
    * before: cùng khung cảnh lúc đèn chưa lên; có ảnh này thì open() là lúc đèn sáng dần, không có thì open() là lúc chiều sâu lớn dần.
    * Trả về { ready, open }. ready là false khi máy không dựng được, lúc đó nơi gọi tự cho ảnh hiện theo cách thường.
    */
-  function mount(image, host, { before = null, sway = [.03, .022], rest = 0, glide = .16, focus = .45, core = [.5, .5], margin = .035, sharp = 2.5 } = {}) {
-    const space = { image, host, lamps: Boolean(before), sway, rest, glide, focus, core, margin, sharp, progress: 0, from: 0, long: 0, wait: 0, clock: 0, seen: false, x: 0, y: 0, dolly: 0, late: 0, counted: 0, dead: false }
-    const api = { ready: Promise.resolve(false), open: () => {} }
+  function mount(image, host, { before = null, sway = [.03, .022], rest = 0, glide = .16, focus = .45, core = [.5, .5], margin = .035, sharp = 2.5, scroller = null } = {}) {
+    const space = { image, host, lamps: Boolean(before), sway, rest, glide, focus, core, margin, sharp, progress: 0, from: 0, long: 0, wait: 0, clock: 0, seen: false, x: 0, y: 0, dolly: 0, late: 0, counted: 0, dead: false,
+      scroller, scrolled: () => scroller ? scroller.scrollTop : scrollY }
+    const api = { ready: Promise.resolve(false), open: () => {}, close: () => {} }
     if (calm.matches || navigator.connection?.saveData) return api
     async function build() {
       for (const picture of [image, before]) if (picture) picture.loading = 'eager'
@@ -176,6 +181,7 @@ void main() {
       const canvas = document.createElement('canvas')
       const [depth, dim] = await Promise.all([load(map), before?.decode().then(() => before)])
       const photo = await createImageBitmap(image, image.naturalWidth > 2048 ? { resizeWidth: 2048, resizeQuality: 'high' } : undefined)
+      if (space.gone) return false
       const gl = canvas.getContext('webgl2', { alpha: false, antialias: false, depth: false, powerPreference: 'low-power', failIfMajorPerformanceCaveat: true })
       if (!gl) return false
       const made = program(gl, VERTEX, FRAGMENT)
@@ -207,16 +213,29 @@ void main() {
       image.after(canvas)
       fit(space)
       if (space.dead) canvas.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 900, easing: 'ease-in-out' })
-      new ResizeObserver(() => fit(space)).observe(host)
-      new IntersectionObserver(([entry]) => {
+      const size = new ResizeObserver(() => fit(space)), sight = new IntersectionObserver(([entry]) => {
         space.seen = entry.isIntersecting
-        if (space.seen) space.middle = entry.boundingClientRect.top + scrollY + entry.boundingClientRect.height / 2
+        if (space.seen) space.middle = entry.boundingClientRect.top + space.scrolled() + entry.boundingClientRect.height / 2
         wake()
-      }, { rootMargin: '12% 0px' }).observe(host)
+      }, { rootMargin: '12% 0px' })
+      size.observe(host)
+      sight.observe(host)
       spaces.add(space)
+      space.free = () => {
+        size.disconnect()
+        sight.disconnect()
+        spaces.delete(space)
+        gl.getExtension('WEBGL_lose_context')?.loseContext()
+      }
+      if (space.gone) space.free()
       return true
     }
     api.ready = build().catch(() => false)
+    /* Trả lại card đồ họa. Tấm ảnh phẳng nằm dưới hiện ra. */
+    api.close = () => {
+      space.gone = true
+      space.free?.()
+    }
     /* Bắt đầu. Trả về false khi không gian chưa dựng xong. */
     api.open = (long, wait = 0) => {
       if (!space.gl) {
@@ -235,7 +254,7 @@ void main() {
   function draw(space, force) {
     const { gl, uniforms, progress } = space
     if (!gl) return
-    const span = innerHeight, offset = Math.max(-1.1, Math.min(1.1, (space.middle - scrollY - span / 2) / span))
+    const span = innerHeight, offset = Math.max(-1.1, Math.min(1.1, (space.middle - space.scrolled() - span / 2) / span))
     const drift = space.clock * .5
     // Chiều sâu và phần chừa quanh mép cùng lớn dần từ không tới đủ, nên khung hình đầu tiên trùng khít với tấm ảnh phẳng nằm dưới.
     const depth = space.lamps ? 1 : swell(progress), box = space.flat.map((from, i) => from + (space.box[i] - from) * depth)
@@ -256,10 +275,10 @@ void main() {
   }
   function tick(now) {
     frame = requestAnimationFrame(tick)
-    const y = scrollY
+    const y = Array.from(spaces).reduce((sum, space) => space.scroller && shown(space) ? sum + space.scrolled() : sum, scrollY)
     if (y !== lastY) moving = now
     lastY = y
-    const opening = Array.from(spaces).some(space => space.seen && space.long && space.progress < 1)
+    const opening = Array.from(spaces).some(space => shown(space) && space.long && space.progress < 1)
     // Đang cuộn hay đang mở ảnh thì vẽ từng khung hình, còn lại ba mươi hình mỗi giây là đủ mượt.
     if (!opening && now - moving > 260 && now - last < 1000 / 30 - 4) return
     const gap = now - last, dt = Math.min(.05, gap / 1000)
@@ -269,7 +288,7 @@ void main() {
     clock += dt
     let live = 0
     for (const space of spaces) {
-      if (!space.seen || !space.gl) continue
+      if (!shown(space) || !space.gl) continue
       live += 1
       space.clock = clock
       if (space.long && space.progress < 1) {
@@ -303,7 +322,7 @@ void main() {
   }
   function wake() {
     cancelAnimationFrame(frame)
-    if (document.hidden || !Array.from(spaces).some(space => space.seen)) return
+    if (document.hidden || !Array.from(spaces).some(shown)) return
     last = performance.now()
     frame = requestAnimationFrame(tick)
   }
@@ -314,5 +333,10 @@ void main() {
     pointer.ty = event.clientY / innerHeight * 2 - 1
   }, { passive: true })
 
-  return Object.freeze({ mount, kit: { VERTEX, MARCH, program, linked, texture, load, crop, pointer } })
+  function cover(value) {
+    covered = value
+    wake()
+  }
+
+  return Object.freeze({ mount, cover, kit: { VERTEX, MARCH, program, linked, texture, load, crop, pointer } })
 })()

@@ -497,7 +497,7 @@ test('refresh clears untouched legacy story heading while keeping custom edits',
   part(published, 'story').title = 'Chuyện chúng mình'
   part(published, 'story').fields.eyebrow = 'Love story'
   const cleared = m.refresh(published)
-  assert.equal(part(cleared, 'story').title, '')
+  assert.equal(part(cleared, 'story').title, 'Love story')
   assert.equal(part(cleared, 'story').fields.eyebrow, '')
 
   part(published, 'story').fields.eyebrow = 'Hành trình'
@@ -509,6 +509,65 @@ test('refresh clears untouched legacy story heading while keeping custom edits',
   const kept = m.refresh(published)
   assert.equal(part(kept, 'story').title, 'Kỷ niệm của Quân và My')
   assert.equal(part(kept, 'story').fields.eyebrow, 'Tự đặt')
+})
+
+test('a published five-milestone story folds into the four chapters without losing custom edits', () => {
+  const scope = { window: {}, structuredClone }
+  for (const file of ['js/wedding-data.js', 'invitation/model.js']) {
+    vm.runInNewContext(fs.readFileSync(file, 'utf8'), scope)
+  }
+  const m = scope.window.InvitationModel, site = scope.window.WEDDING_DATA
+  const names = ['Làm quen', 'Cầu hôn', 'Đính hôn', 'PreWedding']
+  assert.deepEqual([...site.story.map(chapter => chapter.title)], names)
+  const old = [
+    ['Lần đầu hẹn hò', 'Hẹn một lần, rồi hẹn thêm nhiều lần nữa.', ''],
+    ['Những chuyến đi', 'Đi nhiều nơi, ăn nhiều món, chụp rất nhiều ảnh.', ''],
+    ['Lời cầu hôn', 'Hôm đó trời mưa nhẹ.', ''],
+    ['Lễ đính hôn', 'Cùng gia đình hai bên.', 'site:eng-13'],
+    ['Chụp ảnh cưới', 'Ở studio và ngoài vườn.', 'site:pre-01']
+  ].map(([title, text, image]) => ({ title, text, image }))
+  const published = { ...m.sample(), sample: false, website: m.useWebsite(m.sample()).website, story: old }
+  const heading = published.website.find(part => part.id === 'story')
+  heading.title = ''
+  const fresh = m.refresh(published)
+  assert.deepEqual([...fresh.story.map(chapter => chapter.title)], names)
+  assert.equal(fresh.story[0].text, site.story[0].text)
+  assert.equal(fresh.story[1].text, 'Hôm đó trời mưa nhẹ.')
+  assert.ok(fresh.story.every(chapter => chapter.image === ''))
+  assert.equal(fresh.website.find(part => part.id === 'story').title, 'Love story')
+  assert.equal(JSON.stringify(m.refresh(fresh)), JSON.stringify(fresh))
+
+  // Mốc đã đổi tên vẫn là một chương riêng, và ảnh do chủ thiệp chọn được giữ lại.
+  old[1].title = 'Về quê ăn Tết'
+  old[2].image = 'site:pre-05'
+  const kept = m.refresh({ ...published, story: old })
+  assert.deepEqual([...kept.story.map(chapter => chapter.title)], ['Làm quen', 'Về quê ăn Tết', ...names.slice(1)])
+  assert.equal(kept.story[2].image, 'site:pre-05')
+})
+
+test('every chapter has a cover, real files and tidy gallery rows', () => {
+  const scope = { addEventListener() {}, window: { matchMedia: () => ({ matches: false, addEventListener() {} }) }, document: { querySelector: () => null, querySelectorAll: () => [] } }
+  for (const file of ['js/wedding-data.js', 'js/photo-viewer.js', 'js/love-story.js']) {
+    vm.runInNewContext(fs.readFileSync(file, 'utf8'), scope)
+  }
+  const { story } = scope.window.WEDDING_DATA, { split } = scope.window.LoveStory
+  const seen = new Set()
+  for (const chapter of story) {
+    assert.ok(chapter.items.some(item => item.src === chapter.image), chapter.title)
+    assert.ok(fs.existsSync(chapter.image.replace(/\.webp$/, '-sau.webp')), 'Bản đồ gần xa của ảnh bìa ' + chapter.title)
+    for (const item of chapter.items) {
+      assert.ok(!seen.has(item.src), item.src)
+      seen.add(item.src)
+      assert.ok(item.ratio > .3 && item.ratio < 3, item.src)
+      for (const file of [item.src, item.thumb, item.loop].filter(Boolean)) assert.ok(fs.existsSync(file), file)
+    }
+    for (const [width, gap, target, most] of [[352, 7, 210, 3], [1240, 16, 380, 6]]) {
+      const rows = split(chapter.items, width, gap, target, most)
+      assert.deepEqual([...rows.flat()], [...chapter.items])
+      assert.ok(rows.every(row => row.length <= most))
+    }
+  }
+  assert.equal(story.flatMap(chapter => chapter.items).filter(item => item.sound).length, 1)
 })
 
 test('Pre-wedding collection partitions all 30 unique photos into three outfit concepts', () => {

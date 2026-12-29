@@ -25,10 +25,15 @@
 <link rel="preload" as="style" href="./css/tokens.css">
 <link rel="preload" as="style" href="./css/envelope.css">
 <link rel="preload" as="style" href="./css/invitation.css">
+<link rel="preload" as="style" href="./css/love-story.css">
 <link rel="preload" as="font" type="font/woff2" crossorigin href="./invitation/fonts/cormorant-garamond-latin-wght-normal.woff2">
 <link rel="preload" as="font" type="font/woff2" crossorigin href="./invitation/fonts/cormorant-garamond-vietnamese-wght-normal.woff2">
-<link rel="preload" as="image" href="./assets/generated/envelope-silk-tall.webp" media="(orientation: portrait)">
-<link rel="preload" as="image" href="./assets/generated/envelope-silk-wide.webp" media="(orientation: landscape)">
+<link rel="preload" as="image" href="./assets/generated/envelope-room-tall.webp" media="(orientation: portrait)">
+<link rel="preload" as="image" href="./assets/generated/envelope-drape-far-tall.webp" media="(orientation: portrait)">
+<link rel="preload" as="image" href="./assets/generated/envelope-drape-near-tall.webp" media="(orientation: portrait)">
+<link rel="preload" as="image" href="./assets/generated/envelope-room-wide.webp" media="(orientation: landscape)">
+<link rel="preload" as="image" href="./assets/generated/envelope-drape-far-wide.webp" media="(orientation: landscape)">
+<link rel="preload" as="image" href="./assets/generated/envelope-drape-near-wide.webp" media="(orientation: landscape)">
 <link rel="preload" as="image" href="./assets/generated/envelope-pocket.webp">
 <link rel="preload" as="image" href="./assets/generated/envelope-flap.webp">
 <link rel="preload" as="image" href="./assets/generated/wax-seal.webp">
@@ -46,7 +51,10 @@
 <script src="./js/gate.js" defer></script>
 <script src="./js/space.js" defer></script>
 <script src="./js/closing.js" defer></script>
+<script src="./js/envelope-space.js" defer></script>
 <script src="./js/scenes.js" defer></script>
+<script src="./js/photo-viewer.js" defer></script>
+<script src="./js/love-story.js" defer></script>
 <script src="./js/effects.js" defer></script>
 <script src="./js/invitation-motion.js" defer></script>
 <script src="./js/invitation.js" defer></script>
@@ -105,6 +113,7 @@
 <link rel="stylesheet" href="./css/tokens.css">
 <link rel="stylesheet" href="./css/envelope.css">
 <link rel="stylesheet" href="./css/invitation.css">
+<link rel="stylesheet" href="./css/love-story.css">
 
 <div id="notice" class="notice" role="status" hidden>
   <p class="notice-mark">Quân &amp; My</p>
@@ -114,15 +123,16 @@
 
 <!-- ============ MÀN HÌNH PHONG BÌ ============ -->
 <section id="envelopeScreen" class="envelope-screen" aria-labelledby="envelopeTitle">
-  <!-- Mặt bàn trải lụa, nắng xiên và hai cụm hoa thật ở hai góc. Lúc mở thư, ống kính tiến vào giữa hai cụm hoa. -->
+  <!-- Sảnh vòm nhìn ra vườn, hai lớp rèm voan và hai cụm hoa thật. js/envelope-space.js vẽ thành không gian ba chiều; lúc mở thư, ống kính bay xuyên qua rèm. -->
   <div class="envelope-scenery" aria-hidden="true">
-    <div class="envelope-silk"></div>
-    <div class="sunbeam"></div>
-    <div class="leaf-shadow"></div>
-    <div class="envelope-frame"></div>
+    <div class="envelope-space">
+      <div class="space-room"></div>
+      <div class="space-drape is-far"></div>
+      <div class="space-drape is-near"></div>
+      <div class="envelope-bouquet is-top"></div>
+      <div class="envelope-bouquet is-bottom"></div>
+    </div>
     <div class="envelope-rays"></div>
-    <div class="envelope-bouquet is-top"></div>
-    <div class="envelope-bouquet is-bottom"></div>
   </div>
   <div class="envelope-stage">
     <div class="envelope-heading">
@@ -164,7 +174,7 @@
         </div>
         <div class="seal-glow" aria-hidden="true"></div>
         <div class="seal-ring" aria-hidden="true"></div>
-        <button type="button" class="wax-seal" id="waxSeal" aria-label="Mở thiệp"></button>
+        <button type="button" class="wax-seal" id="waxSeal" aria-label="Mở thiệp"><i class="seal-light" aria-hidden="true"></i></button>
       </div>
     </div>
     <div class="envelope-actions">
@@ -460,43 +470,10 @@
 
   <section id="album" class="section" aria-labelledby="albumTitle">
     <div class="container">
-      <h2 class="section-title" id="albumTitle">Album</h2>
-    </div>
-    <div id="chuyen-chung-minh" class="album-story" aria-labelledby="storyTitle">
-      <div class="journey" id="journey">
-        <div class="journey-view">
-          <div class="container journey-heading" hidden>
-            <p class="eyebrow"></p>
-            <h3 class="section-title" id="storyTitle" hidden></h3>
-          </div>
-          <div class="story" id="story">
-            <i class="story-ribbon" aria-hidden="true"></i>
-            <ol class="story-list" id="storyList"></ol>
-          </div>
-        </div>
-      </div>
-    </div>
-    <div class="container album-body">
-      <section class="media-album" aria-labelledby="albumTitle">
-        <h3 class="card-title" id="photoAlbumTitle"></h3>
-        <div class="media-collections" role="group" aria-label="Chọn bộ ảnh"></div>
-        <div class="gallery photo-gallery" id="gallery"></div>
-        <div class="gallery photo-gallery" id="galleryExtra" hidden></div>
-        <button class="btn btn-outline media-more" id="galleryMore" type="button" aria-controls="gallery galleryExtra" aria-expanded="false"></button>
-      </section>
-      <section class="media-films" aria-labelledby="filmTitle">
-        <h3 class="card-title" id="filmTitle">Video lễ đính hôn</h3>
-        <div class="film-layout">
-          <div id="filmSlot"></div>
-          <figure class="photo-details photo-details-film">
-            <img data-art="doiNhan" alt="" width="680" height="790" loading="lazy" decoding="async">
-            <img data-art="banLe" alt="" width="680" height="790" loading="lazy" decoding="async">
-            <img data-art="noHong" alt="" width="680" height="790" loading="lazy" decoding="async">
-            <img data-art="lyRuou" alt="" width="680" height="790" loading="lazy" decoding="async">
-            <figcaption></figcaption>
-          </figure>
-        </div>
-      </section>
+      <p class="eyebrow" hidden></p>
+      <h2 class="section-title" id="albumTitle">Love story</h2>
+      <!-- Bốn ảnh bìa do js/love-story.js dựng từ story trong js/wedding-data.js. -->
+      <div class="chapters" id="chapters"></div>
     </div>
   </section>
 
@@ -561,7 +538,7 @@
   <div class="lightbox-inner">
     <figure class="lightbox-figure">
       <p class="lightbox-status" id="lightboxStatus" role="status" hidden></p>
-      <div class="lightbox-stage" id="lightboxStage"><img id="lightboxImage" class="lightbox-photo" alt="" draggable="false" hidden><img class="lightbox-photo" alt="" aria-hidden="true" draggable="false" hidden></div>
+      <div class="lightbox-stage" id="lightboxStage"><img id="lightboxImage" class="lightbox-photo" alt="" draggable="false" hidden><img class="lightbox-photo" alt="" aria-hidden="true" draggable="false" hidden><video class="lightbox-photo" id="lightboxFilm" playsinline preload="metadata" hidden></video></div>
       <figcaption id="lightboxCaption"></figcaption>
     </figure>
     <p class="lightbox-count" id="lightboxCount" aria-live="polite"></p>
@@ -571,14 +548,12 @@
   </div>
 </dialog>
 
-<dialog class="film-dialog" id="filmDialog" aria-labelledby="filmHeading">
-  <div class="film-view">
-    <div class="film-view-header">
-      <h2 id="filmHeading"></h2>
-      <button id="filmClose" type="button" aria-label="Đóng video">×</button>
-    </div>
-    <video id="filmPlayer" controls playsinline preload="none"></video>
-    <p id="filmError" role="status" hidden>Chưa phát được video. Bạn đóng rồi mở lại giúp nhé.</p>
+<!-- Phòng ảnh của một chương Love story. -->
+<dialog class="room" id="room" aria-labelledby="roomTitle">
+  <div class="room-stage"></div>
+  <div class="room-bar">
+    <nav class="room-nav" aria-label="Các chương Love story"><i class="room-thread" aria-hidden="true"></i></nav>
+    <button type="button" class="room-close" aria-label="Đóng"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6.5 6.5 11 11m0-11-11 11"/></svg></button>
   </div>
 </dialog>
 

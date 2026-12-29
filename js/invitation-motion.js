@@ -10,6 +10,7 @@ window.InvitationMotion = (() => {
   const reduced = window.MotionChoice
   const Scenes = window.InvitationScenes
   const Effects = window.InvitationEffects
+  const Space = window.EnvelopeSpace
   const finePointer = window.matchMedia('(hover: hover) and (pointer: fine)')
   const OUT = 'cubic-bezier(.19,.84,.24,1)'
   const SOFT = 'cubic-bezier(.45,.05,.2,1)'
@@ -234,8 +235,11 @@ window.InvitationMotion = (() => {
   function loadEnvelope(screen) {
     const words = $('.envelope-stage', screen).textContent
     const layers = $$('.envelope-scenery *, .envelope-body *', screen).filter(node => !node.closest('[data-late]'))
+    const papers = decode(layers.flatMap(paperUrls))
     return Promise.all([
-      decode(layers.flatMap(paperUrls)),
+      papers,
+      // Không gian ba chiều được chờ thêm tối đa hơn một giây sau khi đủ ảnh; chưa kịp thì các lớp ảnh phẳng hiện trước.
+      Promise.race([Space?.prepare(screen), papers.then(() => wait(1400))]),
       document.fonts?.load('500 40px "Cormorant Garamond"', words).catch(() => {})
     ])
   }
@@ -343,28 +347,6 @@ window.InvitationMotion = (() => {
   }
 
   // ---------- Phong bì ----------
-  function tiltEnvelope(screen) {
-    const body = $('.envelope-body', screen)
-    const flowers = $$('.envelope-bouquet', screen)
-    if (!finePointer.matches || reduced.matches) return
-    // Phong bì nghiêng theo con trỏ; điện thoại giữ nhịp trôi nhẹ của CSS.
-    let queued = false
-    let x = 0
-    let y = 0
-    screen.addEventListener('pointermove', event => {
-      x = event.clientX / window.innerWidth - .5
-      y = event.clientY / window.innerHeight - .5
-      if (queued || screen.classList.contains('is-opening')) return
-      queued = true
-      requestAnimationFrame(() => {
-        queued = false
-        if (screen.classList.contains('is-opening')) return
-        body.style.transform = 'perspective(1300px) rotateX(' + (-y * 8).toFixed(2) + 'deg) rotateY(' + (x * 10).toFixed(2) + 'deg)'
-        for (const node of flowers) node.style.translate = (-x * 26).toFixed(1) + 'px ' + (-y * 20).toFixed(1) + 'px'
-      })
-    }, { passive: true })
-  }
-
   /*
    * Màn chờ giao cảnh: vòng nhũ "Q & M" bay xuống và hóa thành dấu sáp, trong lúc phong bì
    * và tên hai bạn cùng hiện ra. Nút mở thiệp bấm được ngay từ đầu nhịp này.
@@ -376,6 +358,7 @@ window.InvitationMotion = (() => {
     decode($$('[data-late], [data-late] *', screen).flatMap(paperUrls))
     decode([Effects.VEIL])
     setTimeout(rehearse, 2600)
+    Space?.enter()
     if (splash.hidden) return
     splash.classList.add('is-done')
     splash.style.background = 'none'
@@ -411,13 +394,9 @@ window.InvitationMotion = (() => {
     show('.envelope', { translate: '0 40px', scale: '.94' }, 1050, 140)
     show('.bow-loop', { transform: 'scale(.24, .5)' }, 900, 560, 'cubic-bezier(.3,1.35,.5,1)').forEach(motion => motion.effect.updateTiming({ delay: 560 }))
     show('.bow-tail', { transform: 'rotate(16deg) scale(.5)' }, 950, 600, 'cubic-bezier(.3,1.35,.5,1)').forEach(motion => motion.effect.updateTiming({ delay: 600 }))
-    // Lụa dâng lên từ nền màn chờ, hai cụm hoa vươn vào từ hai góc, khung chỉ vàng khép lại.
-    show('.envelope-silk', { opacity: 0 }, 1500, 60, 'ease-out')
-    for (const node of $$('.leaf-shadow, .sunbeam', screen)) {
-      entrance.push(node.animate([{ opacity: 0 }, {}], { duration: 1600, delay: 300, easing: 'ease-out', fill: 'backwards' }))
-    }
-    show('.envelope-frame', { opacity: 0, scale: '1.05' }, 1500, 420)
-    for (const [selector, x] of [['.is-top', -1], ['.is-bottom', 1]]) {
+    // Gian phòng sáng lên từ nền màn chờ trong lúc rèm vén ra và hai cụm hoa vươn vào từ hai góc.
+    show('.envelope-space', { opacity: 0 }, 1100, 40, 'ease-out')
+    if (!Space?.live) for (const [selector, x] of [['.is-top', -1], ['.is-bottom', 1]]) {
       show('.envelope-bouquet' + selector, { opacity: 0, translate: x * 34 + '% ' + x * 22 + '%', rotate: x * -9 + 'deg' }, 1900, 260)
     }
     show('.envelope-sprig', { opacity: 0, scale: '.4', rotate: '-24deg' }, 1000, 640, 'cubic-bezier(.3,1.35,.5,1)')
@@ -471,23 +450,26 @@ window.InvitationMotion = (() => {
     const mouth = top + drop + width * .06
     const pose = (y, turn, size) => 'perspective(1300px) translateY(' + y.toFixed(1) + 'px) rotateX(' + turn + 'deg) scale(' + size + ')'
     const tilt = getComputedStyle(body).transform
-    const now = node => { const { transform } = getComputedStyle(node); return transform === 'none' ? 'scale(1)' : transform }
     screen.classList.add('is-opening')
     navigator.vibrate?.(12)
 
     // Dấu sáp nhận cú chạm: lún xuống, bật lên, tỏa hai vòng nhũ.
-    part('.wax-seal').animate([{ transform: 'none' }, { transform: 'scale(.92)', offset: .28 }, { transform: 'scale(1.09)', offset: .62 }, { transform: 'none' }],
-      { duration: 900, easing: 'ease-in-out', pseudoElement: '::after' })
+    for (const [node, pseudo] of [[part('.wax-seal'), '::after'], [part('.seal-light'), null]]) {
+      node.animate([{ transform: 'none' }, { transform: 'scale(.92)', offset: .28 }, { transform: 'scale(1.09)', offset: .62 }, { transform: 'none' }],
+        { duration: 900, easing: 'ease-in-out', ...pseudo && { pseudoElement: pseudo } })
+    }
     play('.seal-ring', 60, 1050, 'cubic-bezier(.2,.6,.3,1)', { opacity: 1, transform: 'scale(.98)' }, { opacity: 0, transform: 'scale(3.1)' })
     play('.seal-glow', 0, 1200, 'ease-out', { opacity: .9, transform: 'scale(1.1)' }, { opacity: 1, transform: 'scale(1.9)', offset: .4 }, { opacity: 0, transform: 'scale(3.2)' })
-    // Chữ lùi đi, ống kính tiến vào: lụa lớn dần, hoa lướt qua hai bên, phong bì ngả nhẹ rồi về giữa màn hình.
+    // Chữ lùi đi, ống kính tiến vào: hoa và hai lớp rèm lướt qua hai bên, phong bì ngả nhẹ rồi về giữa màn hình.
     play('.envelope-heading', 120, 680, 'ease-in-out', { opacity: 1, translate: '0 0' }, { opacity: 0, translate: '0 -34px' })
     play('.envelope-actions', 0, 460, 'ease-in-out', { opacity: 1, translate: '0 0' }, { opacity: 0, translate: '0 22px' })
-    play('.envelope-silk', 150, 4300, 'cubic-bezier(.4,0,.3,1)', { transform: now(part('.envelope-silk')) }, { transform: 'scale(1.22)' })
-    play('.envelope-frame', 150, 1500, 'ease-in', { opacity: 1, scale: '1' }, { opacity: 0, scale: '1.16' })
-    for (const [selector, x, y] of [['.is-top', -52, -40], ['.is-bottom', 54, 46]]) {
+    if (Space?.live) Space.fly()
+    else for (const [selector, size] of [['.space-room', 1.24], ['.space-drape.is-far', 1.7], ['.space-drape.is-near', 3.2]]) {
+      play(selector, 150, 3900, 'cubic-bezier(.5,0,.3,1)', { transform: 'none' }, { transform: 'scale(' + size + ')' })
+    }
+    if (!Space?.live) for (const [selector, x, y] of [['.is-top', -52, -40], ['.is-bottom', 54, 46]]) {
       const flowers = part('.envelope-bouquet' + selector)
-      play(flowers, 200, 3300, 'cubic-bezier(.5,0,.35,1)', { transform: now(flowers) }, { transform: 'translate(' + x + '%,' + y + '%) scale(1.75) rotate(' + (x > 0 ? 10 : -10) + 'deg)' })
+      play(flowers, 200, 3300, 'cubic-bezier(.5,0,.35,1)', { transform: 'none' }, { transform: 'translate(' + x + '%,' + y + '%) scale(1.75) rotate(' + (x > 0 ? 10 : -10) + 'deg)' })
     }
     play(body, 240, 2100, SOFT, { transform: tilt === 'none' ? pose(0, 0, 1) : tilt }, { transform: pose(drop * .7, 9, 1.05), offset: .5 }, { transform: pose(drop, 0, 1.06) })
     // Nơ lụa tuột khỏi nút, nhành hoa rời ra, dải lụa rút về hai mép.
@@ -569,5 +551,5 @@ window.InvitationMotion = (() => {
   }
 
   return Object.freeze({ prepare, measure, enter, soften, dressNames, loadEnvelope, loadLetter, paperUrls,
-    tiltEnvelope, presentEnvelope, playOpening, slideTo, reduced })
+    presentEnvelope, playOpening, slideTo, reduced })
 })()

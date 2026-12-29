@@ -42,7 +42,6 @@
   }
   const screen = $('#envelopeScreen')
   Motion.dressNames(screen)
-  Motion.tiltEnvelope(screen)
   if (preview?.opened) splash.hidden = true
   const envelopeLoaded = Motion.loadEnvelope(screen)
   let contentReady
@@ -121,7 +120,7 @@
       const match = /^(#[0-9a-f]{6})\s+(.+)$/i.exec(line.trim())
       return match ? [{hex:match[1],name:match[2]}] : []
     })
-    D.film = {...D.film,title:film.name ?? D.film.title,external:film.url}
+    D.film = { title:film.name, external:film.url }
     for (const role of ['groom','bride']) {
       D.gifts[role] = { bankName:p[role+'Bank'], accountNumber:gift[role+'Account'],
         accountName:gift[role+'Holder'], qrImage:'', qrFile:p[role+'QR'] }
@@ -137,11 +136,14 @@
       if (!hidden.includes('couple')) apply(p[role+'Photo'],src=>{D.couple[role+'Photo'] = {src}},D.couple[role+'Photo'].src)
       if (!hidden.includes('gift')) apply(p[role+'QR'],src=>{D.gifts[role].qrImage = src})
     }
-    D.story = p.story.map(({image,...entry}, index)=>{
-      const original = !image && model.storyDefault(p.story, index)
-      return {...entry, image:original?.image || '', closePortrait:original?.closePortrait, objectPosition:entry.objectPosition || original?.objectPosition}
+    // Chương nào cũng dùng bộ ảnh có sẵn của chương cùng tên; ảnh bìa và lời dẫn thì theo bản đã đăng.
+    D.story = p.story.map(({title,text}, index)=>{
+      const original = model.storyDefault(p.story, index)
+      return {...original, title, text, image:original?.image || ''}
     })
-    if (!hidden.includes('story')) p.story.forEach(({image},i)=>apply(image,src=>{D.story[i].image=src}))
+    p.story.forEach(({image},i)=>apply(image,src=>{
+      if (src !== D.story[i].image) Object.assign(D.story[i],{image:src,objectPosition:''})
+    }))
     await Promise.all(jobs)
     document.title = 'Thiệp cưới '+D.couple.groomShort+' & '+D.couple.brideShort
   }
@@ -389,591 +391,93 @@
     host.append(amp)
   })()
 
-  // ---------- Chuyện chúng mình ----------
-  ;(function renderStory() {
-    const list = $('#storyList')
-    const story = Array.isArray(D.story) ? D.story.filter(item => !item.example) : []
-    if (!story.length) {
-      $('#chuyen-chung-minh').hidden = true
-      return
+  // ---------- Album: bốn chương Love story ----------
+  const cloudImages = new Map()
+  /* Đường dẫn dùng được của một ảnh: tệp có sẵn trong thiệp, ảnh vừa lấy về, hoặc ảnh tải từ Cloud khi cần tới. */
+  function albumImage(item, thumbnail) {
+    if (!item.cloudId) {
+      const src = asset(thumbnail ? item.thumb : item.src)
+      return src ? Promise.resolve(src) : Promise.reject(new Error('Ảnh không hợp lệ'))
     }
-    // Mốc chưa có ảnh mà còn giữ tiêu đề mẫu thì dùng tranh giấy vẽ đúng ý của tiêu đề đó.
-    const drawings = { 'Lần đầu hẹn hò': 'cafe', 'Những chuyến đi': 'trip', 'Cầu hôn': 'ring' }
-    for (const [i, item] of story.entries()) {
-      const li = el('li', 'milestone')
-      const node = el('span', 'milestone-node')
-      const card = el('div', 'milestone-card')
-      node.setAttribute('aria-hidden', 'true')
-      node.append(paperArt('bloom-' + ['rose', 'anemone', 'peony', 'hydrangea'][i % 4], '', 300))
-      const body = el('div', 'milestone-text')
-      if (item.example) body.append(el('p', 'milestone-example', 'Mốc gợi ý'))
-      body.append(el('h3', 'milestone-title', text(item.title)))
-      card.append(body)
-      li.append(node, card)
-
-      const img = el('img')
-      img.loading = 'lazy'
-      img.decoding = 'async'
-      img.width = 1200
-      img.height = 900
-      if (setImage(img, item.image, text(item.title), item.objectPosition)) {
-        const figure = el('figure', 'milestone-photo')
-        if (item.closePortrait) figure.classList.add('is-close-portrait')
-        figure.append(img)
-        li.classList.add('has-photo')
-        card.prepend(figure)
-      } else if (Object.hasOwn(drawings, text(item.title))) {
-        const figure = el('figure', 'milestone-photo is-drawn')
-        figure.setAttribute('aria-hidden', 'true')
-        figure.append(paperArt(drawings[text(item.title)], '', 520))
-        card.prepend(figure)
-      } else li.classList.add('is-plain')
-      list.append(li)
+    if (!cloudImages.has(item.cloudId)) {
+      const source = preview ? preview.media(item.cloudId) : window.InvitationAPI.media(item.cloudId)
+      cloudImages.set(item.cloudId, source.catch(error => {
+        cloudImages.delete(item.cloudId)
+        throw error
+      }))
     }
-    // Dải ảnh vuốt ngang trên điện thoại: chấm nhỏ cho biết còn bao nhiêu mốc.
-    const cards = Array.from(list.children)
-    const dots = el('div', 'story-dots')
-    dots.setAttribute('aria-hidden', 'true')
-    dots.append(...cards.map(() => el('i')))
-    $('#story').after(dots)
-    const spy = new IntersectionObserver(entries => {
-      for (const { target, isIntersecting } of entries) dots.children[cards.indexOf(target)].classList.toggle('is-on', isIntersecting)
-    }, { root: $('#story'), threshold: .7 })
-    for (const card of cards) spy.observe(card)
-    // Tải sẵn cả dải khi khách sắp tới, để kéo ngang không gặp khung ảnh trống.
-    const early = new IntersectionObserver(entries => {
-      if (!entries.some(entry => entry.isIntersecting)) return
-      early.disconnect()
-      for (const photo of $$('img', list)) {
-        photo.loading = 'eager'
-        photo.decode?.().catch(() => {})
+    return cloudImages.get(item.cloudId)
+  }
+  /* Album do chủ thiệp tự chọn trong trình soạn. Trả về null khi thiệp dùng bộ ảnh có sẵn. */
+  function chosenPhotos(data) {
+    if (data?.sample !== false || !data.albumSettings?.publish || model.siteHidden(data).includes('album') ||
+        !Array.isArray(data.album) || !model.validAlbumSettings(data)) return null
+    const chosen = data.album.flatMap((id, index) => {
+      const photo = model.sitePhoto(id)
+      const cloudId = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}\.(?:jpg|png|webp)$/.test(id) ? id : null
+      if (!photo && !cloudId) return []
+      const note = model.albumFrame(data, index).caption.trim()
+      return [{ ...photo, cloudId, note: note === photo?.caption ? '' : note, caption: note || photo?.caption || 'Ảnh cưới ' + (index + 1) }]
+    })
+    return chosen.length ? chosen : null
+  }
+  /* Phim lễ đính hôn, hoặc liên kết phim do chủ thiệp đặt. null khi chủ thiệp tắt phim. */
+  function officialFilm() {
+    if (custom && !publication.website.find(part => part.id === 'film').visible) return null
+    const film = bundled.story.flatMap(chapter => chapter.items).find(item => item.sound)
+    if (!film) return null
+    const caption = text(D.film?.title) || film.caption
+    try {
+      const url = new URL(D.film?.external)
+      if (url.protocol === 'https:' && !url.username && !url.password) {
+        const { src, thumb, ratio } = film
+        return { src, thumb, ratio, caption, link: url.href }
       }
-    }, { rootMargin: '120% 0px' })
-    early.observe($('#story'))
-  })()
-
-  // ---------- Ảnh & thước phim ----------
-  const applyPublishedAlbum = (function setupMediaCollections() {
-    const collections = (D.collections || []).filter(collection => collection.photos.length)
-    if (!collections.length) {
+    } catch { /* Không đặt liên kết thì dùng phim có sẵn. */ }
+    return { ...film, caption }
+  }
+  function loveStory() {
+    const chosen = chosenPhotos(publication), film = officialFilm()
+    const has = (chapter, item) => chapter.items.some(photo => photo.src === item.src)
+    const list = (D.story ?? []).map(entry => ({
+      ...entry, items: (entry.items ?? []).flatMap(item => item.sound ? film ?? [] : [item])
+    }))
+    if (chosen) {
+      for (const chapter of list) {
+        // Chương có ảnh được chọn thì chỉ hiện những ảnh đó, đúng thứ tự chủ thiệp xếp; phim của chương giữ nguyên.
+        const mine = chosen.filter(item => item.src && has(chapter, item))
+        if (mine.length) Object.assign(chapter, { layout: '', picked: true, items: [...chapter.items.filter(item => item.video || item.link), ...mine] })
+      }
+      // Ảnh tải lên không thuộc chương nào có sẵn, nên nằm ở chương cuối.
+      const own = chosen.filter(item => item.cloudId), last = list.at(-1)
+      if (own.length && last) Object.assign(last, { layout: '', items: last.picked ? [...last.items, ...own] : own })
+    }
+    if (film && list.length && !list.some(chapter => chapter.items.includes(film))) list.at(-1).items.push(film)
+    return list.flatMap((chapter, index) => {
+      const image = asset(chapter.image)
+      const photo = chapter.items.find(item => image ? item.src === image : !item.video && !item.link)
+      const cover = photo ?? (image ? { src: image, thumb: image, caption: text(chapter.title), ratio: 3 / 4 } : null)
+      if (!cover) return []
+      return [{
+        title: text(chapter.title), text: text(chapter.text), cover, layout: chapter.layout, core: chapter.core,
+        tone: chapter.tone ?? ['sky', 'letter', 'blush', 'pearl'][index % 4], position: chapter.objectPosition || '50% 40%',
+        // Ảnh bìa đứng đầu bộ, nên lưới bên dưới không lặp lại nó.
+        items: [cover, ...chapter.items.filter(item => item !== cover)]
+      }]
+    })
+  }
+  ;(function renderAlbum() {
+    const chapters = loveStory()
+    if (!chapters.length) {
       $('#album').hidden = true
       return
     }
-
-    const filters = $('.media-collections')
-    const gallery = $('#gallery')
-    const extra = $('#galleryExtra')
-    const more = $('#galleryMore')
-    const officialFilm = D.film
-    const imageDialog = $('#lightbox')
-    const stage = $('#lightboxStage')
-    const veil = $('.lightbox-veil', imageDialog)
-    // Hai lớp ảnh thay phiên nhau: một ảnh đang xem, một ảnh đang trượt vào.
-    let [image, incoming] = $$('.lightbox-photo', stage)
-    const caption = $('#lightboxCaption')
-    const photoStatus = $('#lightboxStatus')
-    const filmDialog = $('#filmDialog')
-    const player = $('#filmPlayer')
-    const filmError = $('#filmError')
-    const phone = window.matchMedia('(max-width: 720px)')
-    const visibleCount = 6
-    const indicator = el('span', 'media-indicator')
-    indicator.setAttribute('aria-hidden', 'true')
-    let photos = []
-    let layout = ''
-    let photoIndex = 0
-    let photoDrag = null
-    let photoMoving = false
-    let photoClosing = false
-    let photoTrigger
-    let resumeMusic = false
-    const cloudImages = new Map()
-    function albumImage(item, thumbnail) {
-      if (!item.cloudId) return Promise.resolve(asset(thumbnail ? item.thumb : item.src))
-      if (!cloudImages.has(item.cloudId)) {
-        const source = preview ? preview.media(item.cloudId) : window.InvitationAPI.media(item.cloudId)
-        cloudImages.set(item.cloudId, source.catch(error => {
-          cloudImages.delete(item.cloudId)
-          throw error
-        }))
-      }
-      return cloudImages.get(item.cloudId)
-    }
-    const albumObserver = new IntersectionObserver(entries => {
-      for (const entry of entries) {
-        if (!entry.isIntersecting) continue
-        albumObserver.unobserve(entry.target)
-        entry.target.loadAlbumImage()
-      }
-    }, {rootMargin:'320px'})
-
-    const GAP = 48
-    const around = index => (index + photos.length) % photos.length
-    const tileAt = index => $('[data-photo="' + index + '"]', $('#album'))
-
-    // Vừa đổi nguồn thì node có thể chưa có kích thước, nên đo từ ảnh đã tải xong (loaded).
-    function fitPhoto(node, loaded = node) {
-      const ratio = loaded.naturalWidth / loaded.naturalHeight || .8
-      const width = Math.min(stage.clientWidth, stage.clientHeight * ratio, 1200)
-      node.style.width = width + 'px'
-      node.style.height = width / ratio + 'px'
-    }
-
-    /* Hiện ảnh nhỏ đã có sẵn ngay lập tức, rồi thay bằng ảnh nét khi giải mã xong. */
-    async function loadPhoto(node, index) {
-      const item = photos[index]
-      const ticket = node.ticket = {}
-      const current = () => node.ticket === ticket && imageDialog.open
-      const thumb = $('img', tileAt(index) ?? undefined)
-      const instant = tileAt(index) && thumb?.complete && thumb.naturalWidth ? thumb.currentSrc || thumb.src : ''
-      node.alt = item.caption
-      node.hidden = !instant
-      if (instant) {
-        node.src = instant
-        fitPhoto(node, thumb)
-      }
-      if (node === image) photoStatus.hidden = Boolean(instant)
-      photoStatus.textContent = 'Đang tải ảnh…'
-      try {
-        const src = await albumImage(item, false)
-        const full = new Image()
-        full.src = src
-        await full.decode()
-        if (!current()) return
-        node.src = src
-        node.hidden = false
-        fitPhoto(node, full)
-        if (node === image) photoStatus.hidden = true
-      } catch {
-        if (!current() || node !== image || instant) return
-        photoStatus.textContent = 'Chưa tải được ảnh này.'
-        photoStatus.hidden = false
-      }
-    }
-
-    /* Chỉ hiện chú thích do cô dâu chú rể tự viết; mô tả ảnh có sẵn dành cho trình đọc màn hình. */
-    function labelPhoto(index) {
-      caption.textContent = photos[index].note ?? ''
-      $('#lightboxCount').textContent = index + 1 + ' / ' + photos.length
-    }
-
-    function preloadAround() {
-      for (const step of [1, -1]) {
-        albumImage(photos[around(photoIndex + step)], false).then(src => { new Image().src = src }).catch(() => {})
-      }
-    }
-
-    /* Biến đổi đưa ảnh lớn về đúng chỗ ô ảnh nhỏ trong album. */
-    function thumbnailFrame(tile) {
-      const from = tile.getBoundingClientRect()
-      const to = image.getBoundingClientRect()
-      if (!to.width || from.bottom < 0 || from.top > window.innerHeight) return null
-      const scale = Math.max(from.width / to.width, from.height / to.height)
-      const cropX = Math.max(0, to.width - from.width / scale)
-      const cropY = Math.max(0, to.height - from.height / scale)
-      const x = from.left - to.left - cropX / 2 * scale
-      const y = from.top - to.top - cropY * .4 * scale
-      return {
-        transformOrigin: '0 0',
-        transform: 'translate(' + x + 'px,' + y + 'px) scale(' + scale + ')',
-        clipPath: 'inset(' + cropY * .4 + 'px ' + cropX / 2 + 'px ' + cropY * .6 + 'px ' + cropX / 2 + 'px)'
-      }
-    }
-    const fullFrame = { transformOrigin: '0 0', transform: 'none', clipPath: 'inset(0px 0px 0px 0px)' }
-
-    function openPhoto(index, tile) {
-      photoTrigger = tile
-      photoIndex = index
-      photoClosing = false
-      imageDialog.showModal()
-      Petals.setPaused(true)
-      $('#lightboxClose').focus({ preventScroll: true })
-      labelPhoto(index)
-      incoming.hidden = true
-      loadPhoto(image, index)
-      preloadAround()
-      if (reducedMotion.matches) return
-      const start = !image.hidden && thumbnailFrame(tile)
-      veil.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 160, easing: 'ease-out' })
-      caption.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 240, delay: 140, fill: 'backwards' })
-      if (!start) return
-      tile.classList.add('is-lifted')
-      image.animate([start, fullFrame], { duration: 420, easing: 'cubic-bezier(.22,1,.36,1)' })
-        .finished.catch(() => {}).then(() => tile.classList.remove('is-lifted'))
-    }
-
-    async function closePhoto() {
-      if (photoClosing || !imageDialog.open) return
-      photoClosing = true
-      const tile = tileAt(photoIndex)
-      if (tile) photoTrigger = tile
-      if (!reducedMotion.matches && !image.hidden) {
-        const current = getComputedStyle(image).transform
-        image.style.transform = ''
-        const end = tile && tile.offsetParent && thumbnailFrame(tile)
-        const fade = { duration: 300, easing: 'ease-in', fill: 'forwards' }
-        const box = image.getBoundingClientRect()
-        const matrix = new DOMMatrixReadOnly(current === 'none' ? '' : current)
-        const held = { ...fullFrame, transform: 'translate(' + (matrix.e + box.width * (1 - matrix.a) / 2) + 'px,' +
-          (matrix.f + box.height * (1 - matrix.a) / 2) + 'px) scale(' + matrix.a + ')' }
-        const motions = [
-          veil.animate([{ opacity: getComputedStyle(veil).opacity }, { opacity: 0 }], fade),
-          caption.animate([{ opacity: 1 }, { opacity: 0 }], { ...fade, duration: 160 }),
-          image.animate(end ? [held, end] : [{ ...held, opacity: 1 }, { ...held, opacity: 0 }],
-            { duration: 380, easing: 'cubic-bezier(.3,.7,.2,1)', fill: 'forwards' })
-        ]
-        tile?.classList.add('is-lifted')
-        await Promise.all(motions.map(motion => motion.finished.catch(() => {})))
-        imageDialog.close()
-        for (const motion of motions) motion.cancel()
-        tile?.classList.remove('is-lifted')
-      } else imageDialog.close()
-    }
-
-    function resetPhotos() {
-      for (const node of [image, incoming]) node.style.transform = ''
-      veil.style.opacity = ''
-      incoming.hidden = true
-    }
-
-    /*
-     * Bấm nút hoặc phím mũi tên: ảnh cũ tan đi, ảnh mới hiện ra ngay giữa màn hình và chỉ nhích vài pixel theo hướng xem.
-     * Vuốt: hai ảnh trượt tiếp từ vị trí ngón tay đang giữ, rồi dừng đúng giữa.
-     */
-    async function showPhoto(step, from = 0, speed = 0) {
-      if (photoMoving || photoClosing || photos.length < 2) return
-      photoMoving = true
-      const distance = stage.clientWidth + GAP
-      const next = around(photoIndex + step)
-      if (!from || Number(incoming.dataset.index) !== next) {
-        incoming.dataset.index = next
-        loadPhoto(incoming, next)
-      }
-      const crisp = 'cubic-bezier(.22,1,.36,1)'
-      const at = (x, opacity = 1) => ({ transform: 'translateX(' + x + 'px)', opacity })
-      const swiping = Boolean(from)
-      const slide = { duration: Math.max(180, Math.min(320, (distance - Math.abs(from)) / Math.max(Math.abs(speed), 2.2))), easing: crisp, fill: 'both' }
-      const motions = reducedMotion.matches || quiet.matches && !swiping ? [
-        image.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 1, fill: 'both' }),
-        incoming.animate([{ opacity: 1 }, { opacity: 1 }], { duration: 1, fill: 'both' })
-      ] : swiping ? [
-        image.animate([at(from), at(-step * distance)], slide),
-        incoming.animate([at(step * distance + from), at(0)], slide)
-      ] : [
-        image.animate([at(0), at(-step * 14, 0)], { duration: 130, easing: 'ease-in', fill: 'both' }),
-        incoming.animate([at(step * 14, 0), at(0)], { duration: 260, delay: 90, easing: crisp, fill: 'both' })
-      ]
-      photoIndex = next
-      labelPhoto(next)
-      if (!reducedMotion.matches) caption.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 240, easing: 'ease-out' })
-      await Promise.all(motions.map(motion => motion.finished.catch(() => {})))
-      ;[image, incoming] = [incoming, image]
-      image.id = 'lightboxImage'
-      incoming.removeAttribute('id')
-      image.removeAttribute('aria-hidden')
-      incoming.setAttribute('aria-hidden', 'true')
-      resetPhotos()
-      for (const motion of motions) motion.cancel()
-      photoStatus.hidden = !image.hidden
-      photoMoving = false
-      preloadAround()
-    }
-
-    function photoTile(item, index) {
-      const button = el('button', 'gallery-item' + (item.wide ? ' is-wide' : '') + (item.double ? ' is-double' : ''))
-      const thumb = el('img')
-      button.type = 'button'
-      button.setAttribute('aria-label', 'Xem ảnh: ' + item.caption)
-      button.dataset.photo = index
-      thumb.loading = 'lazy'
-      thumb.decoding = 'async'
-      thumb.alt = ''
-      if (item.objectPosition) thumb.style.objectPosition = item.objectPosition
-      if (item.cloudId) {
-        thumb.loadAlbumImage = async () => {
-          try { thumb.src = await albumImage(item, true) }
-          catch { thumb.alt = 'Chưa tải được ảnh' }
-        }
-        albumObserver.observe(thumb)
-      } else {
-        // Ảnh có sẵn đều chụp tỉ lệ 2:3. Khai trước thì ô ảnh giữ đúng chỗ ngay, trang không giãn ra lúc ảnh tải xong.
-        if (!item.wide) {
-          thumb.width = 800
-          thumb.height = 1200
-        }
-        setImage(thumb, item.double && !phone.matches ? item.src : item.thumb, '')
-      }
-      Motion.soften(thumb)
-      const sheet = el('span', 'gallery-sheet')
-      sheet.append(thumb)
-      if (item.note) sheet.append(el('span', 'gallery-caption', item.note))
-      button.append(sheet)
-      button.addEventListener('click', () => openPhoto(index, button))
-      return button
-    }
-
-    function conceptColumns(list) {
-      const cols = [[], [], []]
-      list.forEach((item, index) => {
-        const col = Number.isInteger(item.concept) && item.concept >= 0 && item.concept < 3 ? item.concept : index % 3
-        cols[col].push({ item, index })
-      })
-      return cols
-    }
-
-    function renderConceptSlice(host, cols, start, end) {
-      host.replaceChildren(...cols.map((col, colIndex) => {
-        const wrap = el('div', 'gallery-col')
-        wrap.dataset.concept = String(colIndex)
-        wrap.append(...col.slice(start, end).map(({ item, index }) => photoTile(item, index)))
-        return wrap
-      }))
-    }
-
-    // Chỉ tạo các hàng sau khi khách mở thêm, vẫn vuốt được cả bộ trong trình xem ảnh.
-    function setExpanded(open) {
-      if (open && !extra.children.length) {
-        if (layout === 'concepts') renderConceptSlice(extra, conceptColumns(photos), 2)
-        else extra.replaceChildren(...photos.slice(visibleCount).map((item, index) => photoTile(item, index + visibleCount)))
-      }
-      extra.hidden = !open
-      if (open) Scenes.restack(extra)
-      more.setAttribute('aria-expanded', String(open))
-      more.textContent = open ? 'Thu gọn' : 'Xem tất cả ' + photos.length + ' ảnh'
-      keepCompounds(more)
-    }
-
-    function toggleExpanded() {
-      setExpanded(extra.hidden)
-      if (extra.hidden && gallery.getBoundingClientRect().top < 0) {
-        $('.media-album').scrollIntoView({ block: 'start', behavior: 'instant' })
-      }
-    }
-
-    function paintAlbum() {
-      albumObserver.disconnect()
-      gallery.dataset.layout = extra.dataset.layout = layout
-      if (layout === 'concepts') {
-        const cols = conceptColumns(photos)
-        renderConceptSlice(gallery, cols, 0, 2)
-        more.hidden = cols.every(col => col.length <= 2)
-      } else {
-        gallery.replaceChildren(...photos.slice(0, visibleCount).map(photoTile))
-        more.hidden = photos.length <= visibleCount
-      }
-      gallery.scrollLeft = 0
-      extra.replaceChildren()
-      setExpanded(false)
-    }
-
-    function openFilm(film) {
-      const src = asset(film.src)
-      if (!src) return
-      filmError.hidden = true
-      $('#filmHeading').textContent = film.title
-      player.poster = asset(film.poster)
-      player.src = src
-      resumeMusic = Boolean(window.WeddingMusic && WeddingMusic.playing)
-      if (resumeMusic) WeddingMusic.pause(true)
-      filmDialog.showModal()
-      Petals.setPaused(true)
-      $('#filmClose').focus()
-      player.play().catch(() => {})
-    }
-
-    function filmTile(film) {
-      const button = el('button', 'film-card')
-      const frame = el('span', 'film-frame')
-      const poster = el('img')
-      const play = el('span', 'film-play')
-      const seconds = film.duration % 60
-      const duration = Math.floor(film.duration / 60) + ':' + String(seconds).padStart(2, '0')
-      button.type = 'button'
-      button.setAttribute('aria-label', 'Phát video: ' + film.title)
-      poster.loading = 'lazy'
-      poster.decoding = 'async'
-      setImage(poster, film.poster, '', '', film.posterSmall)
-      play.append(svgIcon(['M9 5.7 19 12 9 18.3Z']))
-      frame.append(poster, play, el('span', 'film-duration', duration))
-      button.append(frame)
-      button.addEventListener('click', () => openFilm(film))
-      return button
-    }
-
-    function selectCollection(collection, selected) {
-      const switching = photos.length > 0 && !reducedMotion.matches
-      for (const button of $$('.media-selector', filters)) button.setAttribute('aria-pressed', String(button === selected))
-      photos = collection.photos
-      layout = collection.layout ?? ''
-      paintAlbum()
-      if (switching) Scenes.restack(gallery)
-      Motion.slideTo(indicator, selected)
-    }
-
-    function showCollections(items) {
-      filters.replaceChildren(indicator)
-      filters.hidden = items.length < 2
-      for (const collection of items) {
-        const selector = el('button', 'media-selector', collection.title)
-        selector.type = 'button'
-        selector.setAttribute('aria-pressed', 'false')
-        selector.setAttribute('aria-controls', 'gallery galleryExtra')
-        selector.addEventListener('click', () => selectCollection(collection, selector))
-        filters.append(selector)
-      }
-      selectCollection(items[0], $('.media-selector', filters))
-    }
-    // Album đo được chiều rộng nút chỉ sau khi thiệp đã mở.
-    new ResizeObserver(() => Motion.slideTo(indicator, $('.media-selector[aria-pressed="true"]', filters))).observe(filters)
-    showCollections(collections)
-    let externalFilm
-    try {
-      const url = new URL(officialFilm?.external)
-      if (url.protocol === 'https:' && !url.username && !url.password) externalFilm = url.href
-    } catch { /* A film link is optional. */ }
-    if (externalFilm) {
-      const link = el('a', 'btn btn-primary', officialFilm.title || 'Xem phim cưới')
-      link.href = externalFilm
-      link.target = '_blank'
-      link.rel = 'noopener noreferrer'
-      $('#filmSlot').append(link)
-    } else if (asset(officialFilm?.src)) $('#filmSlot').append(filmTile(officialFilm))
-    else $('.media-films').hidden = true
-    more.addEventListener('click', toggleExpanded)
-
-    $('#lightboxPrev').addEventListener('click', () => showPhoto(-1))
-    $('#lightboxNext').addEventListener('click', () => showPhoto(1))
-    $('#lightboxClose').addEventListener('click', closePhoto)
-    imageDialog.addEventListener('cancel', event => {
-      event.preventDefault()
-      closePhoto()
+    window.LoveStory.mount({
+      host: $('#chapters'), chapters, source: albumImage, soften: Motion.soften, petals: Petals, music: () => window.WeddingMusic,
+      cover: { drape: Scenes.drape, undrape: Scenes.undrape },
+      // Mục Album đang tắt thì khách chỉ thấy bốn ảnh bìa, không mở được bộ ảnh.
+      openable: !custom || !model.siteHidden(publication).includes('album')
     })
-    imageDialog.addEventListener('keydown', event => {
-      if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return
-      event.preventDefault()
-      showPhoto(event.key === 'ArrowRight' ? 1 : -1)
-    })
-    imageDialog.addEventListener('click', event => {
-      if (event.target.closest('button, img, figcaption') || photoDrag?.moved) return
-      closePhoto()
-    })
-    window.addEventListener('resize', () => {
-      if (imageDialog.open && !image.hidden) fitPhoto(image)
-    }, { passive: true })
-    // Khi khách đã phóng to bằng hai ngón, trả lại thao tác kéo cho trình duyệt.
-    const zoomed = () => (window.visualViewport?.scale ?? 1) > 1.02
-    window.visualViewport?.addEventListener('resize', () => {
-      stage.style.touchAction = zoomed() ? 'auto' : ''
-    })
-
-    stage.addEventListener('pointerdown', event => {
-      if (!event.isPrimary || event.button !== 0 || photoMoving || photoClosing || zoomed()) return
-      photoDrag = { id: event.pointerId, x: event.clientX, y: event.clientY, axis: '', dx: 0, dy: 0, moved: false, trail: [] }
-      stage.setPointerCapture(event.pointerId)
-    })
-    stage.addEventListener('pointermove', event => {
-      const drag = photoDrag
-      if (drag?.id !== event.pointerId || drag.done) return
-      drag.dx = event.clientX - drag.x
-      drag.dy = event.clientY - drag.y
-      drag.trail.push([event.timeStamp, drag.dx, drag.dy])
-      if (drag.trail.length > 6) drag.trail.shift()
-      if (!drag.axis) {
-        if (Math.hypot(drag.dx, drag.dy) < 8) return
-        drag.axis = Math.abs(drag.dx) > Math.abs(drag.dy) ? 'x' : 'y'
-        drag.moved = true
-        stage.classList.add('is-dragging')
-      }
-      if (reducedMotion.matches) return
-      if (drag.axis === 'x') {
-        if (photos.length < 2) return
-        const step = drag.dx < 0 ? 1 : -1
-        const next = around(photoIndex + step)
-        if (drag.step !== step) {
-          drag.step = step
-          incoming.dataset.index = next
-          loadPhoto(incoming, next)
-        }
-        image.style.transform = 'translateX(' + drag.dx + 'px)'
-        incoming.style.transform = 'translateX(' + (step * (stage.clientWidth + GAP) + drag.dx) + 'px)'
-      } else {
-        const pull = Math.max(0, drag.dy)
-        image.style.transform = 'translate(' + drag.dx * .5 + 'px,' + (drag.dy > 0 ? pull : drag.dy * .25) + 'px) scale(' + (1 - Math.min(.28, pull / 1400)) + ')'
-        veil.style.opacity = 1 - Math.min(.7, pull / 520)
-      }
-    })
-    function releasePhoto(event) {
-      const drag = photoDrag
-      if (drag?.id !== event.pointerId || drag.done) return
-      drag.done = true
-      stage.classList.remove('is-dragging')
-      // Giữ lại cờ moved tới hết sự kiện click ngay sau đó.
-      window.setTimeout(() => { if (photoDrag === drag) photoDrag = null })
-      if (!drag.axis) return
-      const [first, final] = [drag.trail[0], drag.trail.at(-1)]
-      // Kéo nhanh rồi giữ yên không phải là một cú hất khi nhấc tay.
-      const time = event.timeStamp - final[0] > 80 ? Infinity : Math.max(1, event.timeStamp - first[0])
-      const cancelled = event.type !== 'pointerup'
-      if (drag.axis === 'x') {
-        const speed = (final[1] - first[1]) / time
-        const far = Math.abs(drag.dx) > stage.clientWidth * .24
-        const flick = Math.abs(speed) > .4 && Math.sign(speed) === Math.sign(drag.dx) && Math.abs(drag.dx) > 24
-        if (!cancelled && (far || flick)) return showPhoto(drag.dx < 0 ? 1 : -1, reducedMotion.matches ? 0 : drag.dx, speed)
-      } else if (!cancelled && (drag.dy > 120 || drag.dy > 40 && (final[2] - first[2]) / time > .55)) return closePhoto()
-      const spring = { duration: 320, easing: 'cubic-bezier(.2,.9,.3,1.1)' }
-      for (const node of [image, incoming]) {
-        if (!node.style.transform) continue
-        const start = node.style.transform
-        const rest = node === image ? 'none' : 'translateX(' + (drag.step ?? 1) * (stage.clientWidth + GAP) + 'px)'
-        node.animate([{ transform: start }, { transform: rest }], spring)
-        node.style.transform = node === image ? '' : rest
-      }
-      veil.style.opacity = ''
-    }
-    stage.addEventListener('pointerup', releasePhoto)
-    stage.addEventListener('pointercancel', releasePhoto)
-    stage.addEventListener('lostpointercapture', releasePhoto)
-    imageDialog.addEventListener('close', () => {
-      photoDrag = null
-      photoMoving = false
-      image.ticket = incoming.ticket = null
-      resetPhotos()
-      Petals.setPaused(false)
-      photoTrigger?.focus({ preventScroll: true })
-    })
-
-    $('#filmClose').addEventListener('click', () => filmDialog.close())
-    filmDialog.addEventListener('click', event => {
-      if (event.target === filmDialog) filmDialog.close()
-    })
-    filmDialog.addEventListener('close', () => {
-      player.pause()
-      player.removeAttribute('src')
-      player.load()
-      if (resumeMusic) WeddingMusic.play()
-      resumeMusic = false
-      Petals.setPaused(false)
-    })
-    player.addEventListener('error', () => { filmError.hidden = !filmDialog.open })
-    // Khung phát theo đúng tỉ lệ của phim, nên không có dải đen ở mép nào.
-    player.addEventListener('loadedmetadata', () => {
-      if (player.videoWidth && player.videoHeight) filmDialog.style.setProperty('--ratio', player.videoWidth / player.videoHeight)
-    })
-    return data => {
-      const model = window.InvitationModel
-      if (data?.sample !== false || !data.albumSettings?.publish || model.siteHidden(data).includes('album') ||
-          !Array.isArray(data.album) || !model.validAlbumSettings(data)) return
-      const selected = data.album.flatMap((id, index) => {
-        const bundled = model.sitePhoto(id)
-        const cloudId = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}\.(?:jpg|png|webp)$/.test(id) ? id : null
-        if (!bundled && !cloudId) return []
-        const frame = model.albumFrame(data, index)
-        const note = frame.caption.trim()
-        return [{ ...bundled, double:false, cloudId, note, caption:note || bundled?.caption || 'Ảnh cưới '+(index + 1),
-          objectPosition:model.albumPosition(frame) }]
-      })
-      if (selected.length) showCollections([{title:'Album cưới', photos:selected, layout:data.albumSettings.layout}])
-    }
   })()
 
   // ---------- Lịch tháng ----------
@@ -2215,21 +1719,23 @@
   function applySectionLayout(parts) {
     const order = id => parts.findIndex(part => part.id === id)
     const joined = Math.abs(order('gift') - order('wishes')) === 1 && parts[order('gift')].visible && parts[order('wishes')].visible
-    const joinedStory = Math.abs(order('story') - order('album')) === 1 && parts[order('story')].visible && parts[order('album')].visible
+    // Love story và Album là một mục, đứng ở chỗ của Album; tắt Album thì đứng ở chỗ của Love story.
+    const album = parts[order('album')], story = parts[order('story')], love = album.visible ? album : story
     const blocks = {
       cover:$('#hero'), greeting:$('#loi-moi'), couple:separate($('#chung-minh'),'section-blush'),
       date:$('#ngay-cuoi'), event:$('#lich-trinh'), rsvp:$('#rsvp'),
       gift:joined ? $('#mung-cuoi') : separate($('#mung-cuoi'),'section-blush section-gifts'), wishes:$('#so-loi-chuc'),
-      story:joinedStory ? $('#chuyen-chung-minh') : separate($('#chuyen-chung-minh'),'section-story'), film:separate($('.media-films'),'section-base'), album:$('#album'), thanks:$('#loi-cam-on')
+      [love.id]:$('#album'), thanks:$('#loi-cam-on')
     }
     const selectors = {
       cover:{eyebrow:'.eyebrow'}, greeting:{eyebrow:'.eyebrow'}, date:{eyebrow:'.eyebrow',countdown:'.countdown-label'},
       event:{agendaTitle:'.event-agenda > .card-title',dressTitle:'#dressCode .card-title'},
       rsvp:{eyebrow:'.eyebrow',intro:'.lead'}, gift:{pending:'#giftPending'}, wishes:{empty:'#wishEmpty'},
-      story:{eyebrow:'.eyebrow'}, film:{caption:'figcaption'}, album:{photosTitle:'#photoAlbumTitle'}, thanks:{eyebrow:'.eyebrow'}
+      thanks:{eyebrow:'.eyebrow'}
     }
     for (const {id,title,visible,fields} of parts) {
       const block = blocks[id]
+      if (!block) continue
       block.dataset.invitationSection = id
       const heading = $('#'+block.getAttribute('aria-labelledby'),block)
       if (title.trim()) {
@@ -2243,20 +1749,14 @@
         const node = $(selector,block)
         node.textContent = fields[key]
       }
-      if (id === 'story') {
-        const storyHeading = $('.journey-heading', block)
-        if (storyHeading) storyHeading.hidden = !title.trim() && !(fields.eyebrow || '').trim()
-      }
       block.hidden ||= !visible
-      if ((id !== 'gift' || !joined) && (id !== 'story' || !joinedStory)) main.append(block)
+      if (id !== 'gift' || !joined) main.append(block)
     }
-    if (joinedStory) {
-      const album = $('#album')
-      const storyBlock = $('#chuyen-chung-minh')
-      const albumBody = $('.album-body', album)
-      if (order('story') > order('album')) album.append(storyBlock)
-      else album.insertBefore(storyBlock, albumBody)
-    }
+    const loveTitle = (story.title.trim() || album.title.trim()), above = (story.fields.eyebrow ?? '').trim()
+    $('#albumTitle').textContent = loveTitle
+    $('#albumTitle').hidden = !loveTitle
+    $('#album .eyebrow').textContent = above
+    $('#album .eyebrow').hidden = !above
     for (const [role,label] of [['groom','Nhà trai'],['bride','Nhà gái']]) {
       const family = text(publication[role+'Family'])
       if (family) {
@@ -2316,7 +1816,6 @@
     $('.rsvp-stage').append(desk)
     book.classList.add('after-forms')
   }
-  applyPublishedAlbum?.(publication)
   keepCompounds(main)
   if ($('#lich-trinh').hidden) $('#heroTime').hidden = $('#heroPlace').hidden = true
   if ($('#rsvp').hidden) $('.hero-actions [href="#rsvp"]').hidden = true

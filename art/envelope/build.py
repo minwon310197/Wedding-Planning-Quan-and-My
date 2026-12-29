@@ -56,34 +56,171 @@ def tone(image, target):
     return Image.fromarray(pixels.round().astype(np.uint8), 'RGBA')
 
 
-def flap_front():
-    return tone(trim(cut('flap-front')).resize((WIDE, FLAP), Image.LANCZOS), (205, 223, 236))
+# ---------- Dập nổi và ép nhũ ----------
+PAPER = (162, 184, 207)                      # xanh khói của giấy phong bì
+SUNS = {'': (-.62, -.70, .62), '-kia': (.66, -.42, .62)}   # nắng từ góc trái và từ góc phải; js/invitation-motion.js hòa hai bản theo góc nhìn
+
+
+def slope(height, strength):
+    """Pháp tuyến của mặt giấy từ độ cao."""
+    dy, dx = np.gradient(height)
+    n = np.dstack([-dx * strength, -dy * strength, np.ones_like(dx)])
+    return n / np.linalg.norm(n, axis=2, keepdims=True)
+
+
+def shine(normal, light):
+    """Giấy cotton: chỉ có sáng tối theo độ nghiêng, cộng một thoáng ánh ngọc ở sườn đón nắng."""
+    toward = np.array(light) / np.linalg.norm(light)
+    flat = toward[2]
+    lit = np.clip(normal @ toward, 0, None) / flat
+    middle = toward + (0, 0, 1)
+    gloss = np.clip(normal @ (middle / np.linalg.norm(middle)), 0, 1)
+    return lit, np.clip(gloss ** 60 - (middle[2] / np.linalg.norm(middle)) ** 60, 0, 1)
+
+
+def metal(normal, light, rng):
+    """Nhũ vàng sâm panh: phản chiếu một căn phòng có cửa sổ sáng, nên mỗi sườn nét bắt sáng một kiểu."""
+    toward = np.array(light) / np.linalg.norm(light)
+    grain = ndimage.gaussian_filter(rng.normal(0, 1, normal.shape[:2]), 1.1) * .16
+    broad = ndimage.gaussian_filter(rng.normal(0, 1, normal.shape[:2]), 60)
+    broad *= .30 / broad.std()
+    x, y = 2 * normal[..., 0] + grain + broad, 2 * normal[..., 1] + grain
+    window = np.exp(-(((x - toward[0] * .9) / .55) ** 2 + ((y - toward[1] * .9) / .6) ** 2))
+    glow = np.clip(.40 + .30 * (x * toward[0] + y * toward[1]) + .30 * broad + window * .85, 0, 1.15)[..., None]
+    dark, mid, high = np.array([150, 104, 46.]), np.array([224, 181, 104.]), np.array([255, 243, 206.])
+    return np.where(glow < .5, dark + (mid - dark) * glow * 2, mid + (high - mid) * np.clip(glow * 2 - 1, 0, 1))
+
+
+def grain(size):
+    """Thớ giấy cotton thật, lấy ở khoảng trống giữa nắp thư gốc rồi lát gương cho kín."""
+    patch = np.asarray(trim(cut('flap-front'))).astype(np.float32)[90:330, 560:980, :3].mean(2)
+    patch -= ndimage.gaussian_filter(patch, 14)
+    patch = np.block([[patch, patch[:, ::-1]], [patch[::-1], patch[::-1, ::-1]]])
+    return np.tile(patch, (size[0] // patch.shape[0] + 1, size[1] // patch.shape[1] + 1))[:size[0], :size[1]]
+
+
+def beads(deep, at, step, radius):
+    """Hàng hạt ngọc chạy đều quanh mép, cách mép một quãng at."""
+    import cv2
+    path = max(cv2.findContours((deep > at).astype(np.uint8), cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_NONE)[0], key=len)[:, 0].astype(np.float32)
+    path = ndimage.gaussian_filter1d(path, 6, axis=0, mode='wrap')
+    along = np.r_[0, np.cumsum(np.linalg.norm(np.diff(path, axis=0, append=path[:1]), axis=1))]
+    count = round(along[-1] / step)
+    closed = np.vstack([path, path[:1]])
+    marks = np.arange(count) * along[-1] / count
+    spots = np.stack([np.interp(marks, along, closed[:, i]) for i in (0, 1)], 1)
+    drawn = np.zeros(deep.shape, np.float32)
+    reach = int(radius + 3)
+    for x, y in spots:
+        cx, cy = int(round(x)), int(round(y))
+        yy, xx = np.mgrid[max(0, cy - reach):min(deep.shape[0], cy + reach + 1), max(0, cx - reach):min(deep.shape[1], cx + reach + 1)]
+        ball = np.sqrt(np.clip(radius ** 2 - (xx - x) ** 2 - (yy - y) ** 2, 0, None))
+        area = drawn[yy.min():yy.max() + 1, xx.min():xx.max() + 1]
+        np.maximum(area, ball, out=area)
+    return drawn
+
+
+def motif(size, zoom, shift):
+    """Hoa hồng, phi yến và dây leo của tấm lót, thu lại và đặt cân giữa nắp. Trả về độ sẫm của hoa lá, nét dây vàng và chi tiết khắc."""
+    sheet = Image.fromarray(load('liner').astype(np.uint8))
+    sheet = np.asarray(sheet.resize((round(sheet.width * zoom), round(sheet.height * zoom)), Image.LANCZOS)).astype(np.float32)
+    sheet = np.pad(sheet, ((0, 0), (400, 400), (0, 0)), 'symmetric')
+    left, top = (sheet.shape[1] - size[1]) // 2, shift
+    sheet = sheet[top:top + size[0], left:left + size[1]]
+    light = sheet @ (.3, .59, .11)
+    ground = ndimage.percentile_filter(light[::4, ::4], 88, 31)
+    ground = np.asarray(Image.fromarray(ndimage.gaussian_filter(ground, 6)).resize((size[1], size[0]), Image.BICUBIC))
+    warm = sheet[..., 0] - sheet[..., 2]
+    calm = np.median(warm)
+    ink = np.clip((ground - light) / 60, 0, 1)
+    bloom = np.clip((calm - 10 - warm) / 26, 0, 1)
+    vine = np.clip((warm - calm - 14) / 26, 0, 1) * np.clip(ink * 5, 0, 1)
+    return bloom, vine, light - ndimage.gaussian_filter(light, 7)
+
+
+FINE = 1600   # dựng ở cỡ này rồi mới thu về cỡ xuất
+WIDE_OUT, HIGH_OUT, FLAP_OUT = 1200, 774, 516
+
+
+def flap_front(sun=''):
+    tall = round(FINE * FLAP / WIDE)
+    shape = trim(cut('flap-front')).resize((FINE, tall), Image.LANCZOS)
+    alpha = np.asarray(shape)[..., 3].astype(np.float32) / 255
+    # Mép gập trên cùng là nếp giấy liền với thân thư, nhưng chỉ vàng vẫn chạy đủ một vòng.
+    deep = ndimage.distance_transform_edt(np.pad(alpha > .5, 4))[4:-4, 4:-4].astype(np.float32)
+    rng = np.random.default_rng(3)
+    line = lambda at, thick: np.clip(thick / 2 + .8 - np.abs(deep - at), 0, 1)
+    band = np.maximum(line(17, 4.6), line(37, 2))
+    pearls = beads(deep, 27, 13.5, 3.7)
+    bloom, vine, detail = motif((tall, FINE), .86, 92)
+    # Hoa lá lùi dần khi tới sát viền và khi xuống tới chóp nắp, nơi có nơ và dấu sáp.
+    room = np.clip((deep - 48) / 16, 0, 1)
+    y = np.arange(tall)[:, None] / tall
+    room = room * np.clip((.86 - y) / .16, 0, 1)
+    bloom, vine = bloom * room, vine * room
+    petals = ndimage.gaussian_filter(bloom, 1.6) * 2.2 + ndimage.gaussian_filter(bloom, 5) * 4.6 + bloom * np.clip(detail, -40, 40) * .055
+    height = petals + ndimage.gaussian_filter(vine, 1.0) * 2.6 + np.minimum(deep, 7) * .42
+    paper_n = slope(ndimage.gaussian_filter(height, .7) + grain((tall, FINE)) * .016, .55)
+    lit, gloss = shine(paper_n, SUNS[sun])
+    # Chân nét dập lõm hơn mặt giấy nên hứng ít sáng.
+    pit = np.clip(ndimage.gaussian_filter(petals, 9) - petals, 0, 3) / 3
+    color = np.array(PAPER, np.float32) * (.36 + .64 * lit)[..., None] * (1 - .30 * pit)[..., None]
+    color += (bloom * 13)[..., None] * (1, 1, .9) + (gloss * (.35 + bloom) * 105)[..., None]
+    # Dây leo và viền ép nhũ; cánh hoa chỉ điểm nhũ ở gờ cao nhất.
+    foil_h = ndimage.gaussian_filter(np.maximum(band, vine), 1.1) * 3.4 + pearls * 1.0
+    foil_n = slope(foil_h, .62)
+    crest = bloom * np.clip((detail - 7) / 20, 0, 1) * .5
+    foil = np.clip(np.maximum.reduce([band, np.clip(vine * 1.7, 0, 1), np.clip(pearls * 1.3, 0, 1), crest]), 0, 1)
+    halo = np.clip(ndimage.gaussian_filter(foil, 2.2) * 1.3 - foil, 0, 1)[..., None]
+    color = color * (1 - .26 * halo)
+    color = color * (1 - foil[..., None]) + metal(foil_n, SUNS[sun], rng) * foil[..., None]
+    # Bề dày của tờ giấy ở mép nắp.
+    rim = np.clip(1 - deep / 3.2, 0, 1)[..., None]
+    color = color * (1 - rim * .5) + np.array([222, 234, 245.]) * rim * .5
+    made = Image.fromarray(np.dstack([np.clip(color, 0, 255), alpha * 255]).round().astype(np.uint8), 'RGBA').resize((WIDE_OUT, FLAP_OUT), Image.LANCZOS)
+    mask = Image.fromarray((foil * alpha * 255).round().astype(np.uint8)).resize((WIDE_OUT, FLAP_OUT), Image.LANCZOS)
+    return made, mask
 
 
 def pocket_front():
-    return tone(trim(cut('pocket-front')).resize((WIDE, HIGH), Image.LANCZOS), (190, 211, 229))
+    """Thân thư giữ nguyên nếp gấp và bóng đổ của tấm ảnh thật, chỉ đổi sắc giấy và ép lại nhũ cho đậm ánh kim."""
+    base = trim(cut('pocket-front')).resize((FINE, round(FINE * HIGH / WIDE)), Image.LANCZOS)
+    foil = np.clip(gold(base) * 1.5, 0, 1)
+    foil[:, :5] = foil[:, -5:] = foil[:5] = foil[-5:] = 0
+    paper_only = tone(base, tuple(c * .955 for c in PAPER))
+    pixels = np.asarray(paper_only).astype(np.float32)
+    light = np.asarray(base).astype(np.float32)[..., :3] @ (.3, .59, .11)
+    normal = slope(ndimage.gaussian_filter(foil, 1.4) * 4 + (light - ndimage.gaussian_filter(light, 5)) * .02, .6)
+    shade = np.clip(ndimage.gaussian_filter(light, 20) / np.median(light), .7, 1.1)[..., None]
+    # Tăng tương phản của bóng gấp để hai cánh giấy nổi khỏi nhau.
+    calm = np.median(pixels[pixels[..., 3] > 250][:, :3], axis=0)
+    pixels[..., :3] = calm + (pixels[..., :3] - calm) * 1.28
+    pixels[..., :3] = pixels[..., :3] * (1 - foil[..., None]) + metal(normal, SUNS[''], np.random.default_rng(5)) * shade * foil[..., None]
+    size = (WIDE_OUT, HIGH_OUT)
+    made = Image.fromarray(np.clip(pixels, 0, 255).round().astype(np.uint8), 'RGBA').resize(size, Image.LANCZOS)
+    return made, Image.fromarray((foil * 255).round().astype(np.uint8)).resize(size, Image.LANCZOS)
 
 
 def gold(image):
-    """Phần nét nhũ: chỗ ngả vàng hẳn so với giấy xanh. Dùng làm mặt nạ cho vệt sáng."""
+    """Phần nét nhũ của ảnh gốc: chỗ ngả vàng hẳn so với giấy xanh."""
     pixels = np.asarray(image).astype(np.float32)
     warm = pixels[..., 0] - pixels[..., 2]
     return np.clip((warm + 14) / 34, 0, 1) * (pixels[..., 3] / 255)
 
 
 def paper():
-    flap, pocket = flap_front(), pocket_front()
-    save(flap, 'envelope-flap', 84)
-    save(pocket, 'envelope-pocket', 82)
+    flap, foil = flap_front()
+    pocket, below = pocket_front()
+    save(flap, 'envelope-flap', 86)
+    save(flap_front('-kia')[0], 'envelope-flap-kia', 84)
+    save(pocket, 'envelope-pocket', 84)
     # Mặt nạ nhũ của phong bì đang đóng: nắp che phần trên của thân thư.
-    mask = gold(pocket)
+    mask = np.asarray(below).astype(np.float32) / 255
     cover = np.asarray(flap)[..., 3] / 255
-    mask[:FLAP] = mask[:FLAP] * (1 - cover) + gold(flap)
-    # Viền giấy ám màu ở mép ngoài không phải nhũ.
-    mask[:, :3] = mask[:, -3:] = mask[:3] = mask[-3:] = 0
-    white = np.full((HIGH, WIDE, 4), 255, np.uint8)
-    white[..., 3] = (np.clip(mask * 1.25, 0, 1) * 255).round()
-    save(Image.fromarray(white, 'RGBA'), 'envelope-foilmask', 30, 62)
+    mask[:FLAP_OUT] = mask[:FLAP_OUT] * (1 - cover) + np.asarray(foil).astype(np.float32) / 255
+    white = np.full((HIGH_OUT, WIDE_OUT, 4), 255, np.uint8)
+    white[..., 3] = (np.clip(mask, 0, 1) * 255).round()
+    save(Image.fromarray(white, 'RGBA'), 'envelope-foilmask', 30, 66)
 
 
 def lining():
@@ -99,7 +236,7 @@ def lining():
     mask = Image.new('L', (WIDE * 2, HIGH * 2), 0)
     ImageDraw.Draw(mask).rounded_rectangle((4, 4, WIDE * 2 - 5, HIGH * 2 - 5), 30, fill=255)
     # Phần nằm khuất sau thân thư chỉ cần một màu phẳng, tệp nhẹ đi nhiều.
-    hidden = np.asarray(pocket_front())[..., 3] > 250
+    hidden = np.asarray(pocket_front()[0].resize((WIDE, HIGH), Image.LANCZOS))[..., 3] > 250
     hidden = ndimage.binary_erosion(hidden, iterations=6)
     inside[hidden] = (226, 226, 226)
     back = Image.fromarray(np.clip(inside, 0, 255).astype(np.uint8)).convert('RGBA')
@@ -107,15 +244,15 @@ def lining():
     save(back, 'envelope-back', 70)
 
     # Mặt trong nắp: hình bóng của nắp lật dọc, để khi mở lên thì đúng chiều.
-    front = flap_front().transpose(Image.FLIP_TOP_BOTTOM)
+    front = tone(trim(cut('flap-front')).resize((WIDE, FLAP), Image.LANCZOS), PAPER).transpose(Image.FLIP_TOP_BOTTOM)
     alpha = np.asarray(front)[..., 3].astype(np.float32) / 255
     # Mép gập (hàng dưới) không có viền giấy, nên coi như giấy còn kéo dài xuống dưới.
     grown = np.vstack([alpha > .5, np.repeat((alpha > .5)[-1:], 60, axis=0)])
     grown = np.hstack([np.zeros((grown.shape[0], 4), bool), grown, np.zeros((grown.shape[0], 4), bool)])
     deep = ndimage.distance_transform_edt(grown)[:FLAP, 4:-4]
     pattern = np.asarray(size.crop((0, 200, WIDE, 200 + FLAP))).astype(np.float32)
-    fibre = np.asarray(tone(front, (222, 234, 243))).astype(np.float32)[..., :3]
-    fibre = np.full_like(pattern, (221, 233, 243)) * .75 + ndimage.gaussian_filter(fibre, (3, 3, 0)) * .25
+    fibre = np.asarray(tone(front, (204, 219, 234))).astype(np.float32)[..., :3]
+    fibre = np.full_like(pattern, (203, 218, 233)) * .75 + ndimage.gaussian_filter(fibre, (3, 3, 0)) * .25
     lay = np.clip(deep - 17, 0, 1)[..., None]
     color = fibre * (1 - lay) + pattern * lay
     foil = np.clip(1.9 - np.abs(deep - 17.5), 0, 1)[..., None]
@@ -162,20 +299,64 @@ def seal():
     color = color * (1 - dark * np.array([.46, .58, .54]))
     pixels[..., :3] = np.clip(color, 0, 255)
     image = Image.fromarray(pixels.round().astype(np.uint8), 'RGBA')
-    save(image.resize((440, 440), Image.LANCZOS), 'wax-seal', 86)
+    save(gild(image, '', ink).resize((480, 480), Image.LANCZOS), 'wax-seal', 88)
+    save(gild(image, '-kia', ink).resize((480, 480), Image.LANCZOS), 'wax-seal-kia', 86)
 
     back = trim(cut('seal-back')).resize((800, 800), Image.LANCZOS)
-    save(back.resize((260, 260), Image.LANCZOS), 'envelope-sealback', 78)
+    save(gild(back).resize((260, 260), Image.LANCZOS), 'envelope-sealback', 78)
 
 
 CENTER = (400, 402)
 
 
+def gild(image, sun='', ink=None):
+    """Sáp hồng rượu, vòng nguyệt quế và chữ lồng thếp nhũ. sun chọn góc nắng, như với nắp thư."""
+    pixels = np.asarray(image).astype(np.float32)
+    light = pixels[..., :3] @ (.3, .59, .11)
+    y, x = np.mgrid[0:800, 0:800]
+    far = np.hypot(x - CENTER[0], y - CENTER[1])
+    ring = np.clip((far - 218) / 6, 0, 1) * np.clip((282 - far) / 6, 0, 1)
+    raised = np.clip((light - ndimage.gaussian_filter(light, 16)) / 20, 0, 1) * ring * (ink is not None)
+    letters = np.zeros_like(light) if ink is None else np.clip(ink * 1.1, 0, 1)
+    hoops = np.clip(np.maximum(2.1 - np.abs(far - 212), 1.5 - np.abs(far - 289)), 0, 1) * (ink is not None)
+    foil = np.clip(ndimage.gaussian_filter(np.maximum.reduce([raised, letters, hoops * .9]), .8) * 1.15, 0, 1)
+    height = ndimage.gaussian_filter(light, 1.6) * .09 + ndimage.gaussian_filter(foil, 1.6) * 2.4
+    wax = np.array([139, 70, 84.]) * (light / 118)[..., None] ** 1.12
+    wax += np.clip(light - 150, 0, None)[..., None] * np.array([1.0, .95, .9])
+    broad = slope(ndimage.gaussian_filter(light, 9) * .5, .5)
+    lit, gloss = shine(broad, SUNS[sun])
+    wax = wax * (.62 + .38 * np.clip(lit, .3, 1.6))[..., None] + gloss[..., None] * np.array([120, 96, 96.])
+    halo = np.clip(ndimage.gaussian_filter(foil, 3) - foil, 0, 1)[..., None]
+    wax *= 1 - .34 * halo
+    color = wax * (1 - foil[..., None]) + metal(slope(height, .9), SUNS[sun], np.random.default_rng(8)) * foil[..., None]
+    return Image.fromarray(np.dstack([np.clip(color, 0, 255), pixels[..., 3]]).round().astype(np.uint8), 'RGBA')
+
+
+def satin(image, base=0):
+    """Nhuộm lại lụa satin hồng thành lụa ngà ánh sâm panh: giữ nguyên nếp và độ bóng, chỉ đổi thang màu. base nâng chỗ tối nhất lên cho mảnh lụa phẳng."""
+    pixels = np.asarray(image).astype(np.float32)
+    light = pixels[..., :3] @ (.3, .59, .11)
+    inside = pixels[..., 3] > 200
+    low, high = np.percentile(light[inside], [1, 99.4])
+    t = base + (1 - base) * np.clip((light - low) / (high - low), 0, 1)
+    stops = [0, .22, .5, .78, 1]
+    ramp = np.array([[136, 108, 88], [186, 160, 136], [226, 208, 186], [246, 235, 219], [255, 253, 247.]])
+    color = np.dstack([np.interp(t, stops, ramp[:, i]) for i in range(3)])
+    return Image.fromarray(np.dstack([np.clip(color, 0, 255), pixels[..., 3]]).round().astype(np.uint8), 'RGBA')
+
+
 def bow():
-    save(fit(trim(cut('bow-loop'), 2), 560), 'envelope-loop', 82)
-    save(fit(trim(cut('bow-tail'), 2), 330), 'envelope-tail', 82)
+    save(satin(fit(trim(cut('bow-loop'), 2), 560)), 'envelope-loop', 84)
+    save(satin(fit(trim(cut('bow-tail'), 2), 330)), 'envelope-tail', 84)
     band = trim(cut('ribbon-band'))
-    save(band.crop((0, 0, round(band.width * .5), band.height)).resize((700, 72), Image.LANCZOS), 'envelope-ribbon', 82)
+    band = satin(band.crop((0, 0, round(band.width * .5), band.height)).resize((700, 52), Image.LANCZOS), .42)
+    # Hai mép băng lụa dệt chỉ vàng.
+    pixels = np.asarray(band).astype(np.float32)
+    rows = np.arange(52)
+    thread = np.clip(1.6 - np.minimum(np.abs(rows - 4), np.abs(rows - 47)), 0, 1)[:, None, None]
+    wave = (.78 + .22 * np.sin(np.arange(700) / 41))[None, :, None]
+    pixels[..., :3] = pixels[..., :3] * (1 - thread) + np.array([222, 190, 134.]) * wave * thread
+    save(Image.fromarray(pixels.round().astype(np.uint8), 'RGBA'), 'envelope-ribbon', 84)
 
 
 def extras():

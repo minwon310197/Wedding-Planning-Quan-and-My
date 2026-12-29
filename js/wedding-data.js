@@ -22,20 +22,31 @@ const decorPhoto = (file, caption) => {
   return { src, thumb: src, caption, ratio: 2 / 3 }
 }
 
+// Xếp theo thời gian các chuyến đi, trừ ảnh bìa đứng đầu.
 const meetingPhotos = [
   mediaPhoto('quen-01', 'Buổi hẹn bên cối xay gió', { ratio: 3 / 4 }),
+  mediaPhoto('quen-32', 'Chung chiếc ô dưới nắng Đà Lạt', { ratio: 4 / 3 }),
+  mediaPhoto('quen-18', 'Dưới tán dương xỉ Đà Lạt', { ratio: 3 / 4 }),
+  mediaPhoto('quen-33', 'Quán gỗ buổi chiều ở Đà Lạt', { ratio: 3 / 4 }),
   mediaPhoto('quen-02', 'Cạnh vườn hoa', { ratio: 3 / 4 }),
   mediaPhoto('quen-04', 'Ngắm đồi thông buổi chiều', { ratio: 4 / 3 }),
   mediaPhoto('quen-03', 'Cùng chiếc máy ảnh hồng', { ratio: 3 / 4 }),
-  mediaPhoto('quen-08', 'My dưới cối xay gió', { ratio: 3 / 4 }),
   mediaPhoto('quen-05', 'Tấm ảnh lấy liền', { ratio: 3 / 4 }),
   mediaPhoto('quen-07', 'Chung một chiếc ô', { ratio: 3 / 4 }),
   mediaPhoto('quen-09', 'Dạo phố buổi tối', { ratio: 4 / 3 }),
+  mediaPhoto('quen-35', 'Nghỉ chân ở Singapore', { ratio: 3 / 4 }),
+  mediaPhoto('quen-21', 'Singapore lên đèn', { ratio: 4 / 3 }),
+  mediaPhoto('quen-36', 'Buổi tô gốm cuối tuần', { ratio: 3 / 4 }),
   mediaPhoto('quen-11', 'Bên bến cảng', { ratio: 3 / 4 }),
   mediaPhoto('quen-12', 'Trên bãi biển', { ratio: 4 / 3 }),
-  mediaPhoto('quen-13', 'My bên bờ biển', { ratio: 3 / 4 }),
   mediaPhoto('quen-14', 'Trước bể cá lớn', { ratio: 4 / 3 }),
-  mediaPhoto('quen-15', 'My trước bức tường vẽ cá', { ratio: 3 / 4 })
+  mediaPhoto('quen-37', 'Chùa Wat Arun ở Bangkok', { ratio: 3 / 4 }),
+  mediaPhoto('quen-25', 'Mùa hoa ở Bắc Kinh', { ratio: 3 / 4 }),
+  mediaPhoto('quen-28', 'Dưới cây mộc lan', { ratio: 3 / 4 }),
+  mediaPhoto('quen-29', 'Bên cầu đá ở Tô Châu', { ratio: 3 / 4 }),
+  mediaPhoto('quen-40', 'Áo cổ trang ở Ô Trấn', { ratio: 3 / 4 }),
+  mediaPhoto('quen-30', 'Dạo cổ trấn Ô Trấn', { ratio: 844 / 1500 }),
+  mediaPhoto('quen-31', 'Bến Thượng Hải', { ratio: 3 / 4 })
 ]
 
 const proposalPhotos = [
@@ -199,7 +210,7 @@ window.WEDDING_DATA = Object.freeze({
       objectPosition: '62% 70%',
       core: [.6, .46],
       tone: 'letter',
-      items: [...proposalPhotos.slice(0, 2), mediaClip('hon-clip', 'Khoảnh khắc cầu hôn'), ...proposalPhotos.slice(2)]
+      items: proposalPhotos
     },
     {
       title: 'Đính hôn',

@@ -63,8 +63,6 @@ const allowlist = [
   'assets/audio/sfx-page.mp3',
   'assets/audio/sfx-chime.mp3',
   'assets/videos/dinh-hon.mp4',
-  'assets/videos/hon-clip.mp4',
-  'assets/videos/hon-clip-xem.mp4',
   'assets/videos/pre-clip-ghe.mp4',
   'assets/videos/pre-clip-ghe-xem.mp4',
   'assets/videos/pre-clip-vuon.mp4',

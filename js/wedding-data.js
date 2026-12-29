@@ -25,7 +25,6 @@ const decorPhoto = (file, caption) => {
 // Xếp theo thời gian các chuyến đi, trừ ảnh bìa đứng đầu.
 const meetingPhotos = [
   mediaPhoto('quen-01', 'Buổi hẹn bên cối xay gió', { ratio: 3 / 4 }),
-  mediaPhoto('quen-32', 'Chung chiếc ô dưới nắng Đà Lạt', { ratio: 4 / 3 }),
   mediaPhoto('quen-18', 'Dưới tán dương xỉ Đà Lạt', { ratio: 3 / 4 }),
   mediaPhoto('quen-33', 'Quán gỗ buổi chiều ở Đà Lạt', { ratio: 3 / 4 }),
   mediaPhoto('quen-02', 'Cạnh vườn hoa', { ratio: 3 / 4 }),
@@ -88,7 +87,7 @@ const engagementPhotos = [
 // Ba cột theo 3 concept đồ: 0 = studio (váy trắng + vest xám), 1 = bộ đen, 2 = sân vườn (váy trắng + vest be).
 const preweddingPhotos = [
   mediaPhoto('pre-06', 'Sát bên nhau', { concept: 0 }),
-  mediaPhoto('pre-21', 'Cùng cười trước ống kính', { concept: 0 }),
+  mediaPhoto('pre-21', 'Cùng ngước lên cười', { concept: 0 }),
   mediaPhoto('pre-01', 'Quân và My bên cửa sổ', { concept: 0 }),
   mediaPhoto('pre-20', 'My nâng bó hoa', { concept: 0 }),
   mediaPhoto('pre-05', 'Bên khung cửa kính', { concept: 0 }),
@@ -230,7 +229,6 @@ window.WEDDING_DATA = Object.freeze({
       layout: 'concepts',
       items: [
         ...preweddingPhotos,
-        mediaClip('pre-clip-ghe', 'Nghỉ chân giữa buổi chụp', { concept: 1, at: 4 }),
         mediaClip('pre-clip-vuon', 'Điệu nhảy dưới tán hoa đỏ', { concept: 2, at: 3 })
       ]
     }

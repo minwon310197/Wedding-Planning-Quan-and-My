@@ -23,7 +23,7 @@ window.ClosingScenes = (() => {
   /*
    * Tọa độ trong ảnh đi từ 0 tới 1, gốc ở góc trên bên trái.
    * pair: khung bao quanh hai bạn. faces: các vòng tròn [x, y, bán kính] quanh gương mặt, để hoa của trang không bay ngang.
-   * far: ảnh được phóng tối đa bao nhiêu lần so với mức vừa kín khung, để cảnh rộng vẫn rộng.
+   * far: ảnh được phóng tối đa bao nhiêu lần so với mức vừa kín khung, để cảnh rộng vẫn rộng. Chỉ tính trên màn hình lớn; điện thoại luôn vào gần để thấy rõ mặt.
    * focus: độ gần của hai bạn; góc nhìn xoay quanh lớp này nên hai bạn gần như đứng yên.
    * move: [đầu, cuối] của máy quay. x, y là quãng dời theo bề ngang và bề dọc khung nhìn, into là quãng tiến vào, zoom là phóng cả khung.
    * sun: [x, y, độ mạnh, tầm với] của chùm nắng. dapple: nắng lay trên lá.
@@ -408,7 +408,7 @@ void main() {
       const [x0, y0, x1, y1] = scene.pair, across = x1 - x0, down = (y1 - y0) * 1.5
       const left = wide.matches ? W * .4 : 0, top = wide.matches ? H * .13 : Math.min(H * .56, under), room = W - left, tall = H - top
       const least = Math.max(room / (1 - pad), tall / (1.5 * (1 - pad)))
-      const size = clamp(Math.min(tall * .94 / down, room * (wide.matches ? .84 : 1.04) / across), least, least * (scene.far ?? 1.9))
+      const size = clamp(Math.min(tall * .94 / down, room * (wide.matches ? .84 : 1.04) / across), least, least * (wide.matches ? scene.far ?? 1.9 : 1.9))
       let x = left + room * (wide.matches ? .53 : .5) - (x0 + x1) / 2 * size
       let y = down * size > tall ? top + tall * .05 - y0 * 1.5 * size : top + tall * .985 - y1 * 1.5 * size
       x = clamp(x, W - size * (1 - pad), wide.matches ? left : -size * pad)

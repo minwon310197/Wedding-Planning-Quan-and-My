@@ -375,6 +375,10 @@ window.LoveStory = (() => {
         lead.append(back)
       }
       node.append(silk, head, gallery, lead)
+      // Chặn bấm nhầm khi chuyển cảnh nhưng vẫn để chính trang ảnh nhận cú vuốt.
+      made.lockControls = locked => {
+        for (const part of [head, gallery, lead]) part.inert = locked
+      }
 
       // ---------- Chiều sâu ----------
       made.deepen = () => {
@@ -402,14 +406,14 @@ window.LoveStory = (() => {
      * bản mép gọn đúng như cánh bình phong, và bản mép tan vào lụa đúng như đầu chương (melted là khung có sẵn mặt nạ đó).
      * Bản này nhường cho bản kia ngay trên đường đi, nên không lúc nào khách thấy một khung chữ nhật cứng nằm trên nền lụa.
      */
-    async function fly(image, from, to, { duration, melted, closing, corner = [4, 0], lifted, landed }) {
+    async function fly(image, from, to, { duration, melted, closing, corner = [4, 0], lifted, landed, parent = dialog }) {
       const rest = closing ? from : to, box = rest.picture, look = getComputedStyle(melted)
       const copy = className => {
         const node = el('img', 'room-flyer ' + className)
         node.alt = ''
         node.src = image.currentSrc || image.src
         Object.assign(node.style, { left: box.x + 'px', top: box.y + 'px', width: box.w + 'px', height: box.h + 'px' })
-        dialog.append(node)
+        parent.append(node)
         return node
       }
       const soft = copy('is-soft'), crisp = copy('is-crisp')
@@ -522,15 +526,17 @@ window.LoveStory = (() => {
       page = made
       old?.words.firstChild.removeAttribute('id')
       old?.rest(true)
+      if (old) old.sheet.inert = true
       made.previous = old
-      // Chương mới nằm ngoài tầm nhìn cho tới khi ảnh đầu chương sẵn sàng.
-      made.sheet.style.visibility = 'hidden'
+      made.lockControls(true)
+      // Đợi ảnh bìa mà không loại vùng cuộn khỏi thao tác chạm.
+      made.sheet.style.opacity = '0'
       stage.append(made.sheet)
       mark(index)
       made.show()
       if (!calm.matches) await decodeCover(made.image)
       if (page !== made) return
-      made.sheet.style.visibility = ''
+      made.sheet.style.opacity = ''
       if (!old || calm.matches) cover.drape(made.silk, made.chapter.tone)
       if (calm.matches) {
         old?.free()
@@ -548,7 +554,7 @@ window.LoveStory = (() => {
         cover.drape(made.silk, made.chapter.tone)
         old.free()
         made.previous = null
-      } else {
+      } else if (!made.node.scrollTop) {
         const appear = (target, duration, delay) => target.animate([{ opacity: 0 }, { opacity: 1 }], { duration, delay, easing: 'ease-in-out', fill: 'backwards' })
         appear(made.silk, 560, 0)
         appear(made.gallery, 560, 520)
@@ -557,7 +563,8 @@ window.LoveStory = (() => {
         rise(460)
         if (start && made.image.naturalWidth) {
           made.frame.style.visibility = 'hidden'
-          await fly(made.image, start, Viewer.pictureIn(made.image, made.frame), { duration: 980, melted: made.frame, lifted, landed: () => {
+          // Hai bản sao đi theo trang ảnh nếu khách cuộn ngay khi mở.
+          await fly(made.image, start, Viewer.pictureIn(made.image, made.frame), { parent: made.node, duration: 980, melted: made.frame, lifted, landed: () => {
             made.frame.style.visibility = ''
             return done(made.frame.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 260, easing: 'ease-in-out' }))
           } })
@@ -595,7 +602,6 @@ window.LoveStory = (() => {
 
     async function transition(index, options) {
       busy = true
-      stage.inert = true
       const current = layer
       try {
         await present(index, options)
@@ -606,7 +612,7 @@ window.LoveStory = (() => {
       } finally {
         if (current === layer && page) {
           panels[index].style.visibility = ''
-          stage.inert = false
+          page.lockControls(false)
           busy = false
           page.words.firstChild.focus({ preventScroll: true })
           const next = pending
@@ -630,7 +636,7 @@ window.LoveStory = (() => {
       layer = pending = null
       busy = true
       page = null
-      stage.inert = true
+      if (made) made.sheet.inert = true
       made?.rest(true)
       document.documentElement.classList.remove('is-in-room')
       const box = node.getBoundingClientRect()

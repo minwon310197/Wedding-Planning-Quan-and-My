@@ -4,7 +4,7 @@
  *   thì lớp gần dời nhiều, lớp xa dời ít, và phần khuất sau rèm vẫn có hình. Sàn, tường và từng bông hoa còn có bản đồ sâu riêng (đuôi -sau).
  * - Góc nhìn đi theo cùng nhịp với ảnh bìa (js/gate.js): tự trôi rất chậm, thêm theo con trỏ, ngón tay và độ nghiêng của máy.
  *   Cùng góc nhìn đó ghi vào --ex, --ey của phong bì, để css/envelope.css nghiêng phong bì, tách tầng nơ, hoa, dấu sáp và đổi chỗ bắt sáng của nhũ.
- * - enter(): rèm vén ra, hoa vươn vào. fly(): lúc mở thư, ống kính đi xuyên qua hai lớp rèm về phía khu vườn.
+ * - enter(): rèm vén ra, hoa vươn vào. fly(): lúc mở thư, ống kính tiến nhẹ về phía phong bì.
  * - Không có WebGL2, khách bật tiết kiệm dữ liệu thì các lớp ảnh vẫn dời theo góc nhìn bằng CSS. ?calm=1 thì mọi thứ đứng yên.
  */
 'use strict';
@@ -20,7 +20,7 @@ window.EnvelopeSpace = (() => {
     wide: { ratio: 1.6, field: .6887, sway: [.32, .09], tie: [.462, .760] }
   }
   const MARGIN = .05   // ảnh nền phủ rộng hơn màn hình chừng này mỗi bên, giống inset trong css/envelope.css
-  const FLIGHT = 3.35, LEVELS = [2, 1.5, 1.1, .8], MOTES = 46
+  const FLIGHT = .82, LEVELS = [2, 1.5, 1.1, .8], MOTES = 46
 
   const NOISE = `
 float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
@@ -282,7 +282,7 @@ void main() {
 
   // ---------- Vẽ ----------
   function camera() {
-    const [sx, sy] = plate.sway, fly = flown < 0 ? 0 : glide(clamp((clock - flown) / 3.7, 0, 1)) * FLIGHT
+    const [sx, sy] = plate.sway, fly = flown < 0 ? 0 : glide(clamp((clock - flown) / 3.2, 0, 1)) * FLIGHT
     return [look.x * sx / (plate.field * plate.ratio), look.y * sy / plate.field, fly]
   }
   /* Cụm hoa dời ra ngoài thì tự do, dời vào trong thì êm dần tới mức giới hạn. */

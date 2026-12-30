@@ -226,7 +226,7 @@ void main() {
   let swell = 0
   function setLight(value) {
     lightTarget = value
-    if (light) light.style.opacity = String(.68 + value * .32)
+    if (light) light.style.setProperty('--petal-light', String(.68 + value * .32))
   }
 
   function stepDrift(dt, scrolled) {
@@ -765,7 +765,7 @@ void main() {
   }
 
   function init(node, sheetUrl) {
-    if (!node || canvas) return
+    if (!node || canvas || reduced.matches) return
     canvas = node
     // Máy phải giả lập WebGL bằng CPU thì thôi, để dành sức cho việc cuộn trang.
     gl = canvas.getContext('webgl2', { alpha: true, antialias: false, depth: false, premultipliedAlpha: true, failIfMajorPerformanceCaveat: true })
@@ -774,7 +774,8 @@ void main() {
     const image = new Image()
     image.onload = async () => {
       await image.decode().catch(() => {})
-      upload(image)
+      if (plain || gl.isContextLost()) return fallBack()
+      try { upload(image) } catch { return fallBack() }
       ready = true
       width = window.innerWidth
       height = window.innerHeight

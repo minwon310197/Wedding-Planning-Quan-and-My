@@ -337,12 +337,13 @@
     $('.hero-lettering').hidden = $('.hero-halo').hidden = true
     $('#heroImage').alt = 'Ảnh cưới của ' + $$('.hero-title .name').map(node => node.textContent).join(' và ')
   }
-  for (const img of $$('img[data-art]')) setImage(img, D.art && D.art[img.dataset.art])
+  // WebKit bắt đầu tải ngay khi gán src. Chọn nguồn cho màn hình nhỏ trước ảnh dự phòng.
   for (const source of $$('source[data-art-srcset]')) {
     const src = asset(D.art && D.art[source.dataset.artSrcset])
     if (src) source.srcset = src
     else source.remove()
   }
+  for (const img of $$('img[data-art]')) setImage(img, D.art && D.art[img.dataset.art])
   Motion.dressNames(screen)
   keepCompounds(screen)
   $('.envelope-lunar').hidden = !text(D.event.lunarDate)
@@ -562,10 +563,12 @@
     }
     let inView = false
     let timer = 0
-    function tick() {
-      const remaining = Math.max(0, Math.floor((eventStart - Date.now()) / 1000))
+    function tick(animate = true) {
+      const remaining = Math.max(0, Math.ceil((eventStart - Date.now()) / 1000))
       if (remaining <= 0) {
         window.clearInterval(timer)
+        observer.disconnect()
+        document.removeEventListener('visibilitychange', syncClock)
         host.hidden = true
         $('#countdownDone').hidden = false
         return
@@ -577,13 +580,23 @@
         const before = node.textContent
         if (before === next) return
         node.textContent = next
-        if (inView && !reducedMotion.matches) melt(node, before)
+        if (animate && !reducedMotion.matches && !quiet.matches) melt(node, before)
       })
       host.setAttribute('aria-label', 'Còn ' + parts[0] + ' ngày ' + parts[1] + ' giờ ' + parts[2] + ' phút')
     }
-    new IntersectionObserver(([entry]) => { inView = entry.isIntersecting }).observe(host)
-    tick()
-    timer = window.setInterval(tick, 1000)
+    function syncClock() {
+      window.clearInterval(timer)
+      if (!inView || document.hidden) return
+      tick(false)
+      if (!host.hidden) timer = window.setInterval(tick, 1000)
+    }
+    const observer = new IntersectionObserver(([entry]) => {
+      inView = entry.isIntersecting
+      syncClock()
+    })
+    observer.observe(host)
+    document.addEventListener('visibilitychange', syncClock)
+    tick(false)
   })()
 
   // ---------- Lịch trình ----------
@@ -696,6 +709,7 @@
       frame.referrerPolicy = 'strict-origin-when-cross-origin'
       frame.allowFullscreen = true
       frame.addEventListener('load', () => {
+        if (frame.parentNode !== mapFrameHost) return
         window.clearTimeout(loadTimer)
         mapStatus.hidden = true
       }, { once: true })
@@ -707,6 +721,8 @@
       }, 8000)
     }
     function closeMap() {
+      window.clearTimeout(loadTimer)
+      mapFrameHost.replaceChildren()
       mapHost.hidden = true
       mapControl.setAttribute('aria-expanded', 'false')
       mapControl.focus({ preventScroll: true })
@@ -786,6 +802,7 @@
       for (const step of steps) step.setAttribute('aria-disabled', String(step.dataset.step > 0 ? count >= 5 : count <= 1))
     }
     for (const step of steps) step.addEventListener('click', () => {
+      if (step.getAttribute('aria-disabled') === 'true') return
       const count = Math.min(5, Math.max(1, (Number(guests.value) || 0) + Number(step.dataset.step)))
       if (String(count) === guests.value) return
       guests.value = count
@@ -1059,14 +1076,22 @@
     const spreadCount = () => Math.ceil(sheets.length / perSpread())
     function paginate() {
       sheets = []
+      if (!items.length || !left.clientWidth) return
+      // Các cặp cùng nằm trong ô giấy trái. Dựng xong mới đo để trình duyệt chỉ dàn trang một lượt.
+      const probes = items.slice(1).map((wish, i) => {
+        const probe = sheet([items[i], wish], 'left')
+        probe.style.cssText = 'position:absolute;grid-area:1/1/2/2;inset:0;visibility:hidden'
+        probe.setAttribute('aria-hidden', 'true')
+        return probe
+      })
+      list.append(...probes)
       for (let i = 0; i < items.length;) {
-        const pair = items.slice(i, i + 2)
-        // Đo thẳng trên trang giấy. Thiệp chưa mở thì trang chưa có kích thước, ResizeObserver bên dưới sẽ chia lại.
-        paintPage(left, pair)
-        const page = left.scrollHeight > left.clientHeight ? pair.slice(0, 1) : pair
-        sheets.push(page)
-        i += page.length
+        const probe = probes[i]
+        const size = probe && probe.scrollHeight <= probe.clientHeight ? 2 : 1
+        sheets.push(items.slice(i, i + size))
+        i += size
       }
+      for (const probe of probes) probe.remove()
     }
 
     // Trang phải cuối cùng còn trống thì thành trang khép sổ, có lời cảm ơn và đường quay lại chỗ viết.
@@ -1119,13 +1144,14 @@
     function scheduleTurn() {
       window.clearTimeout(autoplayTimer)
       const count = spreadCount()
-      if (!reducedMotion.matches && inView && !swipe && !document.hidden && count > 0) {
+      if (!reducedMotion.matches && inView && !swipe && !document.hidden && count > 1) {
         autoplayTimer = window.setTimeout(() => turnPage(1, true), turnInterval())
       }
     }
 
     function stopAnimation() {
       queuedTurn = 0
+      swipe = null
       turning?.remove()
       turning = null
     }
@@ -1157,11 +1183,7 @@
       pageIndex = index
 
       if (reducedMotion.matches) {
-        list.animate([{ opacity: 1 }, { opacity: .35 }], { duration: 180, fill: 'forwards', easing: 'ease-out' }).onfinish = event => {
-          event.target.cancel()
-          showSpread(automatic)
-          list.animate([{ opacity: .35 }, { opacity: 1 }], { duration: 230, easing: 'ease-out' })
-        }
+        showSpread(automatic)
       } else {
         const forward = direction > 0, single = singlePage.matches
         // Tờ giấy có hai mặt: mặt trước là trang phải, mặt sau là trang trái của lượt kế tiếp. Lật lui là đúng tờ ấy đi ngược lại.
@@ -1173,13 +1195,17 @@
         else if (!single) paintPage(left, after[0])
         if (!automatic) window.WeddingMusic?.cue('page')
         turning = window.PageTurn.turn(leaf, { front, back, forward, single, scrolls, width: left.getBoundingClientRect().width, duration: turnDuration() })
-        turning.motions[0].onfinish = () => finishTurn(automatic)
         if (held) turning.pause()
+        else watchTurn(automatic)
       }
       scheduleTurn()
     }
 
-    function finishTurn(automatic) {
+    // Chỉ tính hạn chờ sau khi thả tay. Xoay máy có thể thay tờ giấy giữa chừng.
+    async function watchTurn(automatic) {
+      const current = turning
+      await reducedMotion.waitForMotions([current.motions[0]])
+      if (turning !== current) return
       const nextTurn = queuedTurn
       showSpread(automatic)
       stopAnimation()
@@ -1212,10 +1238,10 @@
       const { home, progress } = swipe
       swipe = null
       if (!turning) return
-      if (finish && progress > .16) return turning.play(1.35)
-      pageIndex = home
-      turning.motions[0].onfinish = () => finishTurn(false)
-      turning.play(-1.6)
+      const forward = finish && progress > .16
+      if (!forward) pageIndex = home
+      turning.play(forward ? 1.35 : -1.6)
+      watchTurn(false)
     }
 
     previous.addEventListener('click', () => turnPage(-1))
@@ -1227,10 +1253,6 @@
       Scenes.travel(window.matchMedia('(min-width: 1180px)').matches && desk.closest('.paired') || desk)
       // Trên điện thoại không tự mở bàn phím che mất biểu mẫu.
       if (!Scenes.compact.matches && message.offsetParent) message.focus({ preventScroll: true })
-    })
-    spread.addEventListener('click', event => {
-      if (spreadCount() !== 1 || window.getSelection()?.toString()) return
-      turnPage(1, true)
     })
     spread.addEventListener('pointerdown', event => {
       if (turning || $('.fx-cover', leaf) || event.pointerType !== 'touch' || !event.isPrimary || spreadCount() < 2) return
@@ -1582,7 +1604,12 @@
   function activateContent() {
     screen.inert = true
     screen.hidden = true
+    Motion.releaseEnvelope()
     main.inert = false
+    if (window.WeddingMusic) {
+      musicButton.hidden = false
+      if (!reducedMotion.matches) musicButton.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 400 })
+    }
     $('#quickNav').hidden = !$('#quickNav a:not([hidden])')
     $('#toTop').hidden = false
     if (!preview) main.focus({ preventScroll: true })
@@ -1596,7 +1623,6 @@
     splash.hidden = true
     main.hidden = false
     main.inert = arriving
-    if (window.WeddingMusic) musicButton.hidden = false
     const hash = window.location.hash
     const target = hash && /^#[\w-]+$/.test(hash) ? $(hash) : null
     const deepLink = Boolean(target && main.contains(target) && !target.closest('[hidden]'))

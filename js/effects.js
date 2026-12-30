@@ -1,6 +1,6 @@
 /*
  * Hiệu ứng riêng của từng phần thiệp. Vật liệu chính là ảnh thật có chiều sâu (js/space.js), không dán hình trang trí lên ảnh:
- * - Bìa: tên hai bạn được viết ra bằng ánh sáng trên ảnh cổng có chiều sâu (js/gate.js).
+ * - Bìa: tên hai bạn hiện dần cùng ảnh cổng có chiều sâu (js/gate.js).
  * - Khung cảnh sau thiệp đổi theo tay cuộn, một ngày một đêm trong khu vườn (js/landscape.js).
  * - Cô dâu & Chú rể: tấm ảnh lớn của hai bạn thu lại thành hai chiếc nhẫn lồng vào nhau (js/rings.js).
  * - Ngày cưới: đèn vườn sáng dần dọc lối đi. Địa điểm: ống kính lướt không nghỉ trong sảnh tiệc.
@@ -110,21 +110,7 @@ window.InvitationEffects = (() => {
     if (eye === staged) large.add(node)
   }
 
-  // ---------- Voan, ánh sáng, nét chữ ----------
-  const VEIL = new URL('./assets/generated/scene-veil.webp', document.baseURI).href
-  /* Tấm voan lớn bay chéo qua màn hình, chỉ dùng một lần khi mở thư. Một ảnh trượt bằng transform nên điện thoại chạy nhẹ. */
-  function unveil(delay) {
-    const air = layer('fx-air', document.body), sheet = make('i', '', air)
-    const side = innerWidth * 1.15 + sheet.offsetWidth / 2, lift = innerHeight * .42
-    const pose = (x, y, turn, size) => 'translate3d(' + x.toFixed(0) + 'px,' + y.toFixed(0) + 'px,0) rotate(' + turn + 'deg) scale(' + size + ')'
-    const motion = sheet.animate([
-      { transform: pose(-side, lift, 12, .9), opacity: .9 },
-      { transform: pose(0, 0, -2, 1), opacity: 1, offset: .5 },
-      { transform: pose(side, -lift, -14, 1.14), opacity: .9 }
-    ], { duration: 2100, delay, easing: 'cubic-bezier(.42,.12,.5,.92)', fill: 'both' })
-    motion.onfinish = motion.oncancel = () => air.remove()
-  }
-
+  // ---------- Nét chữ ----------
   /*
    * Chữ lộ dần từ trái sang với mép mềm, như đang được viết. Mặt nạ rộng 2,6 lần chữ,
    * nên mép sáng chỉ nằm trong chữ ở quãng 19% tới 81% của nhịp; đầu bút sáng trong scribe() đi đúng quãng ấy.
@@ -210,42 +196,12 @@ window.InvitationEffects = (() => {
   }
 
   // ---------- Bìa ----------
-  /*
-   * Lúc thư mở, hai sợi sáng rời miệng phong bì, lượn chéo qua nhau rồi mỗi sợi tìm tới tên một người.
-   * Tới nơi thì chúng thành hai đầu bút trong cover(). (x, y) là miệng thư, spread là bề ngang phong bì, lead là thời gian còn lại tới lúc viết.
-   */
-  // Tấm ảnh bay về tới bìa lúc 1350 ms, bản sao tan hết lúc 1700 ms: hai tên viết xong ngay sau đó, không để khách chờ.
-  const WRITE = { lead: 1000, first: 1240, next: 100, span: 520 }
-  function kindle(x, y, spread, lead) {
-    if (still()) return
-    for (const [i, name] of $$('#heroTitle .name-text').entries()) {
-      const { left, width, y: foot } = footing(name), side = i ? 1 : -1
-      if (!width) continue
-      window.PetalsCanvas?.draw([[x + side * spread * .05, y], [x - side * spread * .74, y - spread * .42], [x + side * spread * .8, foot - spread * .62], [left, foot]],
-        lead + WRITE.first + i * WRITE.next + WRITE.span * .19, { rose: Boolean(i), weight: 1.2, dust: 1.5, tail: 1.15 })
-    }
-  }
   function cover(main, arriving) {
     const hero = $('#hero', main)
     if (hero.hidden) return
-    const names = $$('.hero-title .name', hero), texts = names.map(name => $('.name-text', name) ?? name)
-    // Khi ảnh bay ra từ thư, giữ đúng khung cắt của bản sao cho tới khi giao cảnh xong.
-    if (!arriving) $('.hero-photo', hero).animate([{ scale: '1.09' }, {}], { duration: 6500, easing: 'cubic-bezier(.2,.6,.25,1)' })
-    if (arriving) {
-      const { lead, first, next, span } = WRITE
-      for (const rule of $$('.gate-save .gate-rule', hero)) play(rule, [{ strokeDashoffset: 1 }, { strokeDashoffset: 0 }], 700, lead, FLOW)
-      const save = $('.gate-save .gate-ink', hero), mark = $('.gate-mark', hero), amp = $('.hero-title .amp', hero)
-      if (save) read(save, lead + 100, 5)
-      if (!quiet.matches) names.forEach((name, i) => {
-        ink(name, span, first + i * next)
-        scribe(texts[i], span, first + i * next, { rose: Boolean(i), dust: 1.6 })
-      })
-      if (amp) read(amp, first + next, 0)
-      if (mark) {
-        read(mark, first + next + span * .4, 0)
-        for (const rule of $$('.gate-rule', mark)) play(rule, [{ strokeDashoffset: 1 }, { strokeDashoffset: 0 }], 800, first + next + span * .5, FLOW)
-      }
-    }
+    const texts = $$('.hero-title .name-text', hero)
+    // Khi mở thẳng từ liên kết, ảnh bìa không có chuyển động từ tấm thiệp.
+    if (!arriving) $('.hero-photo', hero).animate([{ scale: '1.045' }, {}], { duration: 5000, easing: SILK })
     // Ánh vàng lướt qua tên hai bạn, lặp lại thưa khi bìa còn trong khung nhìn.
     for (const text of texts) text.dataset.text = text.textContent
     const gleam = () => {
@@ -253,10 +209,19 @@ window.InvitationEffects = (() => {
       texts.forEach((text, i) => text.animate([{ opacity: 1, backgroundPosition: '100% 0' }, { opacity: 1, backgroundPosition: '0% 0' }],
         { pseudoElement: '::after', duration: 2400, delay: i * 420, easing: 'ease-in-out', fill: 'backwards' }))
     }
-    setTimeout(() => {
-      gleam()
-      setInterval(gleam, 8500)
-    }, arriving ? 2700 : 2600)
+    let shine, sparkle
+    const sync = () => {
+      clearTimeout(shine)
+      clearInterval(sparkle)
+      if (document.hidden || !hero.classList.contains('is-live')) return
+      shine = setTimeout(() => {
+        gleam()
+        shine = setInterval(gleam, 8500)
+      }, arriving ? 7400 : 2600)
+      sparkle = setInterval(() => twinkle(texts), 5500)
+    }
+    document.addEventListener('visibilitychange', sync)
+    return sync
   }
 
   // ---------- Ảnh có chiều sâu ----------
@@ -473,13 +438,10 @@ window.InvitationEffects = (() => {
 
   // ---------- Nối vào thiệp ----------
   /* Trên bìa, thỉnh thoảng một tia lấp lánh hiện lên ở tên hai bạn. Ra khỏi bìa thì để yên cho khách đọc. */
-  function twinkle(main) {
-    const names = $$('.hero-title .name-text', main)
-    setInterval(() => {
-      if (scrollY > innerHeight * .5 || still() || !names.length) return
-      const box = names[Math.floor(Math.random() * names.length)].getBoundingClientRect()
-      if (box.width) window.PetalsCanvas?.glint(box.left + scrollX + box.width * random(.04, .96), box.top + scrollY + box.height * random(.3, .7), random(11, 17))
-    }, 1500)
+  function twinkle(names) {
+    if (scrollY > innerHeight * .5 || still() || !names.length) return
+    const box = names[Math.floor(Math.random() * names.length)].getBoundingClientRect()
+    if (box.width) window.PetalsCanvas?.glint(box.left + scrollX + box.width * random(.04, .96), box.top + scrollY + box.height * random(.3, .7), random(11, 17))
   }
 
   let dressed = false
@@ -487,23 +449,20 @@ window.InvitationEffects = (() => {
     if (dressed || calm.matches) return
     dressed = true
     // Hiệu ứng lặp chỉ chạy khi đang được nhìn thấy.
+    const syncHero = cover(main, arriving)
     const loops = new IntersectionObserver(entries => {
-      for (const { target, isIntersecting } of entries) target.classList.toggle('is-live', isIntersecting)
+      for (const { target, isIntersecting } of entries) {
+        target.classList.toggle('is-live', isIntersecting)
+        if (target.id === 'hero') syncHero?.()
+      }
     })
     for (const node of $$('.hero, .gift-art, .finale', main)) loops.observe(node)
     addEventListener('scroll', () => { scrolled = performance.now() }, { passive: true })
-    cover(main, arriving)
     layOut(main)
-    // Tranh hoa lá trang trí tải ngay sau khi thư mở, nhường đường cho ảnh cưới, để khách cuộn tới là đã có sẵn.
-    setTimeout(() => {
-      for (const image of $$('img[loading="lazy"][src*="/generated/"]', main)) {
-        if (!image.getClientRects().length) continue
-        image.fetchPriority = 'low'
-        image.loading = 'eager'
-      }
-    }, arriving ? 1800 : 0)
+    // Giữ tải lười cho tranh trang trí ở xa, ưu tiên ảnh cưới.
+    for (const image of $$('img[loading="lazy"][src*="/generated/"]', main)) image.fetchPriority = 'low'
     setTimeout(() => rehearse(main), arriving ? 1200 : 300)
-    const rest = [titles, portraits, date, venue, forms, album, thanks, twinkle]
+    const rest = [titles, portraits, date, venue, forms, album, thanks]
     // Vào thẳng một mục thì dựng ngay. Vừa mở thư thì đợi tấm ảnh bay về tới bìa rồi mỗi khung hình dựng một phần, để không khựng.
     if (!arriving) return rest.forEach(act => act(main))
     setTimeout(() => requestAnimationFrame(function next() {
@@ -512,5 +471,5 @@ window.InvitationEffects = (() => {
     }), 1500)
   }
 
-  return Object.freeze({ enter, rehearse, kindle, unveil, settled, VEIL })
+  return Object.freeze({ enter, rehearse, settled })
 })()

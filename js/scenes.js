@@ -66,6 +66,12 @@ window.InvitationScenes = (() => {
       layer.style.background = gradient(look(tone))
       backdrop.append(layer)
     }
+    tall.addEventListener('change', () => {
+      for (const layer of $$('i[data-place]', backdrop)) layer.style.background = gradient(look(PLACES[layer.dataset.place][0]))
+    })
+    window.matchMedia('(max-aspect-ratio: 1/1)').addEventListener('change', () => {
+      if (flat) hang(place)
+    })
     stand('may')
   }
   /* Khách đọc tới đâu thì đứng ở cảnh đó. Khi js/landscape.js đang vẽ thì các lớp ở đây nằm yên, chỉ tiếng nền đổi theo. */
@@ -79,15 +85,18 @@ window.InvitationScenes = (() => {
   /* Máy không vẽ được cảnh động, hoặc liên kết có ?calm=1: treo chính tấm ảnh của cảnh, hai cảnh mờ dần vào nhau. */
   function hang(name) {
     const layer = $('[data-place="' + name + '"]', backdrop), src = window.LandscapeCanvas?.picture(name)
-    if (!src || layer.dataset.hung) return
-    layer.dataset.hung = 'true'
+    if (!src || layer.dataset.hung === src) return
+    layer.dataset.hung = src
     const image = new Image()
     image.src = src
     image.decode().then(() => {
+      if (layer.dataset.hung !== src) return
       const photo = make('b')
       photo.style.backgroundImage = 'url("' + src + '")'
-      layer.append(photo)
-    }).catch(() => delete layer.dataset.hung)
+      layer.replaceChildren(photo)
+    }).catch(() => {
+      if (layer.dataset.hung === src) delete layer.dataset.hung
+    })
   }
   /* Dựng trước khung cảnh trong lúc khách còn ngắm phong bì (js/effects.js gọi). */
   let ready = null
@@ -104,7 +113,7 @@ window.InvitationScenes = (() => {
       // Hai mục liền nhau cùng một cảnh thì khung cảnh đứng nguyên, không tan vào chính nó.
       if (path[path.length - 1]?.scene !== scene) path.push({ node, scene })
     }
-    rehearse().then(ok => ok && window.LandscapeCanvas.enter(main, path)).then(ok => {
+    rehearse().then(ok => ok && window.LandscapeCanvas.enter(main, path)).catch(() => false).then(ok => {
       if (ok || navigator.connection?.saveData) return
       flat = true
       hang(place)
@@ -125,24 +134,31 @@ window.InvitationScenes = (() => {
     window.LandscapeCanvas?.cover(false)
   }
   // Câu mời đứng riêng dưới bìa trên điện thoại (.hero-note) vẫn thuộc cảnh của bìa.
-  const stopsOf = main => Array.from(main.children).filter(node => node.offsetHeight && !node.matches('.hero-note'))
-  const sectionOf = node => SECTIONS[node.id] ?? SECTIONS[node.dataset.invitationSection] ?? SECTIONS['loi-moi']
+  const stopsOf = main => Array.from(main.children).filter(node => node.offsetHeight)
+  const sectionOf = node => node.matches('.hero-note') ? SECTIONS.hero
+    : SECTIONS[node.id] ?? SECTIONS[node.dataset.invitationSection] ?? SECTIONS['loi-moi']
   let lit = false
   function followPlaces(main) {
-    let low = false
+    let low = false, active = null
+    const atCenter = new Set()
     const title = $('.theatre-title', main), shade = () => title?.classList.toggle('is-dusk', low && place === 'vuon')
     const middle = new IntersectionObserver(entries => {
       for (const { target, isIntersecting } of entries) {
-        if (!isIntersecting) continue
-        const [name, density] = sectionOf(target)
-        stand(name)
-        shade()
-        window.PetalsCanvas?.setDensity(density)
-        // Đèn vườn sáng dần dọc lối đi ở lần đầu khách tới, kèm một tiếng ngân rất khẽ.
-        if (name !== 'vuon' || lit) continue
-        lit = true
-        setTimeout(() => { if (place === 'vuon') window.WeddingMusic?.cue('lights') }, 1500)
+        if (isIntersecting) atCenter.add(target)
+        else atCenter.delete(target)
       }
+      const [first, second] = atCenter
+      const target = second && second.getBoundingClientRect().top <= innerHeight / 2 ? second : first
+      if (!target || target === active) return
+      active = target
+      const [name, density] = sectionOf(target)
+      stand(name)
+      shade()
+      window.PetalsCanvas?.setDensity(density)
+      // Đèn vườn sáng dần dọc lối đi ở lần đầu khách tới, kèm một tiếng ngân rất khẽ.
+      if (name !== 'vuon' || lit) return
+      lit = true
+      setTimeout(() => { if (place === 'vuon' && !document.hidden) window.WeddingMusic?.cue('lights') }, 1500)
     }, { rootMargin: '-50% 0px -50% 0px' })
     for (const scene of stopsOf(main)) middle.observe(scene)
     // Tiêu đề tiếp theo ló lên giữa lùm cây tối của khu vườn: mang màu ngà ở đó, rồi trở về màu mực khi lên tới bầu trời.
@@ -298,29 +314,39 @@ window.InvitationScenes = (() => {
     }
     const top = landing(target)
     const distance = Math.abs(top - window.scrollY)
-    if (!on || distance < window.innerHeight * 1.4) {
-      window.scrollTo({ top, behavior: on ? 'smooth' : 'instant' })
+    const animate = on && !document.hidden
+    if (!animate || distance < window.innerHeight * 1.4) {
+      window.scrollTo({ top, behavior: animate ? 'smooth' : 'instant' })
       return
     }
     travelling = true
-    const silk = $('i', veil), way = top > window.scrollY ? 1 : -1
-    const pull = (from, to, duration, easing) => silk.animate([{ transform: 'translateY(' + from * way + '%)' }, { transform: 'translateY(' + to * way + '%)' }], { duration, easing, fill: 'both' })
-    veil.style.visibility = 'visible'
-    window.WeddingMusic?.cue('veil')
-    const cover = pull(112, 0, 480, 'cubic-bezier(.45,.05,.3,1)')
-    await cover.finished.catch(() => {})
-    window.InvitationEffects?.settled()
-    window.scrollTo({ top, behavior: 'instant' })
-    // Đợi hai khung hình cho mục mới kịp bày ra dưới tấm lụa.
-    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))
-    const open = pull(0, -112, 820, 'cubic-bezier(.5,0,.25,1)')
-    cover.cancel()
-    await open.finished.catch(() => {})
-    open.cancel()
-    veil.style.visibility = ''
-    travelling = false
-    if (wanted) travel(wanted)
-    wanted = null
+    let cover, open
+    try {
+      const silk = $('i', veil), way = top > window.scrollY ? 1 : -1
+      const pull = (from, to, duration, easing) => silk.animate([{ transform: 'translateY(' + from * way + '%)' }, { transform: 'translateY(' + to * way + '%)' }], { duration, easing, fill: 'both' })
+      veil.style.visibility = 'visible'
+      window.WeddingMusic?.cue('veil')
+      cover = pull(112, 0, 480, 'cubic-bezier(.45,.05,.3,1)')
+      await reduced.waitForMotions([cover], 160)
+      window.InvitationEffects?.settled()
+      window.scrollTo({ top: landing(target), behavior: 'instant' })
+      // Đợi mục mới kịp bày ra dưới tấm lụa khi trình duyệt còn vẽ khung hình.
+      if (document.hidden) return
+      await Promise.race([new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))), wait(120)])
+      open = pull(0, -112, 820, 'cubic-bezier(.5,0,.25,1)')
+      cover.cancel()
+      await reduced.waitForMotions([open], 160)
+    } catch {
+      window.scrollTo({ top: landing(target), behavior: 'instant' })
+    } finally {
+      cover?.cancel()
+      open?.cancel()
+      veil.style.visibility = ''
+      travelling = false
+      const nextTarget = wanted
+      wanted = null
+      if (nextTarget && nextTarget !== target) travel(nextTarget)
+    }
   }
 
   // ---------- Xem tiếp ----------
@@ -328,19 +354,30 @@ window.InvitationScenes = (() => {
   const STOPS = '#main > section, #main > footer, .couple-intro, .event-agenda, .wish-desk'
   function next(main) {
     const line = window.scrollY + window.innerHeight * .3
-    const stop = $$(STOPS).filter(node => node.offsetParent && landing(node) > line)
-      .sort((a, b) => landing(a) - landing(b))[0]
-    travel(stop ?? main)
+    let stop = main, nearest = Infinity
+    for (const node of $$(STOPS, main)) {
+      if (!node.offsetParent) continue
+      const top = landing(node)
+      if (top <= line || top >= nearest) continue
+      stop = node
+      nearest = top
+    }
+    travel(stop)
   }
   function leadOn(main) {
     const button = $('#nextScene')
     for (const node of [button, $('#heroCue')]) node.addEventListener('click', () => next(main))
-    const closing = $('#loi-cam-on', main)
+    const last = $$(STOPS, main).filter(node => {
+      const hidden = node.closest('[hidden]')
+      return !hidden || hidden === main
+    }).at(-1)
+    if (!last) return
     new IntersectionObserver(([entry]) => {
-      button.classList.toggle('is-last', entry.isIntersecting)
-      button.setAttribute('aria-label', entry.isIntersecting ? 'Về đầu thiệp' : 'Xem phần tiếp theo')
+      const end = entry.isIntersecting || entry.boundingClientRect.bottom < 0
+      button.classList.toggle('is-last', end)
+      button.setAttribute('aria-label', end ? 'Về đầu thiệp' : 'Xem phần tiếp theo')
       // Cùng mốc 30% màn hình với next(): qua mốc này là hết phần để xem tiếp.
-    }, { rootMargin: '0px 0px -70% 0px' }).observe(closing)
+    }, { rootMargin: '0px 0px -70% 0px' }).observe(last)
   }
   function guide(main) {
     document.addEventListener('click', event => {

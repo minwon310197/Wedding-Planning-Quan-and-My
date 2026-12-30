@@ -279,6 +279,13 @@ window.WeddingMusic = (() => {
     const source = fx.createBufferSource()
     const gain = fx.createGain()
     source.buffer = buffer
+    // Giữ tiếng giấy và lụa, hạ dần trước đoạn âm thanh của màn voan cũ.
+    if (name === 'opening') {
+      const now = fx.currentTime
+      gain.gain.setValueAtTime(.65, now)
+      gain.gain.setValueAtTime(.65, now + 2.75)
+      gain.gain.linearRampToValueAtTime(0, now + 3.58)
+    }
     source.connect(gain).connect(fx.destination)
     source.onended = () => { if (sounding.get(name)?.source === source) sounding.delete(name) }
     sounding.set(name, { source, gain })

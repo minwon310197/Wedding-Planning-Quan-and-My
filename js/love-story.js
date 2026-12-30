@@ -19,7 +19,15 @@ window.LoveStory = (() => {
   const CRISP = 'cubic-bezier(.22,1,.36,1)'
   // Ảnh bay giữa hai chỗ: nhấc lên êm, đáp xuống rất chậm.
   const GLIDE = 'cubic-bezier(.45,.05,.14,1)'
-  const done = motion => motion.finished.catch(() => {})
+  const done = motion => calm.waitForMotions([motion])
+
+  // Đường truyền chậm vẫn cho phép chuyển chương và đóng phòng.
+  function decodeCover(image) {
+    let timer
+    return Promise.race([image.decode().catch(() => {}), new Promise(resolve => {
+      timer = setTimeout(resolve, 1200)
+    })]).finally(() => clearTimeout(timer))
+  }
 
   function el(tag, className, text) {
     const node = document.createElement(tag)
@@ -127,7 +135,7 @@ window.LoveStory = (() => {
   // ---------- Album ----------
   function mount({ host, chapters, source, soften, cover, music, petals, openable = true }) {
     const dialog = $('#room'), stage = $('.room-stage', dialog), nav = $('.room-nav', dialog)
-    let page = null, at = 0, layer = null, busy = false
+    let page = null, at = 0, layer = null, busy = false, pending = null
     const viewer = Viewer.create({
       source, music,
       onToggle(open) {
@@ -140,10 +148,10 @@ window.LoveStory = (() => {
     host.append(...panels)
 
     // ---------- Một chương ----------
-    function tile(chapter, item, index) {
+    function tile(item, index, view) {
       const node = el(item.link ? 'a' : 'button', 'shot' + (item.video ? ' is-film' : ''))
       const frame = el('span', 'shot-frame'), image = el('img')
-      node.style.setProperty('--ratio', item.ratio)
+      node.style.setProperty('--ratio', item.ratio || .75)
       if (item.link) {
         node.href = item.link
         node.target = '_blank'
@@ -153,7 +161,7 @@ window.LoveStory = (() => {
         node.type = 'button'
         node.dataset.photo = index
         node.setAttribute('aria-label', (item.video ? 'Phát video: ' : 'Xem ảnh: ') + item.caption)
-        node.addEventListener('click', () => viewer.open(chapter.items.filter(entry => !entry.link), index, { tileAt: page.tileAt }))
+        node.addEventListener('click', () => view(index))
       }
       image.alt = ''
       image.decoding = 'async'
@@ -174,12 +182,8 @@ window.LoveStory = (() => {
       if (item.note) frame.append(el('span', 'shot-note', item.note))
       node.append(frame)
       /* width là bề ngang của ô trên màn hình. Ô nhỏ dùng ảnh nhỏ, ô lớn dùng ảnh nét. */
-      node.dress = async width => {
-        if (item.cloudId) {
-          if (image.src) return
-          image.src = await source(item, true).catch(() => '')
-          return
-        }
+      node.dress = width => {
+        if (item.cloudId) return
         const wide = side => Math.round(item.ratio < 1 ? side * item.ratio : side)
         if (item.thumb !== item.src && !item.sound) {
           image.srcset = item.thumb + ' ' + wide(640) + 'w, ' + item.src + ' ' + wide(1500) + 'w'
@@ -210,14 +214,20 @@ window.LoveStory = (() => {
       if (chapter.text) words.append(el('p', 'room-text', chapter.text))
       head.append(frame, words)
 
-      const items = chapter.items, shots = items.map((item, i) => i && tile(chapter, item, i)).filter(Boolean)
+      // Liên kết phim có ô trong lưới nhưng không có trang trong trình xem ảnh.
+      const items = chapter.items, indices = items.flatMap((item, i) => item.link ? [] : [i])
+      const photos = indices.map(i => items[i])
+      const tileAt = i => $('[data-photo="' + indices[i] + '"]', node)
+      function view(i) {
+        if (!busy && page === made) viewer.open(photos, indices.indexOf(i), { tileAt })
+      }
+      const shots = items.map((item, i) => i && tile(item, i, view)).filter(Boolean)
       const live = new Set()
       let resting = false
       const sheet = el('div', 'room-sheet')
       sheet.append(node)
       const made = { node, sheet, silk, chapter, index, image, frame, words, gallery, shots }
-      made.tileAt = i => $('[data-photo="' + i + '"]', node)
-      frame.addEventListener('click', () => viewer.open(items.filter(entry => !entry.link), 0, { tileAt: made.tileAt }))
+      frame.addEventListener('click', () => view(0))
 
       // ---------- Xếp ảnh ----------
       const concepts = chapter.layout === 'concepts' && items.every(item => Number.isInteger(item.concept))
@@ -232,10 +242,10 @@ window.LoveStory = (() => {
           return column
         }))
       }
-      let laid = 0
+      let laid = 0, relayout = 0
       function lay() {
         const width = gallery.clientWidth
-        if (!width || Math.abs(width - laid) < 2) return
+        if (made.gone || !width || Math.abs(width - laid) < 2) return
         laid = width
         made.aim?.()
         // Máy xoay ngang: khung ảnh đầu chương rất thấp, lại bị thanh chương che phần trên.
@@ -266,25 +276,41 @@ window.LoveStory = (() => {
         const item = items[i + 1], picture = $('img', shot)
         if (item.ratio) return
         picture.addEventListener('load', () => {
+          if (made.gone) return
           item.ratio = picture.naturalWidth / picture.naturalHeight || .75
           shot.style.setProperty('--ratio', item.ratio)
-          laid = 0
-          lay()
+          if (!relayout) relayout = requestAnimationFrame(() => {
+            relayout = laid = 0
+            lay()
+          })
         }, { once: true })
       })
+
+      // Ảnh Cloud phải tải bằng API trước khi có URL. Chỉ lấy những ô sắp cuộn tới.
+      const nearby = new IntersectionObserver(entries => {
+        for (const { target, isIntersecting } of entries) {
+          if (!isIntersecting || made.gone) continue
+          nearby.unobserve(target)
+          const picture = $('img', target)
+          source(items[target.dataset.photo], true).then(src => {
+            if (!made.gone) picture.src = src
+          }).catch(() => {})
+        }
+      }, { root: node, rootMargin: '70% 0px' })
 
       // ---------- Phim ngắn tự chạy ----------
       const loops = shots.filter((shot, i) => items[i + 1].loop && !calm.matches && !navigator.connection?.saveData)
       const watching = new IntersectionObserver(entries => {
-        for (const { target, isIntersecting } of entries) {
-          if (isIntersecting) live.add(target)
+        if (made.gone) return
+        for (const { target, intersectionRatio } of entries) {
+          if (intersectionRatio >= .3) live.add(target)
           else live.delete(target)
           run(target)
         }
       }, { root: node, threshold: .3 })
       function run(shot) {
         let film = $('video', shot)
-        if (!live.has(shot) || resting) return film?.pause()
+        if (!live.has(shot) || resting || document.hidden || made.gone) return film?.pause()
         if (!film) {
           film = el('video')
           Object.assign(film, { muted: true, loop: true, playsInline: true, tabIndex: -1, src: items[shot.dataset.photo].loop })
@@ -295,9 +321,12 @@ window.LoveStory = (() => {
         }
         film.play().catch(() => {})
       }
+      function syncFilms() {
+        for (const shot of loops) run(shot)
+      }
       made.rest = value => {
         resting = value
-        for (const shot of loops) run(shot)
+        syncFilms()
       }
 
       // ---------- Hiện dần khi cuộn tới ----------
@@ -318,6 +347,8 @@ window.LoveStory = (() => {
       made.show = () => {
         lay()
         size.observe(gallery)
+        shots.forEach((shot, i) => { if (items[i + 1].cloudId) nearby.observe(shot) })
+        if (loops.length) document.addEventListener('visibilitychange', syncFilms)
         for (const shot of loops) watching.observe(shot)
         if (moving) for (const shot of shots) seen.observe(shot)
       }
@@ -349,11 +380,14 @@ window.LoveStory = (() => {
       made.deepen = () => {
         if (made.gone) return
         made.space = window.SpaceCanvas?.mount(image, frame, { scroller: node, sway: [.05, .03], rest: .035, glide: .15, focus: .5, core: chapter.core, margin: .02 })
-        made.space?.ready.then(ok => { if (ok) made.space.open(3800) })
+        made.space?.ready.then(ok => { if (ok && !made.gone) made.space.open(3800) })
       }
       made.free = () => {
+        if (made.gone) return
         made.gone = true
-        for (const observer of [size, watching, seen]) observer.disconnect()
+        cancelAnimationFrame(relayout)
+        document.removeEventListener('visibilitychange', syncFilms)
+        for (const observer of [size, watching, seen, nearby]) observer.disconnect()
         // Gọi load() thì máy mới thật sự trả lại bộ giải mã phim.
         for (const film of $$('video', node)) { film.pause(); film.removeAttribute('src'); film.load() }
         made.space?.close()
@@ -395,8 +429,9 @@ window.LoveStory = (() => {
       crisp.animate(poses, time)
       crisp.animate(closing ? [{ opacity: 0 }, { opacity: 0, offset: .3 }, { opacity: 1, offset: .72 }, { opacity: 1 }]
         : [{ opacity: 1 }, { opacity: 1, offset: .16 }, { opacity: 0, offset: .56 }, { opacity: 0 }], { duration, fill: 'both' })
-      if (lifted) requestAnimationFrame(() => requestAnimationFrame(lifted))
+      if (lifted) requestAnimationFrame(() => requestAnimationFrame(() => { if (soft.isConnected) lifted() }))
       await done(motion)
+      if (!soft.isConnected) return
       await landed?.()
       soft.remove()
       if (closing) await done(crisp.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 340, easing: 'ease-in-out', fill: 'forwards' }))
@@ -472,24 +507,35 @@ window.LoveStory = (() => {
         else button.removeAttribute('aria-current')
       })
       const now = $$('button', nav)[index], thread = $('.room-thread', nav)
-      if (now) thread.style.setProperty('--at', now.offsetLeft + now.offsetWidth / 2 + 'px')
+      if (now) {
+        const center = now.offsetLeft + now.offsetWidth / 2
+        thread.style.setProperty('--at', center + 'px')
+        if (now.offsetLeft < nav.scrollLeft || now.offsetLeft + now.offsetWidth > nav.scrollLeft + nav.clientWidth) {
+          nav.scrollTo({ left: center - nav.clientWidth / 2, behavior: calm.matches ? 'instant' : 'smooth' })
+        }
+      }
     }
 
     /* Mở một chương. from là ảnh bìa khách vừa bấm (chưa có chương nào đang mở), way là hướng kéo lụa khi đang ở chương khác. */
     async function present(index, { from, way, lifted } = {}) {
       const old = page, made = build(index), start = from && Viewer.pictureIn(from.image, from.pane)
       page = made
+      old?.words.firstChild.removeAttribute('id')
+      old?.rest(true)
+      made.previous = old
       // Chương mới nằm ngoài tầm nhìn cho tới khi ảnh đầu chương sẵn sàng.
       made.sheet.style.visibility = 'hidden'
       stage.append(made.sheet)
       mark(index)
       made.show()
-      if (!calm.matches) await made.image.decode().catch(() => {})
+      if (!calm.matches) await decodeCover(made.image)
+      if (page !== made) return
       made.sheet.style.visibility = ''
       if (!old || calm.matches) cover.drape(made.silk, made.chapter.tone)
       if (calm.matches) {
         old?.free()
-        return made.words.firstChild.focus({ preventScroll: true })
+        made.previous = null
+        return
       }
       const rise = (delay, by = 14) => {
         if (!quiet.matches) Array.from(made.words.children).forEach((line, i) => line.animate([{ opacity: 0, transform: 'translateY(' + by + 'px)' }, { opacity: 1, transform: 'none' }], { duration: 640, delay: delay + i * 90, easing: CRISP, fill: 'backwards' }))
@@ -497,9 +543,11 @@ window.LoveStory = (() => {
       if (old) {
         rise(way === 'up' ? 460 : 520)
         await unveil(made, old, way)
+        if (page !== made) return
         // Lớp lụa động chỉ có một, chuyển sang chương mới khi chương cũ đã khuất hẳn.
         cover.drape(made.silk, made.chapter.tone)
         old.free()
+        made.previous = null
       } else {
         const appear = (target, duration, delay) => target.animate([{ opacity: 0 }, { opacity: 1 }], { duration, delay, easing: 'ease-in-out', fill: 'backwards' })
         appear(made.silk, 560, 0)
@@ -507,7 +555,7 @@ window.LoveStory = (() => {
         appear($('.room-foot', made.node), 500, 520)
         // Tên chương hiện khi ảnh đã đi qua khỏi chỗ của chữ.
         rise(460)
-        if (start) {
+        if (start && made.image.naturalWidth) {
           made.frame.style.visibility = 'hidden'
           await fly(made.image, start, Viewer.pictureIn(made.image, made.frame), { duration: 980, melted: made.frame, lifted, landed: () => {
             made.frame.style.visibility = ''
@@ -515,8 +563,8 @@ window.LoveStory = (() => {
           } })
         } else await done(appear(made.frame, 700, 80))
       }
+      if (page !== made) return
       made.deepen()
-      made.words.firstChild.focus({ preventScroll: true })
     }
 
     /* Các cánh còn lại dạt sang hai bên như cửa lùa, lúc đóng phòng thì khép về. */
@@ -542,51 +590,83 @@ window.LoveStory = (() => {
       part(index, true)
       if (!calm.matches) $('.room-bar', dialog).animate([{ opacity: 0, transform: 'translateY(-16px)' }, { opacity: 1, transform: 'none' }], { duration: 560, delay: 160, easing: CRISP, fill: 'backwards' })
       const from = { image: $('.chapter-photo', node), pane: $('.chapter-window', node) }
-      await present(index, { from: from.image.naturalWidth ? from : null, lifted: () => { node.style.visibility = 'hidden' } })
-      node.style.visibility = ''
-      // Phòng ảnh đã phủ kín: trang thiệp phía sau ẩn đi để điện thoại trả lại bộ nhớ của các lớp hình.
-      if (page) document.documentElement.classList.add('is-in-room')
-      busy = false
+      await transition(index, { from: from.image.naturalWidth ? from : null, lifted: () => { node.style.visibility = 'hidden' } })
     }
 
-    async function turnTo(index, way = index > at ? 'left' : 'right') {
-      if (busy || index === at) return
+    async function transition(index, options) {
       busy = true
+      stage.inert = true
+      const current = layer
+      try {
+        await present(index, options)
+        if (current === layer && page) document.documentElement.classList.add('is-in-room')
+      } catch (error) {
+        if (current === layer) leave()
+        console.warn('Không chạy được chuyển cảnh album', error)
+      } finally {
+        if (current === layer && page) {
+          panels[index].style.visibility = ''
+          stage.inert = false
+          busy = false
+          page.words.firstChild.focus({ preventScroll: true })
+          const next = pending
+          pending = null
+          if (next != null) turnTo(next)
+        }
+      }
+    }
+    function turnTo(index, way = index > at ? 'left' : 'right') {
+      if (!page || index === at) return
+      if (busy) { pending = index; return }
       music()?.cue('page')
-      await present(index, { way })
-      busy = false
+      return transition(index, { way })
     }
 
     const leave = () => Viewer.leaveLayer(layer)
     async function shut() {
-      if (!dialog.open || !page) return
+      if (!dialog.open || !layer) return
       const made = page, node = panels[at], image = $('.chapter-photo', node), pane = $('.chapter-window', node)
+      const interrupted = busy
+      layer = pending = null
       busy = true
       page = null
+      stage.inert = true
+      made?.rest(true)
       document.documentElement.classList.remove('is-in-room')
       const box = node.getBoundingClientRect()
       if (box.top < 0 || box.bottom > innerHeight) node.scrollIntoView({ block: 'center', behavior: 'instant' })
       cover.undrape()
-      if (!calm.matches) {
-        const start = Viewer.pictureIn(made.image, made.frame), silk = $('.room-silk', made.node)
-        const inView = start.frame.y + start.frame.h > innerHeight * .3 && made.frame.offsetWidth
-        const gone = { duration: 380, easing: 'ease-in-out', fill: 'forwards' }
-        for (const part of [made.words, made.gallery, $('.room-foot', made.node), $('.room-bar', dialog)]) part.animate([{ opacity: 1 }, { opacity: 0 }], { ...gone, duration: 240 })
-        part(at, false)
-        const fading = silk.animate([{ opacity: 1 }, { opacity: 0 }], { ...gone, duration: 620 })
-        if (inView) {
-          node.style.visibility = 'hidden'
-          made.frame.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 200, easing: 'ease-in', fill: 'forwards' })
-          await fly(made.image, start, Viewer.pictureIn(image, pane), { duration: 820, melted: made.frame, closing: true, corner: [0, 4], landed: () => { node.style.visibility = '' } })
-        } else {
-          made.frame.animate([{ opacity: 1 }, { opacity: 0 }], gone)
-          await done(fading)
+      try {
+        if (interrupted) {
+          // Đóng khi đang đổi chương thì bỏ cả hai lớp, không để cảnh cũ chạy lại.
+          for (const animation of dialog.getAnimations({ subtree: true })) animation.cancel()
+          for (const copy of $$('.room-flyer, .room-gleam', dialog)) copy.remove()
+          node.style.visibility = ''
+          if (!calm.matches) await done(dialog.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 180 }))
+        } else if (!calm.matches && made) {
+          const start = Viewer.pictureIn(made.image, made.frame), silk = $('.room-silk', made.node)
+          const inView = start.frame.y + start.frame.h > innerHeight * .3 && made.frame.offsetWidth
+          const gone = { duration: 380, easing: 'ease-in-out', fill: 'forwards' }
+          for (const part of [made.words, made.gallery, $('.room-foot', made.node), $('.room-bar', dialog)]) part.animate([{ opacity: 1 }, { opacity: 0 }], { ...gone, duration: 240 })
+          part(at, false)
+          const fading = silk.animate([{ opacity: 1 }, { opacity: 0 }], { ...gone, duration: 620 })
+          if (inView) {
+            node.style.visibility = 'hidden'
+            made.frame.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 200, easing: 'ease-in', fill: 'forwards' })
+            await fly(made.image, start, Viewer.pictureIn(image, pane), { duration: 820, melted: made.frame, closing: true, corner: [0, 4], landed: () => { node.style.visibility = '' } })
+          } else {
+            made.frame.animate([{ opacity: 1 }, { opacity: 0 }], gone)
+            await done(fading)
+          }
         }
+      } finally {
+        node.style.visibility = ''
+        dialog.close()
+        for (const motion of $('.room-bar', dialog).getAnimations()) motion.cancel()
+        made?.previous?.free()
+        made?.free()
+        busy = false
       }
-      dialog.close()
-      for (const motion of $('.room-bar', dialog).getAnimations()) motion.cancel()
-      made.free()
-      busy = false
     }
 
     // ---------- Thanh chương ----------
@@ -594,7 +674,10 @@ window.LoveStory = (() => {
       const button = el('button', '', chapter.title)
       button.type = 'button'
       button.addEventListener('click', () => {
-        if (index === at) page?.node.scrollTo({ top: 0, behavior: calm.matches ? 'instant' : 'smooth' })
+        if (index === at) {
+          pending = null
+          page?.node.scrollTo({ top: 0, behavior: calm.matches ? 'instant' : 'smooth' })
+        }
         else turnTo(index)
       })
       return button
@@ -607,7 +690,7 @@ window.LoveStory = (() => {
       leave()
     })
     dialog.addEventListener('close', event => {
-      if (event.target !== dialog) return
+      if (event.target !== dialog || dialog.open) return
       petals?.setPaused(false)
       window.SpaceCanvas?.cover(false)
       panels[at].focus({ preventScroll: true })

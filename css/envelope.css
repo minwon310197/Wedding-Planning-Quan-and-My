@@ -29,7 +29,7 @@
  * máy không dùng được WebGL2 thì các lớp dời theo --ex, --ey bằng CSS. inset khớp MARGIN trong js/envelope-space.js.
  */
 .envelope-space { --ex: 0; --ey: 0; position: absolute; inset: 0; }
-.space-room, .space-drape { position: absolute; inset: -5%; background: center / cover no-repeat; will-change: transform; }
+.space-room, .space-drape { position: absolute; inset: -5%; background: center / cover no-repeat; }
 .space-room { background-image: url(../assets/generated/envelope-room-tall.webp); translate: calc(var(--ex) * 1.6%) calc(var(--ey) * .5%); }
 .space-drape.is-far { background-image: url(../assets/generated/envelope-drape-far-tall.webp); }
 .space-drape.is-near { background-image: url(../assets/generated/envelope-drape-near-tall.webp); translate: calc(var(--ex) * -2.2%) calc(var(--ey) * -.6%); }
@@ -41,27 +41,16 @@
 .space-stage { position: absolute; inset: 0; width: 100%; height: 100%; }
 .envelope-space.is-live > div { visibility: hidden; }
 /* Hai cụm hoa thật ở góc trên trái và dưới phải, sát ống kính nhất. Đặt lấn ra ngoài mép để góc nhìn dời đi không lộ chân hoa. */
-.envelope-bouquet { --side: min(64vw, 60 * var(--svh), 35rem); position: absolute; width: var(--side); aspect-ratio: 1; background: center / contain no-repeat; translate: calc(var(--ex) * -14px) calc(var(--ey) * -8px); will-change: transform; }
+.envelope-bouquet { --side: min(64vw, 60 * var(--svh), 35rem); position: absolute; width: var(--side); aspect-ratio: 1; background: center / contain no-repeat; translate: calc(var(--ex) * -14px) calc(var(--ey) * -8px); }
+html:not(.is-calm) .envelope-space:not(.is-live) > :is(.space-room, .space-drape.is-near, .envelope-bouquet) { will-change: transform; }
 .envelope-bouquet.is-top { top: calc(var(--side) * -.10); left: calc(var(--side) * -.11); background-image: url(../assets/generated/envelope-bouquet-top.webp); transform-origin: 0 0; }
 .envelope-bouquet.is-bottom { --side: min(61vw, 56 * var(--svh), 33rem); right: calc(var(--side) * -.11); bottom: calc(var(--side) * -.09); background-image: url(../assets/generated/envelope-bouquet-bottom.webp); transform-origin: 100% 100%; }
-/* Tia sáng tỏa ra sau phong bì lúc nắp thư mở. Vẽ nhỏ rồi phóng lớn cho nhẹ máy, vì ánh sáng vốn đã mờ. */
-.envelope-rays {
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  width: 360px;
-  height: 360px;
-  margin: -180px;
-  opacity: 0;
-  background: repeating-conic-gradient(from 8deg, rgba(255, 253, 246, 0) 0 7deg, rgba(255, 253, 246, .95) 11deg 13deg, rgba(255, 253, 246, 0) 19deg 26deg);
-  -webkit-mask: radial-gradient(circle, #000 12%, rgba(0, 0, 0, .4) 38%, transparent 68%);
-  mask: radial-gradient(circle, #000 12%, rgba(0, 0, 0, .4) 38%, transparent 68%);
-}
 
 .envelope-stage {
   position: relative;
   z-index: 1;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   align-content: center;
   justify-items: center;
   gap: clamp(1rem, 3.2 * var(--svh), 2rem);
@@ -72,6 +61,7 @@
 }
 .envelope-heading { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: center; width: 100%; container-type: inline-size; gap: clamp(.2rem, .8 * var(--svh), .5rem); }
 .guest-line {
+  overflow-wrap: anywhere;
   /* Đứng lọt trong khung chỉ vàng; tên dài thì xuống hai hàng cân nhau. */
   max-width: min(27rem, 100vw - 5rem);
   margin-bottom: .35rem;
@@ -150,7 +140,7 @@
 /* Ánh nhũ lướt qua lớp lót lụa ngay khi nắp vừa mở hẳn. */
 .flap-sheen, .card-sheen { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
 .flap-sheen { -webkit-mask: url(../assets/generated/envelope-flapback.webp) center / 100% 100% no-repeat; mask: url(../assets/generated/envelope-flapback.webp) center / 100% 100% no-repeat; }
-.flap-sheen i, .card-sheen i { inset: -20% auto -20% 0; width: 46%; background: linear-gradient(90deg, transparent, rgba(255, 248, 226, .3) 25%, rgba(255, 248, 226, .9) 50%, rgba(255, 248, 226, .3) 75%, transparent); transform: translateX(-140%) skewX(-16deg); }
+.flap-sheen i, .card-sheen i { opacity: .26; inset: -20% auto -20% 0; width: 46%; background: linear-gradient(90deg, transparent, rgba(255, 248, 226, .3) 25%, rgba(255, 248, 226, .9) 50%, rgba(255, 248, 226, .3) 75%, transparent); transform: translateX(-140%) skewX(-16deg); }
 .card-sheen { z-index: 2; border-radius: inherit; }
 /* Lưng dấu sáp ló ra trên chóp nắp, vì dấu vẫn dính nguyên trên giấy. */
 .seal-back {
@@ -171,7 +161,7 @@
 /* Nhành hoa cài dưới dấu sáp. */
 .envelope-sprig { --up: .018; z-index: 7; top: 29%; left: 33.5%; width: 36%; aspect-ratio: 480 / 525; background: url(../assets/generated/envelope-sprig.webp) center / contain no-repeat; filter: drop-shadow(0 calc(var(--w) * .012) calc(var(--w) * .01) rgba(30, 46, 74, .36)); pointer-events: none; }
 /* Mỗi món nằm cao hơn mặt giấy --up lần bề rộng phong bì, nên góc nhìn dời thì chúng tách khỏi nhau như vật thật. */
-.envelope-sprig, .bow-loop, .bow-tail, .seal-glow, .seal-ring, .wax-seal { translate: calc(var(--ex) * var(--w) * var(--up) * -1) calc(var(--ey) * var(--w) * var(--up) * -1); }
+.envelope-sprig, .bow-loop, .bow-tail, .seal-glow, .wax-seal { translate: calc(var(--ex) * var(--w) * var(--up) * -1) calc(var(--ey) * var(--w) * var(--up) * -1); }
 
 /* ---------- Nơ lụa ---------- */
 .ribbon { z-index: 7; inset: 0; pointer-events: none; }
@@ -246,7 +236,7 @@
 }
 /* Ảnh cổng tan mép theo đúng khung .is-gate .hero-frame trong css/invitation.css. */
 .card-photo.is-gate { -webkit-mask: none; mask: none; }
-@media (max-width: 720px) {
+@media (max-width: 559px), (max-width: 720px) and (min-height: 481px) {
   .card-photo.is-gate {
     -webkit-mask: linear-gradient(180deg, #000 82%, rgba(0, 0, 0, .88) 86%, rgba(0, 0, 0, .42) 89.5%, rgba(0, 0, 0, .12) 92.5%, transparent 96%), linear-gradient(90deg, transparent, rgba(0, 0, 0, .5) 4%, #000 9%, #000 91%, rgba(0, 0, 0, .5) 96%, transparent);
     -webkit-mask-composite: source-in;
@@ -287,7 +277,7 @@
 @keyframes glint { 0%, 46% { transform: translateX(-130%) skewX(-14deg); } 100% { transform: translateX(330%) skewX(-14deg); } }
 
 /* ---------- Con dấu sáp ---------- */
-.seal-glow, .seal-ring, .wax-seal {
+.seal-glow, .wax-seal {
   --s: calc(var(--w) * .205);
   --up: .032;
   left: 50%;
@@ -307,7 +297,6 @@
   0%, 100% { opacity: .2; transform: scale(1.02); }
   50% { opacity: .9; transform: scale(1.34); }
 }
-.seal-ring { z-index: 8; border: 1.5px solid #dcc49c; opacity: 0; pointer-events: none; }
 .wax-seal {
   z-index: 9;
   padding: 0;
@@ -325,8 +314,8 @@
 .wax-seal:disabled { cursor: progress; }
 .wax-seal:focus-visible { outline-offset: 4px; border-radius: 50%; }
 
-.envelope-actions { display: grid; justify-items: center; gap: .55rem; }
-.btn-open { min-width: 14.5rem; }
+.envelope-actions { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: center; gap: .55rem; width: 100%; }
+.btn-open { min-width: min(100%, 14.5rem); max-width: 100%; }
 .btn-open[disabled] { opacity: .82; }
 .btn-open::after { animation: open-shine 4.6s 2.4s var(--ease-soft) infinite; }
 @keyframes open-shine { 0%, 55% { transform: translateX(-160%) skewX(-16deg); } 100% { transform: translateX(330%) skewX(-16deg); } }
@@ -340,6 +329,7 @@
 .envelope-screen.is-opening { overflow: hidden; touch-action: none; }
 .is-calling .seal-glow { animation-duration: .9s; }
 .is-opening :is(.envelope, .seal-glow) { animation-play-state: paused; }
+.is-opening .btn-open::after { animation-play-state: paused; }
 .is-opening .envelope-glint { display: none; }
 .is-opening .envelope-actions { pointer-events: none; }
 
@@ -351,7 +341,8 @@
   .envelope { --w: min(80vw, 41 * var(--svh)); }
   .envelope-heading:has(.guest-line:not([hidden])) .envelope-title { font-size: min(10.6cqi, 5.6 * var(--svh)); }
   .envelope-heading:has(.guest-line:not([hidden])) + .envelope { --w: min(76vw, 36 * var(--svh)); }
-  .guest-line { margin-bottom: 0; padding: .2rem 1.2rem; font-size: 1.02rem; text-wrap: balance; }
+  .guest-line { max-width: 100%; margin-bottom: 0; padding: .2rem .65rem; font-size: min(1.02rem, 5.3vw); line-height: 1.28; }
+  .envelope-stage:has(.guest-line:not([hidden])) { gap: min(.75rem, 2 * var(--svh)); padding-block: max(.45rem, env(safe-area-inset-top)) max(.45rem, env(safe-area-inset-bottom)); }
   .envelope-stage { padding-block: .8rem; }
   .envelope-bouquet.is-top { --side: min(41vw, 42 * var(--svh)); }
   .envelope-bouquet.is-bottom { --side: min(41vw, 42 * var(--svh)); }
@@ -361,8 +352,7 @@
   .envelope-heading { grid-row: 1; }
   .envelope-title { font-size: min(10.6cqi, 9.5 * var(--svh), 3.6rem); }
   .envelope { --w: min(42vw, 84 * var(--svh), 34rem); grid-column: 2; grid-row: 1 / span 2; align-self: center; }
-  .envelope-actions { grid-column: 1; grid-row: 2; width: 100%; }
-  .btn-open { min-width: min(100%, 14.5rem); }
+  .envelope-actions { grid-column: 1; grid-row: 2; }
   .envelope-bouquet.is-top { --side: min(20vw, 42 * var(--svh)); }
   .envelope-bouquet.is-bottom { --side: min(23vw, 48 * var(--svh)); }
 }

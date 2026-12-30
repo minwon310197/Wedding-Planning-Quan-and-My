@@ -17,8 +17,8 @@
 .chapter:nth-child(even)::after { background: linear-gradient(270deg, transparent 35%, rgba(26, 37, 60, .5)); }
 /* Chỉ vàng viền mặt cánh. */
 .chapter::before { content: ""; position: absolute; inset: 7px; z-index: 1; border: 1px solid rgba(246, 226, 180, .62); border-radius: 2px; pointer-events: none; }
-.chapter-words { position: absolute; inset: auto 0 0; z-index: 2; display: grid; gap: .1rem; padding: 1.15rem; }
-.chapter-title { font: 500 clamp(1.62rem, 6.6vw, 2.1rem)/1.1 var(--font-serif); letter-spacing: -.005em; }
+.chapter-words { position: absolute; inset: auto 0 0; z-index: 2; display: grid; container-type: inline-size; gap: .1rem; padding: 1.15rem; }
+.chapter-title { min-width: 0; overflow-wrap: anywhere; font: 500 min(19cqi, 2.1rem)/1.1 var(--font-serif); letter-spacing: -.005em; }
 /* Mũi tên mảnh dưới tên chương. */
 .chapter-more { display: flex; align-items: center; height: 1.2rem; color: #f3dfb2; }
 .chapter-more::before { content: ""; width: 1.4rem; height: 1px; margin-right: -.3rem; background: linear-gradient(90deg, transparent, currentColor 45%); }
@@ -28,14 +28,14 @@ button.chapter { cursor: pointer; }
 .chapter:focus-visible { outline: 2px solid var(--rose); outline-offset: 4px; }
 .chapter:active .chapter-more { transform: translateX(4px); }
 @media (max-width: 359px) {
-  .chapter-words { padding: .95rem .9rem; }
+  .chapter-words { padding: .95rem min(.9rem, 3.5vw); }
 }
 @media (min-width: 640px) {
   .chapters { --across: 4; --fold: 7deg; width: 100%; perspective: 1900px; }
   .chapter { aspect-ratio: 1 / 1.92; max-height: max(21rem, 72vh); }
   .chapter::before { inset: 10px; }
-  .chapter-words { padding: clamp(1.2rem, 2vw, 1.9rem); }
-  .chapter-title { font-size: clamp(1.5rem, 2.7vw, 2.5rem); }
+  .chapter-words { padding: min(2.5vw, 1.9rem); }
+  .chapter-title { font-size: min(19cqi, 2.5rem); }
 }
 @media (min-width: 640px) and (max-height: 520px) {
   .chapter { aspect-ratio: 1 / 1.35; max-height: none; }
@@ -76,12 +76,18 @@ button.chapter { cursor: pointer; }
 .room-gleam[data-way="right"] { --turn: 90deg; inset: 0 calc(var(--band) * -1) 0 auto; width: var(--band); }
 
 .room-bar { --bar: 3.75rem; position: absolute; inset: 0 0 auto; z-index: 5; display: flex; align-items: center; height: calc(var(--bar) + env(safe-area-inset-top)); padding: env(safe-area-inset-top) .6rem 0 1rem; background: linear-gradient(180deg, rgba(255, 252, 249, .97) 72%, rgba(255, 252, 249, .86)); box-shadow: 0 1px 0 rgba(216, 194, 157, .5); touch-action: none; }
-.room-nav { position: relative; display: flex; flex: 1; justify-content: space-between; align-self: stretch; max-width: 40rem; margin-inline: auto; }
+.room-nav { position: relative; display: flex; flex: 1; min-width: 0; justify-content: space-between; align-self: stretch; max-width: 40rem; margin-inline: auto; overflow-x: auto; scrollbar-width: none; touch-action: pan-x; }
+.room-nav button { flex-shrink: 0; }
+@media (max-width: 420px) {
+  .room .room-bar { padding-inline: 8px 4px; }
+  .room .room-close { margin-left: 2px; }
+  .room .room-nav button { padding-inline: 3px; font-size: clamp(14px, 4.3vw, 18px); }
+}
 .room-nav button { position: relative; min-width: 0; padding: 0 .15rem; border: 0; background: none; color: var(--ink-soft); font: 500 clamp(.82rem, 4.15vw, 1.3rem)/1 var(--font-serif); white-space: nowrap; transition: color .4s; }
 .room-nav button[aria-current] { color: var(--rose); }
 @media (hover: hover) and (pointer: fine) { .room-nav button:hover { color: var(--rose); } }
 /* Sợi chỉ vàng chạy tới chương đang xem, đầu sợi là một giọt sáng. */
-.room-thread { position: absolute; inset: auto 0 -1px; height: 1px; pointer-events: none; }
+.room-thread { position: absolute; inset: auto 0 5px; height: 1px; pointer-events: none; }
 .room-thread::before { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, rgba(201, 160, 87, .2), #c9a057); transform-origin: 0 50%; clip-path: inset(0 calc(100% - var(--at, 0px)) 0 0); transition: clip-path .9s var(--ease-silk); }
 .room-thread::after { content: ""; position: absolute; top: 50%; left: 0; width: 9px; height: 9px; margin: -4.5px; border-radius: 50%; background: radial-gradient(circle at 40% 35%, #fff6dc, #d9b26a 60%, #b98d43); box-shadow: 0 0 0 3px rgba(255, 252, 249, .95), 0 0 12px 3px rgba(226, 184, 104, .55); transform: translateX(var(--at, 0px)); transition: transform .9s var(--ease-silk); }
 .room-close { display: grid; flex: 0 0 48px; place-items: center; height: 48px; margin-left: .5rem; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--ink); }

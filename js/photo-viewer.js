@@ -13,8 +13,8 @@ window.PhotoViewer = (() => {
   const $ = (selector, root = document) => root.querySelector(selector)
   const calm = window.MotionChoice
   const quiet = window.matchMedia('(prefers-reduced-motion: reduce)')
+  const stillMotion = () => calm.matches || quiet.matches
   const CRISP = 'cubic-bezier(.22,1,.36,1)'
-  const done = motion => motion.finished.catch(() => {})
 
   // ---------- Chỗ của tấm ảnh trong khung ----------
   /* Khung đang cắt tấm ảnh (frame) và chỗ của trọn tấm ảnh nếu không bị cắt (picture), theo object-fit: cover và object-position. */
@@ -76,13 +76,15 @@ window.PhotoViewer = (() => {
   })
 
   function create({ source, music, onToggle }) {
+    const { waitForMotions } = calm
     const dialog = $('#lightbox'), stage = $('#lightboxStage'), veil = $('.lightbox-veil', dialog)
     const caption = $('#lightboxCaption'), count = $('#lightboxCount'), status = $('#lightboxStatus'), film = $('#lightboxFilm')
     const arrows = [$('#lightboxPrev'), $('#lightboxNext')]
     // Hai lớp ảnh thay phiên nhau: một ảnh đang xem, một ảnh đang vào.
     let [image, incoming] = dialog.querySelectorAll('img.lightbox-photo')
     let items = [], index = 0, tileAt = () => null, trigger = null, layer = null
-    let drag = null, moving = false, closing = false, resume = false
+    let drag = null, swap = null, opening = null, returning = [], closing = false, resume = false
+    const warmed = new Set()
 
     const GAP = 48, NEAR = 5
     // Phần phóng to của ảnh đang xem: cỡ và quãng dời khỏi giữa màn hình. fingers là các ngón đang chạm.
@@ -90,9 +92,9 @@ window.PhotoViewer = (() => {
     const fingers = new Map()
     const around = at => (at + items.length) % items.length
 
-    // Vừa đổi nguồn thì node có thể chưa có kích thước, nên đo từ ảnh đã tải xong (loaded).
-    function fit(node, loaded = node) {
-      const ratio = loaded.naturalWidth / loaded.naturalHeight || .8
+    // Giữ tỉ lệ ảnh đã tải trong ticket để đổi kích thước cả khi đang thay nguồn.
+    function fit(node, ratio = node.ticket?.ratio) {
+      if (!ratio) return
       const width = Math.min(stage.clientWidth, stage.clientHeight * ratio, 1200)
       node.style.width = width + 'px'
       node.style.height = width / ratio + 'px'
@@ -100,34 +102,50 @@ window.PhotoViewer = (() => {
 
     /* Hiện ảnh nhỏ đã có sẵn ngay lập tức, rồi thay bằng ảnh nét khi giải mã xong. */
     async function load(node, at) {
-      const item = items[at], ticket = node.ticket = {}
-      const current = () => node.ticket === ticket && dialog.open
-      const thumb = $('img', tileAt(at) ?? undefined)
-      const instant = tileAt(at) && thumb?.complete && thumb.naturalWidth ? thumb.currentSrc || thumb.src : ''
+      const item = items[at], ticket = node.ticket = { at, ratio: item.ratio || .8, pending: true }
+      const current = () => node.ticket === ticket && dialog.open && !closing
+      const tile = tileAt(at), thumb = tile && $('img', tile)
+      const instant = thumb?.complete && thumb.naturalWidth ? thumb.currentSrc || thumb.src : ''
       node.alt = item.caption
       node.hidden = !instant
       if (instant) {
         node.src = instant
-        fit(node, thumb)
-      }
-      if (node === image) status.hidden = Boolean(instant)
-      status.textContent = 'Đang tải ảnh…'
+        ticket.ratio = thumb.naturalWidth / thumb.naturalHeight
+      } else node.removeAttribute('src')
+      fit(node)
+      if (node === image) updateStatus()
       try {
-        const src = await source(item, false), full = new Image()
-        full.src = src
-        await full.decode()
+        const src = await source(item, false)
         if (!current()) return
-        node.src = src
+        if (src !== instant) {
+          const loaded = new Image()
+          loaded.src = src
+          await loaded.decode()
+          if (!current()) return
+          node.src = src
+          ticket.ratio = loaded.naturalWidth / loaded.naturalHeight || ticket.ratio
+        }
         node.hidden = false
-        fit(node, full)
-        if (node !== image) return
-        status.hidden = true
-        if (!film.hidden) fitFilm()
       } catch {
-        if (!current() || node !== image || instant) return
-        status.textContent = 'Chưa tải được ảnh này.'
-        status.hidden = false
+        if (!current()) return
       }
+      ticket.pending = false
+      fit(node)
+      if (node !== image) return
+      updateStatus()
+      if (!film.hidden) fitFilm()
+      else roll()
+    }
+
+    function updateStatus() {
+      status.hidden = !image.hidden
+      if (image.hidden) status.textContent = image.ticket?.pending ? 'Đang tải ảnh…' : 'Chưa tải được ảnh này.'
+    }
+
+    function clearImage(node) {
+      node.ticket = null
+      node.hidden = true
+      node.removeAttribute('src')
     }
 
     /* Chỉ hiện chú thích do cô dâu chú rể tự viết; mô tả có sẵn dành cho trình đọc màn hình. */
@@ -136,7 +154,19 @@ window.PhotoViewer = (() => {
       count.textContent = at + 1 + ' / ' + items.length
     }
     function preload() {
-      for (const step of [1, -1]) source(items[around(index + step)], false).then(src => { new Image().src = src }).catch(() => {})
+      if (items.length < 2 || navigator.connection?.saveData) return
+      const session = layer
+      for (const step of [1, -1]) {
+        const item = items[around(index + step)]
+        if (warmed.has(item)) continue
+        warmed.add(item)
+        source(item, false).then(src => {
+          if (layer !== session || closing || !dialog.open) return
+          const neighbor = new Image()
+          neighbor.fetchPriority = 'low'
+          neighbor.src = src
+        }).catch(() => {})
+      }
     }
 
     // ---------- Phim ----------
@@ -146,8 +176,9 @@ window.PhotoViewer = (() => {
     }
     function roll() {
       const item = items[index]
-      if (!item.video || !dialog.open || closing) return
-      film.poster = image.src
+      if (!item?.video || !dialog.open || closing || opening || swap || drag?.axis && !drag.done || pinch || zoom.size !== 1 || !film.hidden) return
+      if (image.hidden && image.ticket?.pending) return
+      if (!image.hidden) film.poster = image.currentSrc || image.src
       film.controls = Boolean(item.sound)
       film.muted = !item.sound
       film.loop = !item.sound
@@ -166,6 +197,7 @@ window.PhotoViewer = (() => {
       film.pause()
       film.hidden = true
       film.removeAttribute('src')
+      film.removeAttribute('poster')
       film.load()
       if (resume) music()?.play()
       resume = false
@@ -189,11 +221,11 @@ window.PhotoViewer = (() => {
     }
 
     function open(list, at, options) {
+      if (dialog.open || closing || !list[at]) return
       items = list
       index = at
       tileAt = options.tileAt
       trigger = tileAt(at)
-      closing = false
       dialog.showModal()
       layer = enterLayer(shut)
       onToggle?.(true)
@@ -202,18 +234,40 @@ window.PhotoViewer = (() => {
       label(at)
       incoming.hidden = true
       load(image, at)
-      preload()
-      if (calm.matches) return roll()
-      const start = !image.hidden && trigger && tileFrame(trigger)
-      veil.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 260, easing: 'ease-out' })
-      caption.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 240, delay: 140, fill: 'backwards' })
-      if (!start) return roll()
-      const tile = trigger
-      tile.classList.add('is-lifted')
-      done(image.animate([start, full], { duration: 520, easing: CRISP })).then(() => {
-        tile.classList.remove('is-lifted')
+      if (stillMotion()) {
         roll()
+        preload()
+        return
+      }
+      const start = !image.hidden && trigger && tileFrame(trigger)
+      const motions = [
+        veil.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 260, easing: 'ease-out' }),
+        caption.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 240, delay: 140, fill: 'backwards' })
+      ]
+      const tile = start ? trigger : null
+      if (tile) {
+        tile.classList.add('is-lifted')
+        motions.push(image.animate([start, full], { duration: 520, easing: CRISP }))
+      }
+      opening = { motions, tile }
+      waitForMotions(motions).then(() => {
+        if (opening?.motions !== motions) return
+        cancelOpening()
+        roll()
+        preload()
       })
+    }
+
+    function cancelOpening() {
+      if (!opening) return
+      for (const motion of opening.motions) motion.cancel()
+      opening.tile?.classList.remove('is-lifted')
+      opening = null
+    }
+
+    function cancelReturning() {
+      for (const motion of returning) motion.cancel()
+      returning = []
     }
 
     async function shut() {
@@ -221,29 +275,39 @@ window.PhotoViewer = (() => {
       closing = true
       cutFilm()
       const tile = tileAt(index)
+      const { transform, transformOrigin, clipPath } = getComputedStyle(image)
+      const veilOpacity = getComputedStyle(veil).opacity
+      cancelOpening()
+      cancelReturning()
+      if (swap) {
+        for (const motion of swap) motion.cancel()
+        swap = null
+        label(index)
+      }
+      incoming.hidden = true
+      easing?.cancel()
       if (tile) {
         trigger = tile
         const box = tile.getBoundingClientRect()
         // Tấm đang xem có thể nằm ngoài màn hình vì khách đã xem đi xa: đưa ô của nó vào giữa trước khi ảnh bay về.
         if (box.bottom < 80 || box.top > innerHeight - 80) tile.scrollIntoView({ block: 'center', behavior: 'instant' })
       }
-      if (!calm.matches && !image.hidden) {
-        const current = getComputedStyle(image).transform
+      if (!stillMotion() && !image.hidden) {
         image.style.transform = ''
         const end = tile && tile.offsetParent && tileFrame(tile)
         const fade = { duration: 320, easing: 'ease-in', fill: 'forwards' }
-        const box = image.getBoundingClientRect()
-        const matrix = new DOMMatrixReadOnly(current === 'none' ? '' : current)
-        const held = { ...full, transform: 'translate(' + (matrix.e + box.width * (1 - matrix.a) / 2) + 'px,' +
-          (matrix.f + box.height * (1 - matrix.a) / 2) + 'px) scale(' + matrix.a + ')' }
+        const matrix = new DOMMatrixReadOnly(transform === 'none' ? '' : transform)
+        const [x, y] = transformOrigin.split(' ').map(parseFloat)
+        const held = { ...full, clipPath: clipPath === 'none' ? full.clipPath : clipPath,
+          transform: 'translate(' + (matrix.e + x * (1 - matrix.a)) + 'px,' + (matrix.f + y * (1 - matrix.a)) + 'px) scale(' + matrix.a + ')' }
         const motions = [
-          veil.animate([{ opacity: getComputedStyle(veil).opacity }, { opacity: 0 }], fade),
+          veil.animate([{ opacity: veilOpacity }, { opacity: 0 }], fade),
           caption.animate([{ opacity: 1 }, { opacity: 0 }], { ...fade, duration: 160 }),
           image.animate(end ? [held, end] : [{ ...held, opacity: 1 }, { ...held, opacity: 0 }],
             { duration: 440, easing: 'cubic-bezier(.3,.7,.2,1)', fill: 'forwards' })
         ]
         if (end) tile.classList.add('is-lifted')
-        await Promise.all(motions.map(done))
+        await waitForMotions(motions)
         dialog.close()
         for (const motion of motions) motion.cancel()
         tile?.classList.remove('is-lifted')
@@ -257,6 +321,7 @@ window.PhotoViewer = (() => {
       pinch = pan = null
       easing?.cancel()
       dialog.classList.remove('is-close-up')
+      stage.classList.remove('is-dragging')
       veil.style.opacity = ''
       incoming.hidden = true
     }
@@ -266,41 +331,38 @@ window.PhotoViewer = (() => {
      * Vuốt: hai ảnh trượt tiếp từ vị trí ngón tay đang giữ, rồi dừng đúng giữa.
      */
     async function show(step, from = 0, speed = 0) {
-      if (moving || closing || items.length < 2) return
+      if (swap || opening || closing || drag && !drag.done || items.length < 2) return
+      cancelReturning()
       if (zoom.size > 1) reset()
-      moving = true
       cutFilm()
       const distance = stage.clientWidth + GAP, next = around(index + step)
-      if (!from || Number(incoming.dataset.index) !== next) {
-        incoming.dataset.index = next
-        load(incoming, next)
-      }
+      if (incoming.ticket?.at !== next || incoming.hidden && !incoming.ticket.pending) load(incoming, next)
       const at = (x, opacity = 1) => ({ transform: 'translateX(' + x + 'px)', opacity })
       const swiping = Boolean(from)
       const slide = { duration: Math.max(180, Math.min(320, (distance - Math.abs(from)) / Math.max(Math.abs(speed), 2.2))), easing: CRISP, fill: 'both' }
-      const motions = calm.matches || quiet.matches && !swiping ? [
-        image.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 1, fill: 'both' }),
-        incoming.animate([{ opacity: 1 }, { opacity: 1 }], { duration: 1, fill: 'both' })
-      ] : swiping ? [
+      const motions = stillMotion() ? [] : swiping ? [
         image.animate([at(from), at(-step * distance)], slide),
         incoming.animate([at(step * distance + from), at(0)], slide)
       ] : [
         image.animate([at(0), at(-step * 14, 0)], { duration: 150, easing: 'ease-in', fill: 'both' }),
         incoming.animate([at(step * 14, 0), at(0)], { duration: 300, delay: 90, easing: CRISP, fill: 'both' })
       ]
-      index = next
+      swap = motions
       label(next)
-      if (!calm.matches) caption.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 240, easing: 'ease-out' })
-      await Promise.all(motions.map(done))
+      if (!stillMotion()) motions.push(caption.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 240, easing: 'ease-out' }))
+      await waitForMotions(motions)
+      if (swap !== motions) return
+      index = next
       ;[image, incoming] = [incoming, image]
       image.id = 'lightboxImage'
       incoming.removeAttribute('id')
       image.removeAttribute('aria-hidden')
       incoming.setAttribute('aria-hidden', 'true')
       reset()
+      clearImage(incoming)
       for (const motion of motions) motion.cancel()
-      status.hidden = !image.hidden
-      moving = false
+      updateStatus()
+      swap = null
       preload()
       roll()
     }
@@ -326,9 +388,10 @@ window.PhotoViewer = (() => {
       close()
     })
     addEventListener('resize', () => {
-      if (!dialog.open || image.hidden) return
+      if (!dialog.open || closing) return
       if (zoom.size > 1) reset()
       fit(image)
+      fit(incoming)
       if (!film.hidden) fitFilm()
     }, { passive: true })
     holdPage(dialog)
@@ -360,11 +423,13 @@ window.PhotoViewer = (() => {
     }
     function glideTo(next) {
       const start = pose(zoom)
+      easing?.cancel()
       place(next)
-      easing = image.animate([{ transform: start }, { transform: pose(next) }], { duration: calm.matches ? 1 : 280, easing: CRISP })
+      const motion = easing = stillMotion() ? null : image.animate([{ transform: start }, { transform: pose(next) }], { duration: 280, easing: CRISP })
       if (next.size > 1) return
       image.style.transform = ''
-      roll()
+      if (motion) waitForMotions([motion]).then(() => { if (easing === motion) roll() })
+      else roll()
     }
     function settle() {
       glideTo(zoom.size < 1.08 ? { size: 1, x: 0, y: 0 } : within(zoom))
@@ -378,15 +443,14 @@ window.PhotoViewer = (() => {
       if (drag) drag.done = true
       drag = pan = tap = null
       stage.classList.remove('is-dragging')
-      incoming.ticket = null
-      delete incoming.dataset.index
-      incoming.hidden = true
+      clearImage(incoming)
+      image.style.transform = zoom.size === 1 ? '' : pose(zoom)
       incoming.style.transform = veil.style.opacity = ''
       cutFilm()
       easing?.cancel()
       pinch = { ...grip(), from: zoom }
     }
-    const usable = event => !(moving || closing || image.hidden || zoomed() || event.target === film && film.controls)
+    const usable = event => !(swap || opening || returning.length || closing || image.hidden || zoomed() || event.target === film && film.controls)
     stage.addEventListener('pointerdown', event => {
       if (event.pointerType === 'mouse' && event.button !== 0 || !usable(event)) return
       fingers.set(event.pointerId, { x: event.clientX, y: event.clientY })
@@ -426,9 +490,11 @@ window.PhotoViewer = (() => {
       if (event.type !== 'pointerup' || !still || drag?.moved || performance.now() - pinched < 400) return
       // Chạm hai lần liền nhau: phóng to vào đúng chỗ chạm, chạm hai lần nữa thì thu về.
       const at = [event.clientX, event.clientY]
+      const { left, right, top, bottom } = image.getBoundingClientRect()
+      if (at[0] < left || at[0] > right || at[1] < top || at[1] > bottom) return
       if (tap && event.timeStamp - tap.time < 320 && Math.hypot(at[0] - tap.x, at[1] - tap.y) < 30) {
         tap = null
-        if (moving || closing) return
+        if (swap || closing) return
         cutFilm()
         glideTo(zoom.size > 1 ? { size: 1, x: 0, y: 0 } : within(under(zoom, 2.5, at, at)))
       } else tap = { x: at[0], y: at[1], time: event.timeStamp }
@@ -437,14 +503,13 @@ window.PhotoViewer = (() => {
 
     // ---------- Vuốt ----------
     stage.addEventListener('pointerdown', event => {
-      if (!event.isPrimary || event.button !== 0 || moving || closing || zoomed() || zoom.size > 1 || pinch) return
-      // Phim có thanh điều khiển thì chạm vào phim là để tua, dừng hoặc chỉnh tiếng.
-      if (event.target === film && film.controls) return
-      drag = { id: event.pointerId, x: event.clientX, y: event.clientY, axis: '', dx: 0, dy: 0, moved: false, trail: [] }
+      if (!event.isPrimary || event.button !== 0 || !usable(event) || zoom.size > 1 || pinch) return
+      drag = { id: event.pointerId, x: event.clientX, y: event.clientY, axis: '', dx: 0, dy: 0,
+        distance: stage.clientWidth + GAP, moved: false, trail: [[event.timeStamp, 0, 0]] }
       stage.setPointerCapture(event.pointerId)
     })
     stage.addEventListener('pointermove', event => {
-      if (drag?.id !== event.pointerId || drag.done) return
+      if (drag?.id !== event.pointerId || drag.done || closing) return
       drag.dx = event.clientX - drag.x
       drag.dy = event.clientY - drag.y
       drag.trail.push([event.timeStamp, drag.dx, drag.dy])
@@ -457,17 +522,16 @@ window.PhotoViewer = (() => {
         // Tay kéo tấm ảnh bìa của phim, nên phim tạm rời chỗ.
         cutFilm()
       }
-      if (calm.matches) return
+      if (stillMotion()) return
       if (drag.axis === 'x') {
         if (items.length < 2) return
         const step = drag.dx < 0 ? 1 : -1, next = around(index + step)
         if (drag.step !== step) {
           drag.step = step
-          incoming.dataset.index = next
-          load(incoming, next)
+          if (incoming.ticket?.at !== next) load(incoming, next)
         }
         image.style.transform = 'translateX(' + drag.dx + 'px)'
-        incoming.style.transform = 'translateX(' + (step * (stage.clientWidth + GAP) + drag.dx) + 'px)'
+        incoming.style.transform = 'translateX(' + (step * drag.distance + drag.dx) + 'px)'
       } else {
         const pull = Math.max(0, drag.dy)
         image.style.transform = 'translate(' + drag.dx * .5 + 'px,' + (drag.dy > 0 ? pull : drag.dy * .25) + 'px) scale(' + (1 - Math.min(.28, pull / 1400)) + ')'
@@ -481,39 +545,60 @@ window.PhotoViewer = (() => {
       stage.classList.remove('is-dragging')
       // Giữ lại cờ moved tới hết sự kiện click ngay sau đó.
       setTimeout(() => { if (drag === held) drag = null })
-      if (!held.axis) return
+      if (!held.axis || closing) return
       const [first, final] = [held.trail[0], held.trail.at(-1)]
       // Kéo nhanh rồi giữ yên không phải là một cú hất khi nhấc tay.
       const time = event.timeStamp - final[0] > 80 ? Infinity : Math.max(1, event.timeStamp - first[0])
       const cancelled = event.type !== 'pointerup'
       if (held.axis === 'x') {
         const speed = (final[1] - first[1]) / time
-        const far = Math.abs(held.dx) > stage.clientWidth * .24
+        const far = Math.abs(held.dx) > (held.distance - GAP) * .24
         const flick = Math.abs(speed) > .4 && Math.sign(speed) === Math.sign(held.dx) && Math.abs(held.dx) > 24
-        if (!cancelled && (far || flick) && items.length > 1) return show(held.dx < 0 ? 1 : -1, calm.matches ? 0 : held.dx, speed)
+        if (!cancelled && (far || flick) && items.length > 1) return show(held.dx < 0 ? 1 : -1, stillMotion() ? 0 : held.dx, speed)
       } else if (!cancelled && (held.dy > 120 || held.dy > 40 && (final[2] - first[2]) / time > .55)) return close()
       const back = { duration: 320, easing: CRISP }
+      const motions = []
       for (const node of [image, incoming]) {
         if (!node.style.transform) continue
         const start = node.style.transform
-        const rest = node === image ? 'none' : 'translateX(' + (held.step ?? 1) * (stage.clientWidth + GAP) + 'px)'
-        node.animate([{ transform: start }, { transform: rest }], back)
+        const rest = node === image ? 'none' : 'translateX(' + held.step * held.distance + 'px)'
+        motions.push(node.animate([{ transform: start }, { transform: rest }], back))
         node.style.transform = node === image ? '' : rest
       }
+      if (veil.style.opacity) motions.push(veil.animate([{ opacity: veil.style.opacity }, { opacity: 1 }], back))
       veil.style.opacity = ''
-      roll()
+      returning = motions
+      waitForMotions(motions).then(() => {
+        if (returning !== motions) return
+        returning = []
+        clearImage(incoming)
+        incoming.style.transform = ''
+        roll()
+      })
     }
     for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) stage.addEventListener(type, release)
 
     dialog.addEventListener('close', () => {
       drag = tap = null
       fingers.clear()
-      moving = false
-      image.ticket = incoming.ticket = null
+      cancelOpening()
+      cancelReturning()
+      for (const motion of swap ?? []) motion.cancel()
+      swap = null
+      clearImage(image)
+      clearImage(incoming)
       cutFilm()
       reset()
+      warmed.clear()
+      items = []
+      tileAt = () => null
+      const parentStillOpen = layers.length === layer?.depth - 1
+      layer = null
+      closing = false
+      pinched = -Infinity
       onToggle?.(false)
-      trigger?.focus({ preventScroll: true })
+      if (parentStillOpen && trigger?.isConnected) trigger.focus({ preventScroll: true })
+      trigger = null
     })
 
     return Object.freeze({ open, close })

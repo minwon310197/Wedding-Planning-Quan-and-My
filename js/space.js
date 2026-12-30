@@ -321,14 +321,21 @@ void main() {
       image.loading = 'eager'
       await image.decode()
       const map = MAPS[(image.currentSrc || image.src).split('/').pop().split('?')[0]]
-      if (!map) return false
+      if (!map || space.gone) return false
       const canvas = document.createElement('canvas')
-      const url = image.currentSrc || image.src, [photo, depth] = await Promise.all([sheet(url, 2048), sheet(map)])
-      if (space.gone) return false
       const gl = canvas.getContext('webgl2', { alpha: false, antialias: false, depth: false, powerPreference: 'low-power', failIfMajorPerformanceCaveat: true })
       if (!gl) return false
+      const url = image.currentSrc || image.src
       const made = program(gl, VERTEX, FRAGMENT)
-      if (!await linked(gl, made)) return false
+      const [ok, photo, depth] = await Promise.all([
+        linked(gl, made).catch(() => false), sheet(url, 2048).catch(() => null), sheet(map).catch(() => null)
+      ])
+      if (!ok || !photo || !depth || space.gone || gl.isContextLost()) {
+        photo?.close?.()
+        depth?.close?.()
+        gl.getExtension('WEBGL_lose_context')?.loseContext()
+        return false
+      }
       gl.useProgram(made)
       gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer())
       gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW)
@@ -372,7 +379,10 @@ void main() {
         },
         async fill(valid) {
           const bitmaps = await Promise.all([sheet(url, 2048), sheet(map)])
-          if (!valid() || !space.gl) return true
+          if (!valid() || !space.gl) {
+            for (const bitmap of bitmaps) bitmap.close?.()
+            return true
+          }
           lay(...bitmaps)
           space.asleep = false
           if (space.stale) fit(space)
@@ -438,13 +448,16 @@ void main() {
   }
   function tick(now) {
     frame = requestAnimationFrame(tick)
-    const y = Array.from(spaces).reduce((sum, space) => space.scroller && shown(space) ? sum + space.scrolled() : sum, scrollY)
+    let y = scrollY, busy = false, heavy = null
+    for (const space of spaces) {
+      if (!shown(space)) continue
+      if (space.scroller) y += space.scrolled()
+      if (space.roam || space.long && space.progress < 1) busy = true
+      if (!heavy && space.gauge.heavy) heavy = space.gauge
+    }
     if (y !== lastY) moving = now
     lastY = y
-    const opening = Array.from(spaces).some(space => shown(space) && space.long && space.progress < 1)
-    const roaming = Array.from(spaces).some(space => space.roam && shown(space))
-    const busy = opening || roaming || now - moving <= 260
-    if (!due(now, last, busy, 1, Array.from(spaces).find(space => shown(space) && space.gauge.heavy)?.gauge)) return
+    if (!due(now, last, busy || now - moving <= 260, 1, heavy)) return
     const gap = now - last, dt = Math.min(.05, gap / 1000)
     last = now
     pointer.x += (pointer.tx - pointer.x) * Math.min(1, dt * 3)

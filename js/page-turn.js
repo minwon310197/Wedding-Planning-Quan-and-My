@@ -28,7 +28,8 @@ window.PageTurn = (() => {
    * scrolls: trang trước và trang sau đang cuộn tới đâu. Trả về các Animation cùng một nhịp, phần tử đầu tiên báo lúc xong.
    */
   function turn(host, { front, back, width, forward = true, single = false, duration = 1600, delay = 0, lift = [0, 0], scrolls = [0, 0], quiet = false }) {
-    const count = single ? 9 : 14, piece = width / count, sweep = single ? SINGLE : 180
+    // Một mặt giấy liền trên điện thoại để chữ không bị xé tại các mép dải.
+    const count = single ? 1 : 14, piece = width / count, sweep = single ? SINGLE : 180
     const leaf = make('leaf', host)
     const moments = Array.from({ length: STEPS + 1 }, (_, k) => forward ? k / STEPS : 1 - k / STEPS)
     const poses = moments.map(t => {
@@ -72,7 +73,7 @@ window.PageTurn = (() => {
       const cast = make('leaf-cast is-' + side, leaf)
       play(cast, poses.map(pose => {
         const middle = pose[Math.floor(count * .6)].turned * Math.PI / 180, reach = Math.cos(middle) * (side === 'right' ? 1 : -1)
-        return { transform: 'translateZ(.2px) scaleX(' + Math.max(.02, Math.min(1, reach + .16 * Math.sin(middle))).toFixed(3) + ')', opacity: (reach > -.15 ? Math.sin(middle) ** .8 : 0).toFixed(3) }
+        return { transform: 'translateZ(.2px) scaleX(' + Math.max(.02, Math.min(1, reach + .16 * Math.sin(middle))).toFixed(3) + ')', opacity: (Math.sin(middle) ** .8 * ease(clamp((reach + .15) / .32))).toFixed(3) }
       }))
     }
 

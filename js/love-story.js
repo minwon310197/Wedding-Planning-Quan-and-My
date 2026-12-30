@@ -40,7 +40,7 @@ window.LoveStory = (() => {
 
   // ---------- Bình phong ----------
   // Góc của cánh lúc đứng yên (css: --fold) và lúc còn gập.
-  const FOLDED = 52
+  const FOLDED = 44
   /*
    * Mỗi cánh quay quanh cạnh ngoài của nó: cánh lẻ quanh cạnh trái, cánh chẵn quanh cạnh phải, nên cứ hai cánh gặp nhau ở một nếp gấp lùi vào trong.
    * Cánh nghiêng thì hẹp lại, nên các nếp gấp dồn về giữa đúng bấy nhiêu; tính bằng nhiều mốc để các cánh luôn dính liền nhau.
@@ -52,7 +52,7 @@ window.LoveStory = (() => {
     const radian = degree => degree * Math.PI / 180, steps = Array.from({ length: 13 }, (_, i) => i / 12)
     return panels.flatMap((panel, i) => {
       const column = i % across, odd = i % 2 === 0, hinge = odd ? column : column + 1
-      const time = { duration: 2100, delay: Math.floor(i / across) * 180, easing: 'cubic-bezier(.3,.02,.16,1)', fill: 'backwards' }
+      const time = { duration: 2000, delay: Math.floor(i / across) * 120, easing: 'cubic-bezier(.36,0,.28,1)', fill: 'backwards' }
       const frames = steps.map(step => {
         const angle = FOLDED + (rest - FOLDED) * step
         const shift = (hinge - across / 2) * width * (Math.cos(radian(angle)) - Math.cos(radian(rest)))
@@ -61,7 +61,7 @@ window.LoveStory = (() => {
       return [
         panel.animate(frames, time),
         panel.animate([{ opacity: 1 }, { opacity: getComputedStyle(panel, '::after').opacity }], { ...time, pseudoElement: '::after' }),
-        $('.chapter-photo', panel)?.animate([{ scale: '1.16' }, { scale: '1' }], { ...time, duration: 2600 })
+        $('.chapter-photo', panel)?.animate([{ scale: '1.075' }, { scale: '1' }], time)
       ].filter(Boolean)
     })
   }

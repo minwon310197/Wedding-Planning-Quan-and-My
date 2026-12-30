@@ -1008,11 +1008,11 @@
     const singlePage = window.matchMedia('(max-width: 620px)')
     const url = useCloud ? '' : endpoint('wishesEndpoint')
     const turnInterval = () => singlePage.matches ? 4200 : 5800
-    const turnDuration = () => singlePage.matches ? 1250 : 1700
+    const turnDuration = () => singlePage.matches ? 960 : 1700
     let pageIndex = 0
     let items = []
     // Tờ giấy đang lật (js/page-turn.js).
-    let turning = null
+    let turning = null, queuedTurn = 0
     let autoplayTimer = 0
     let refreshTimer = 0
     let refreshing = false
@@ -1125,6 +1125,7 @@
     }
 
     function stopAnimation() {
+      queuedTurn = 0
       turning?.remove()
       turning = null
     }
@@ -1146,10 +1147,10 @@
         return
       }
 
-      // A second tap starts from the selected spread, even during a turn.
+      // Giữ tối đa một lần bấm tiếp theo, không cắt ngang tờ đang lật.
       if (turning) {
-        stopAnimation()
-        paintSpread()
+        if (!automatic && !held && !swipe?.turning) queuedTurn = direction
+        return
       }
       const before = pagesAt(pageIndex)
       const after = pagesAt(index)
@@ -1172,13 +1173,18 @@
         else if (!single) paintPage(left, after[0])
         if (!automatic) window.WeddingMusic?.cue('page')
         turning = window.PageTurn.turn(leaf, { front, back, forward, single, scrolls, width: left.getBoundingClientRect().width, duration: turnDuration() })
-        turning.motions[0].onfinish = () => {
-          showSpread(automatic)
-          stopAnimation()
-        }
+        turning.motions[0].onfinish = () => finishTurn(automatic)
         if (held) turning.pause()
       }
       scheduleTurn()
+    }
+
+    function finishTurn(automatic) {
+      const nextTurn = queuedTurn
+      showSpread(automatic)
+      stopAnimation()
+      if (nextTurn) turnPage(nextTurn)
+      else scheduleTurn()
     }
 
     /* Ngón tay kéo tới đâu, trang giấy lật tới đó. */
@@ -1208,10 +1214,7 @@
       if (!turning) return
       if (finish && progress > .16) return turning.play(1.35)
       pageIndex = home
-      turning.motions[0].onfinish = () => {
-        showSpread()
-        stopAnimation()
-      }
+      turning.motions[0].onfinish = () => finishTurn(false)
       turning.play(-1.6)
     }
 
@@ -1230,7 +1233,7 @@
       turnPage(1, true)
     })
     spread.addEventListener('pointerdown', event => {
-      if (event.pointerType !== 'touch' || !event.isPrimary || spreadCount() < 2) return
+      if (turning || $('.fx-cover', leaf) || event.pointerType !== 'touch' || !event.isPrimary || spreadCount() < 2) return
       swipe = { pointer: event.pointerId, x: event.clientX, y: event.clientY }
       scheduleTurn()
     })

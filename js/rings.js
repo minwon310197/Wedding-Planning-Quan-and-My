@@ -83,6 +83,7 @@ void main() {
     // Phía trên nhẫn cô dâu đè lên nhẫn chú rể, phía dưới thì ngược lại: hai chiếc nhẫn thật sự lồng vào nhau.
     float full1 = (1. - smoothstep(body - soft, body + soft, abs(d1))) * max(a1, step(0., d2)), full2 = (1. - smoothstep(body - soft, body + soft, abs(d2))) * max(a2, step(0., d1));
     float shade1 = exp(-pow(max(0., abs(d1) - body) / (body * 1.3), 2.)) * step(d2, body * 2.), shade2 = exp(-pow(max(0., abs(d2) - body) / (body * 1.3), 2.)) * step(d1, body * 2.);
+    vec3 base = tone.rgb;
     if (upper > .5) {
       tone = mix(tone, vec4(g2, 1.), full2);
       tone.rgb *= 1. - .3 * shade1 * full2 * arcs;
@@ -92,6 +93,7 @@ void main() {
       tone.rgb *= 1. - .3 * shade2 * full1 * arcs;
       tone = mix(tone, vec4(g2, 1.), full2);
     }
+    tone.rgb = mix(base, tone.rgb, smoothstep(0., .1, arcs));
     // Đầu nét đang vẽ sáng lên như đầu bút.
     float pen = (1. - smoothstep(.0, .05, abs(s1 - arcs * 1.03))) * exp(-pow(d1 / .012, 2.)) * step(d2, 0.) + (1. - smoothstep(.0, .05, abs(s2 - arcs * 1.03))) * exp(-pow(d2 / .012, 2.)) * step(d1, 0.);
     tone.rgb += vec3(1., .9, .66) * pen * gleam;
@@ -106,10 +108,15 @@ void main() {
   /* host: khung .portraits. Trả về { ready, open }: ready là false khi máy không dựng được, open() bắt đầu diễn. */
   function mount(host, photoUrl, mapUrl) {
     const kit = window.SpaceCanvas?.kit
-    let gl, canvas, at, gauge, frame = 0, seen = false, began = 0, last = 0, clock = 0, middle = 0, look = [0, 0], dead = false, asleep = false, stale = false, sheets = [], late = 0, counted = 0, sharp = 2
+    let gl, canvas, at, gauge, frame = 0, seen = false, began = false, elapsed = 0, last = 0, clock = 0, middle = 0, look = [0, 0], dead = false, asleep = false, stale = false, sheets = [], late = 0, counted = 0, sharp = 2
     async function build() {
       if (calm.matches || navigator.connection?.saveData || !kit) return false
       const bitmaps = await Promise.all([photoUrl, mapUrl].map(url => kit.sheet(url)))
+      // Nếu khách đã thấy ảnh tĩnh, giữ nguyên hai nhẫn thay vì đổi ngược về ảnh rộng.
+      if (dead) {
+        for (const bitmap of bitmaps) bitmap.close?.()
+        return false
+      }
       canvas = document.createElement('canvas')
       canvas.className = 'rings-canvas'
       canvas.setAttribute('aria-hidden', 'true')
@@ -117,7 +124,11 @@ void main() {
       if (!gl) return false
       gauge = kit.meter(gl)
       const made = kit.program(gl, kit.VERTEX, FRAGMENT(kit.MARCH))
-      if (!await kit.linked(gl, made)) return false
+      if (!await kit.linked(gl, made) || dead) {
+        for (const bitmap of bitmaps) bitmap.close?.()
+        gl.deleteProgram(made)
+        return false
+      }
       gl.useProgram(made)
       gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer())
       gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW)
@@ -135,7 +146,6 @@ void main() {
         canvas.remove()
       })
       host.append(canvas)
-      host.classList.add('is-rings')
       new ResizeObserver(fit).observe(host)
       new IntersectionObserver(([entry]) => {
         seen = entry.isIntersecting
@@ -143,6 +153,7 @@ void main() {
       }, { rootMargin: '10% 0px' }).observe(canvas)
       document.addEventListener('visibilitychange', wake)
       fit()
+      host.classList.add('is-rings')
       kit.doze(canvas, {
         drop() {
           asleep = true
@@ -173,12 +184,12 @@ void main() {
       canvas.height = Math.round(height * scale)
       gl.viewport(0, 0, canvas.width, canvas.height)
       middle = canvas.getBoundingClientRect().top + scrollY + height / 2
-      draw(performance.now())
+      draw()
     }
-    function draw(now) {
+    function draw() {
       if (!gl) return
-      const t = began ? (now - began) / LONG : 0
-      const close = span(t, .1, .72), morph = span(t, .2, .7), arcs = span(t, .6, .94), depth = span(t, 0, .5)
+      const t = elapsed / LONG
+      const close = span(t, 0, .8), morph = span(t, .12, .74), arcs = span(t, .66, 1), depth = span(t, 0, .5)
       const lens = WIDE.map((from, i) => from + (CLOSE[i] - from) * close)
       const offset = Math.max(-1, Math.min(1, (middle - scrollY - innerHeight / 2) / innerHeight)), { pointer } = kit
       const goal = [Math.sin(clock * .47) * .008 - pointer.x * .012, Math.sin(clock * .36 + 1) * .005 + offset * .018 - pointer.y * .006]
@@ -200,13 +211,15 @@ void main() {
     }
     function tick(now) {
       frame = requestAnimationFrame(tick)
-      const playing = began && now - began < LONG + 300
+      const playing = elapsed < LONG
       if (!kit.due(now, last, playing, 1, gauge)) return
       const gap = now - last
       if (asleep) return
       clock += Math.min(.05, gap / 1000)
       last = now
-      draw(now)
+      // Không nhảy cóc qua đoạn biến hình khi trình duyệt bận hoặc vừa trở lại tab.
+      elapsed = Math.min(LONG, elapsed + Math.min(50, Math.max(0, gap)))
+      draw()
       if (gap > 400 || sharp <= 1) return
       counted += 1
       if (gap > 52) late += 1
@@ -219,21 +232,20 @@ void main() {
     }
     function wake() {
       cancelAnimationFrame(frame)
-      if (!gl || !seen || document.hidden) return
+      if (!gl || !began || !seen || document.hidden) return
       middle = canvas.getBoundingClientRect().top + scrollY + canvas.clientHeight / 2
       last = performance.now()
       frame = requestAnimationFrame(tick)
     }
-    const ready = build().catch(() => false).then(ok => {
-      // Khách tới trước khi dựng xong thì cho thấy ngay hai chiếc nhẫn, không quay lại diễn từ đầu.
-      if (ok && dead) began = performance.now() - LONG
-      return ok
-    })
+    const ready = build().catch(() => false)
     return {
       ready,
       open() {
         if (!gl || !canvas.isConnected) { dead = true; return false }
-        if (!began) began = performance.now()
+        if (!began) {
+          began = true
+          wake()
+        }
         return true
       }
     }

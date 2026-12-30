@@ -386,7 +386,8 @@ window.InvitationEffects = (() => {
   function openBook(main) {
     const book = $('.guestbook-spread', main), host = $('.guestbook-leaf', book), left = $('#wishLeft', book)
     const single = matchMedia('(max-width: 620px)').matches
-    const OPEN = 2100, WAIT = 420, LEAF = 1650, leaves = single ? 2 : 3
+    // Trên điện thoại, mở bìa trực tiếp lên lời chúc đầu tiên.
+    const OPEN = single ? 1650 : 2100, WAIT = single ? 180 : 420, LEAF = 1650, leaves = single ? 0 : 3
     let first = null, take = null
     // Bề rộng theo bố cục, vì cuốn sổ đang nghiêng và nhỏ lại một chút khi còn khép.
     const measure = () => parseFloat(getComputedStyle(left).width) || left.offsetWidth
@@ -395,7 +396,7 @@ window.InvitationEffects = (() => {
       make('i', 'fx-cover-edge', cover)
       make('b', '', front).textContent = window.WEDDING_DATA?.couple?.monogram ?? ''
       make('span', '', front).textContent = $('[data-bind="event.displayDate"]', main)?.textContent.trim() ?? ''
-      const angle = single ? 128 : 180, time = { duration: OPEN, delay: WAIT, easing: SWING, fill: 'both' }
+      const angle = single ? 128 : 180, time = { duration: OPEN, delay: WAIT, easing: single ? 'cubic-bezier(.38,0,.32,1)' : SWING, fill: 'both' }
       const motions = [
         cover.animate([{ transform: 'rotateY(0deg)' }, { transform: 'rotateY(-' + angle + 'deg)' }], time),
         front.animate([{ opacity: 0 }, { opacity: .5 }], { ...time, pseudoElement: '::after' }),
@@ -418,8 +419,8 @@ window.InvitationEffects = (() => {
       const hidden = single ? [] : $$('.guestbook-cover, .wishes, .guestbook-mark', book).slice(0, 2).map(node => node.animate([half, half], { duration: long, fill: 'both' }))
       // Bóng của cuốn sổ khép hẹp bằng một nửa, và loang ra khi bìa đã ngả qua gáy.
       if (!single) hidden.push($('.guestbook-shadow', book).animate([{ transform: 'scaleX(.5)' }, { transform: 'scaleX(.5)', offset: .4 }, { transform: 'none' }], time))
-      const settle = book.animate([{ translate: single ? '0 0' : '-25% 0', rotate: 'x 15deg', scale: '.95' }, { translate: '0 0', rotate: 'x 0deg', scale: '1' }],
-        { duration: OPEN + 300, delay: WAIT - 120, easing: 'cubic-bezier(.5,.02,.18,1)', fill: 'both' })
+      const settle = book.animate([{ translate: single ? '0 0' : '-25% 0', rotate: single ? 'x 6deg' : 'x 15deg', scale: single ? '.98' : '.95' }, { translate: '0 0', rotate: 'x 0deg', scale: '1' }],
+        { duration: single ? OPEN : OPEN + 300, delay: single ? WAIT : WAIT - 120, easing: 'cubic-bezier(.5,.02,.18,1)', fill: 'both' })
       take = () => {
         cover.remove()
         for (const turn of turns) turn.remove()

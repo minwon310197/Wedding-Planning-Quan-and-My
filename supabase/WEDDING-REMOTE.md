@@ -1,0 +1,25 @@
+# Trình chiếu đám cưới
+
+## Chuẩn bị phát hành
+
+1. Sao lưu cơ sở dữ liệu theo quy trình của dự án. Áp dụng các migration theo thứ tự, bao gồm `20270101000100_wedding_remote.sql`. Migration phụ thuộc hàm kiểm tra quản trị của album prewedding. Kiểm tra bảng `public.wedding_remote_signal` thuộc publication `supabase_realtime`.
+2. Kiểm tra bucket riêng tư `wedding-remote`. Giới hạn mỗi tệp là 50 MiB hoặc mức thấp hơn nếu cấu hình dự án giới hạn. Dùng video và âm thanh tương thích trình duyệt máy chiếu.
+3. Đóng gói website bằng quy trình Pages của repo. Trang `remote.html` dùng chung cấu hình Supabase và phiên quản trị trong tab đang đăng nhập. Bản local có cấu hình trống sẽ không kết nối.
+4. Chạy kiểm thử SQL từ thư mục gốc với `node supabase/wedding-remote.check.cjs`. Cần gói `@electric-sql/pglite`, có thể đặt WEDDING_PGLITE trỏ vào đường dẫn tuyệt đối của gói. Kiểm thử dựng cơ sở dữ liệu trong bộ nhớ.
+
+## Tổng duyệt
+
+1. Đăng nhập quản trị, chọn **Cài đặt và quản lý → Điều khiển trình chiếu** trong cùng tab. Lần đầu, thư viện được tạo từ các album trong thiệp. Các lần sửa thiệp sau đó không tự ghi đè thư viện.
+2. Trong **Thư viện**, chuẩn bị album, nhạc, video và đánh dấu ảnh chờ. Đổi nội dung đang phát trước khi xóa tệp đang được dùng, kể cả tệp nằm trong danh sách hoặc cảnh quay lại.
+3. Trong **Thiết bị**, tạo một liên kết cho mỗi đầu ra hình ảnh độc lập. Máy đầu tiên được chọn phát âm thanh mặc định. Dùng **Lưu** sau khi đổi tên, nhóm hoặc quyền âm thanh. Nếu các LED dùng bộ chia HDMI, chỉ cần một liên kết cho máy xuất hình chung.
+4. Mở liên kết riêng trên máy trình chiếu. Chọn **Bắt đầu trình chiếu**. Kiểm tra fullscreen, loa và đường tiếng tới mixer. Nếu tải lại trang, nhấn bắt đầu lại để cấp quyền trình duyệt. Khi có cảnh báo chặn phát, nhấn vào màn hình.
+5. Trong **Điều khiển**, chọn máy hoặc nhóm. Khu vực xem trước lấy trạng thái máy đầu tiên đã chọn. Lệnh thay đổi một kênh sẽ áp dụng nội dung kênh đó cho mọi máy đã chọn. Các máy ngoài lựa chọn giữ nguyên. Với nhiều playlist khác nhau, hãy chọn từng máy để tua hoặc chỉnh âm lượng riêng.
+6. Chọn **Thiết bị → Tải trước thư viện**. Kiểm tra tiến độ và lỗi từng máy trong **Điều khiển**. Giữ tab mở vì tệp tải trước được giữ trong phiên của trang. Thực hiện lại sau khi thêm media. Đảm bảo máy đủ bộ nhớ, tắt chế độ ngủ và thông báo hệ thống.
+7. Chạy thử slide cùng nhạc, giảm nhạc cho MC, chọn ảnh tĩnh, phát video có tiếng rồi kiểm tra nhạc tự tiếp tục. Thử màn đen và dừng tất cả. Thử rút mạng rồi kết nối lại. Chạy đủ thời lượng tiệc trên cấu hình thực tế.
+
+## Quyền và dự phòng
+
+- Liên kết là thông tin cấp quyền. Chỉ gửi riêng cho người phụ trách. Màn hình nhận lệnh và có thể tải nội dung trình chiếu. Người điều khiển có thể điều khiển các màn hình và xem thư viện. Chỉ quản trị viên quản lý tệp và cấp quyền. Thu hồi từng liên kết sau tiệc. Liên kết có hiệu lực đến lúc bị thu hồi, kể cả sau khi tắt máy.
+- Nếu phiên quản trị hết hạn, đăng nhập lại từ trang chủ. Chuẩn bị một liên kết **Người điều khiển** trên điện thoại dự phòng. Khi hai máy gửi lệnh dựa trên cùng phiên bản, máy gửi sau cần kiểm tra trạng thái mới trước khi thử lại.
+- Trình chiếu tiếp tục theo đồng hồ thiết bị khi mất mạng. Dùng phím cách để giữ hình, M để tắt tiếng, F để bật hoặc tắt toàn màn hình. Khi ngoại tuyến, dùng ← và → để chuyển mục đã tải. Kết nối lại sẽ đưa máy về trạng thái lưu trên máy chủ. Không tải lại trang khi mất mạng.
+- Realtime báo có thay đổi. Trang cũng kiểm tra định kỳ để phục hồi nếu WebSocket gián đoạn. Các màn hình không đồng bộ chính xác từng khung hình. Giữ bản sao media trên máy kỹ thuật để dự phòng nếu trình duyệt phải khởi động lại khi mất mạng.

@@ -39,6 +39,74 @@
     return byMime && allowed[byMime].test(file.name) ? byMime : null
   }
 
+  function toBlob(canvas, type, quality) {
+    return new Promise(resolve => canvas.toBlob(resolve, type, quality))
+  }
+
+  // Draw at most `longest` pixels on the long side. WebP where the browser can write it, JPEG elsewhere.
+  async function draw(source, width, height, longest, quality) {
+    const scale = Math.min(1, longest / Math.max(width, height))
+    const canvas = element('canvas')
+    canvas.width = Math.max(1, Math.round(width * scale))
+    canvas.height = Math.max(1, Math.round(height * scale))
+    const context = canvas.getContext('2d')
+    context.imageSmoothingQuality = 'high'
+    context.drawImage(source, 0, 0, canvas.width, canvas.height)
+    const webp = await toBlob(canvas, 'image/webp', quality)
+    const blob = webp?.type === 'image/webp' ? webp : await toBlob(canvas, 'image/jpeg', quality)
+    canvas.width = canvas.height = 0
+    if (!blob) throw new Error('Không thu nhỏ được ảnh.')
+    return blob
+  }
+
+  window.remoteShrink = async function (blob, longest, quality = 0.8) {
+    const bitmap = await createImageBitmap(blob)
+    try {
+      return await draw(bitmap, bitmap.width, bitmap.height, longest, quality)
+    } finally {
+      bitmap.close()
+    }
+  }
+
+  // Cameras save far more pixels than a screen shows. 4K is the most any display can use, and it opens many times faster.
+  const screenEdge = 3840
+  async function forScreen(file) {
+    if (!/^image\/(jpeg|png)$/.test(file.type)) return file
+    const bitmap = await createImageBitmap(file)
+    try {
+      if (Math.max(bitmap.width, bitmap.height) <= screenEdge && file.size < 4 * 1048576) return file
+      const blob = await draw(bitmap, bitmap.width, bitmap.height, screenEdge, 0.92)
+      if (blob.size >= file.size) return file
+      const extension = blob.type === 'image/webp' ? '.webp' : '.jpg'
+      return new File([blob], file.name.replace(/\.[^.]+$/, '') + extension, { type: blob.type })
+    } finally {
+      bitmap.close()
+    }
+  }
+
+  // A frame a little way in, because many films open on black.
+  async function poster(file, duration) {
+    const url = URL.createObjectURL(file)
+    const video = element('video')
+    try {
+      video.muted = true
+      video.preload = 'auto'
+      await new Promise((resolve, reject) => {
+        setTimeout(reject, 8000)
+        video.onerror = reject
+        video.onseeked = resolve
+        video.onloadeddata = () => { video.currentTime = Math.min(5, duration * 0.1) }
+        video.src = url
+      })
+      return await draw(video, video.videoWidth, video.videoHeight, 480, 0.8)
+    } finally {
+      video.onerror = video.onseeked = video.onloadeddata = null
+      video.removeAttribute('src')
+      video.load()
+      URL.revokeObjectURL(url)
+    }
+  }
+
   function readDuration(file, type) {
     return new Promise((resolve, reject) => {
       const url = URL.createObjectURL(file)
@@ -106,7 +174,7 @@
     return { assets: Array.from(assets.values()), lists, background: assets.keys().next().value || '' }
   }
 
-  window.createRemoteLibrary = function (host, { getLibrary, save, upload, resolveFile, notify, listDrive }) {
+  window.createRemoteLibrary = function (host, { getLibrary, save, upload, resolveFile, resolveThumb, notify, listDrive }) {
     const root = element('section', 'rl')
     const filters = element('div', 'rl-filters')
     const toolbar = element('div', 'rl-toolbar')
@@ -119,7 +187,6 @@
     const cards = element('div', 'rl-cards')
     const dialog = element('dialog', 'rl-dialog')
     const form = element('form', 'rl-dialog-body')
-    const mediaUrls = new Map()
     const thumbnails = new WeakMap()
     const thumbnailObserver = new IntersectionObserver(entries => {
       for (const entry of entries) {
@@ -135,6 +202,7 @@
     let busy = false
     let destroyed = false
     let dragId = ''
+    let menu = null
 
     search.type = 'search'
     search.placeholder = 'Tìm theo tên…'
@@ -155,16 +223,18 @@
       filePicker.value = ''
       uploadFiles(files)
     })
-    const addFiles = button('Tải tệp lên', () => filePicker.click(), 'rl-button rl-primary')
+    const addFiles = button('Tải lên', () => filePicker.click(), 'rl-button rl-primary')
     toolbar.append(search, listPicker, addFiles, filePicker)
-    if (listDrive) toolbar.append(button('Chọn từ Google Drive', pickDrive, 'rl-button'))
+    if (listDrive) toolbar.append(button('Google Drive', pickDrive, 'rl-button'))
     summary.setAttribute('role', 'status')
     form.method = 'dialog'
     dialog.append(form)
     dialog.addEventListener('close', () => {
       if (!dialog.open) form.replaceChildren()
     })
-    root.append(filters, toolbar, listActions, bulk, summary, cards, dialog)
+    const head = element('div', 'rl-head')
+    head.append(filters, toolbar, bulk)
+    root.append(head, listActions, summary, cards, dialog)
     host.append(root)
 
     function library() {
@@ -197,28 +267,42 @@
       const added = []
       const problems = []
       try {
-        for (const [index, incoming] of files.entries()) {
-          if (destroyed) break
-          const guessed = mimeByExtension[incoming.name.split('.').pop().toLowerCase()]
-          const file = (!incoming.type || incoming.type === 'application/octet-stream') && guessed
-            ? new File([incoming], incoming.name, { type: guessed, lastModified: incoming.lastModified })
-            : incoming
-          summary.textContent = 'Đang xử lý ' + (index + 1) + '/' + files.length + ' · ' + file.name
-          const category = fileType(file)
-          try {
-            if (!category) throw new Error('Định dạng không được hỗ trợ.')
-            if (!file.size) throw new Error('Tệp trống.')
-            if (file.size > fileLimit) throw new Error('Dung lượng vượt quá 50 MB mỗi tệp.')
-            const duration = await readDuration(file, category)
-            const path = await upload(file)
-            added.push({
-              id: crypto.randomUUID(), name: file.name.replace(/\.[^.]+$/, ''),
-              path, url: '', duration, type: category, favorite: false, size: file.size
-            })
-          } catch (error) {
-            problems.push(file.name + ' — ' + (error.message || 'Không tải được tệp.'))
+        const waiting = Array.from(files.entries())
+        const results = []
+        let done = 0
+        const report = () => { summary.textContent = 'Đang tải lên ' + done + '/' + files.length }
+        report()
+        await Promise.all(Array.from({ length: 3 }, async () => {
+          while (waiting.length && !destroyed) {
+            const [index, incoming] = waiting.shift()
+            const guessed = mimeByExtension[incoming.name.split('.').pop().toLowerCase()]
+            const file = (!incoming.type || incoming.type === 'application/octet-stream') && guessed
+              ? new File([incoming], incoming.name, { type: guessed, lastModified: incoming.lastModified })
+              : incoming
+            const category = fileType(file)
+            try {
+              if (!category) throw new Error('Định dạng không được hỗ trợ.')
+              if (!file.size) throw new Error('Tệp trống.')
+              const ready = category === 'image' ? await forScreen(file).catch(() => file) : file
+              if (ready.size > fileLimit) throw new Error('Dung lượng vượt quá 50 MB mỗi tệp. Với phim lớn, hãy chọn từ Google Drive.')
+              const duration = await readDuration(ready, category)
+              const small = category === 'music' ? null
+                : await (category === 'image' ? window.remoteShrink(ready, 480) : poster(ready, duration)).catch(() => null)
+              const path = await upload(ready)
+              // The picture for lists is a convenience. Losing it must not lose the file.
+              const thumbPath = small && await upload(new File([small], 'thumb.' + (small.type === 'image/webp' ? 'webp' : 'jpg'), { type: small.type })).catch(() => '')
+              results[index] = {
+                id: crypto.randomUUID(), name: file.name.replace(/\.[^.]+$/, ''),
+                path, url: '', duration, type: category, favorite: false, size: ready.size, ...(thumbPath ? { thumbPath } : {})
+              }
+            } catch (error) {
+              problems.push(file.name + ' — ' + (error.message || 'Không tải được tệp.'))
+            }
+            done++
+            report()
           }
-        }
+        }))
+        added.push(...results.filter(Boolean))
         if (destroyed) return
         if (added.length) {
           const next = structuredClone(library())
@@ -378,28 +462,6 @@
       dialog.showModal()
     }
 
-    function sourceFor(asset) {
-      if (!asset.path && siteMedia(asset.url)) return Promise.resolve(asset.url)
-      if (/\.drive$/.test(asset.path)) return resolveFile(asset)
-      if (!mediaUrls.has(asset.id)) {
-        const url = Promise.resolve().then(() => resolveFile(asset)).catch(error => {
-          mediaUrls.delete(asset.id)
-          throw error
-        })
-        mediaUrls.set(asset.id, url)
-      }
-      return mediaUrls.get(asset.id)
-    }
-
-    function siteMedia(url) {
-      if (!url) return false
-      try {
-        return new URL(url, document.baseURI).href.startsWith(new URL('./assets/', document.baseURI).href)
-      } catch {
-        return false
-      }
-    }
-
     async function preview(asset) {
       const body = openDialog(asset.name)
       const content = element('div', 'rl-preview', 'Đang mở tệp…')
@@ -411,7 +473,7 @@
       body.append(button('Đóng', () => dialog.close()))
       dialog.showModal()
       try {
-        const url = await sourceFor(asset)
+        const url = await resolveFile(asset)
         if (!url) throw new Error('Tệp chưa có địa chỉ phát.')
         if (!dialog.open || !form.contains(content)) return
         const media = element(asset.type === 'image' ? 'img' : asset.type === 'music' ? 'audio' : 'video')
@@ -423,7 +485,6 @@
         }
         media.addEventListener('error', () => {
           content.textContent = 'Không mở được tệp này.'
-          mediaUrls.delete(asset.id)
         })
         media.src = url
         content.replaceChildren(media)
@@ -518,6 +579,29 @@
       }))
     }
 
+    function closeMenu(event) {
+      if (!menu || event && menu.contains(event.target)) return
+      menu.remove()
+      menu = null
+    }
+
+    function openMenu(anchor, entries) {
+      const same = menu?.parentElement === anchor.parentElement
+      closeMenu()
+      if (same) return
+      menu = element('div', 'rl-menu')
+      for (const [label, run, danger] of entries) {
+        menu.append(button(label, () => { closeMenu(); run() }, 'rl-button' + (danger ? ' rl-delete' : '')))
+      }
+      menu.addEventListener('keydown', event => {
+        if (event.key !== 'Escape') return
+        closeMenu()
+        anchor.focus()
+      })
+      anchor.parentElement.append(menu)
+      menu.firstChild.focus()
+    }
+
     function renderCards() {
       if (destroyed) return
       const data = library()
@@ -531,6 +615,7 @@
       summary.textContent = matches.length + ' ' + labels[type].upload +
         (matches.length !== group.length ? ' trên ' + group.length : '') + (bytes ? ' · ' + sizeText(bytes) : '')
       thumbnailObserver.disconnect()
+      closeMenu()
       cards.replaceChildren()
       renderBulk()
       if (!matches.length) {
@@ -548,27 +633,15 @@
         const actions = element('div', 'rl-card-actions')
         thumb.setAttribute('aria-label', 'Xem trước ' + asset.name)
         thumb.append(element('span', 'rl-symbol', labels[type].symbol))
-        if (type === 'image') {
-          const image = element('img')
-          image.alt = ''
-          image.loading = 'lazy'
-          image.addEventListener('load', () => thumb.replaceChildren(image), { once: true })
-          image.addEventListener('error', () => mediaUrls.delete(asset.id), { once: true })
-          const loadThumbnail = () => {
-            const imageUrl = !asset.path && siteMedia(asset.thumb) ? Promise.resolve(asset.thumb) : sourceFor(asset)
-            imageUrl.then(url => {
-              if (url && thumb.isConnected) {
-                image.src = url
-                thumb.append(image)
-              }
-            }).catch(() => {})
-          }
-          if (asset.path) {
-            thumbnails.set(thumb, loadThumbnail)
-            thumbnailObserver.observe(thumb)
-          } else {
-            loadThumbnail()
-          }
+        if (type !== 'music') {
+          thumbnails.set(thumb, () => resolveThumb(asset).then(url => {
+            const image = element('img')
+            image.alt = ''
+            image.decoding = 'async'
+            image.src = url
+            return image.decode().then(() => { if (thumb.isConnected) thumb.replaceChildren(image) })
+          }).catch(() => {}))
+          thumbnailObserver.observe(thumb)
         }
         select.type = 'checkbox'
         select.checked = selected.has(asset.id)
@@ -584,7 +657,7 @@
         const meta = []
         if (asset.duration) meta.push(durationText(asset.duration))
         if (asset.size) meta.push(sizeText(asset.size))
-        if (data.background === asset.id) meta.push('Ảnh nền')
+        if (data.background === asset.id) meta.push('Ảnh chờ')
         details.append(caption)
         if (meta.length) details.append(element('p', 'rl-meta', meta.join(' · ')))
         const favorite = button(asset.favorite ? '★' : '☆', () => change(next => {
@@ -594,30 +667,16 @@
         }))
         favorite.setAttribute('aria-label', 'Yêu thích ' + asset.name)
         favorite.setAttribute('aria-pressed', String(Boolean(asset.favorite)))
-        actions.append(
-          favorite,
-          button('Đổi tên', () => promptName('Đổi tên tệp', asset.name, name => change(next => {
-            const current = next.assets.find(item => item.id === asset.id)
-            if (!current) return false
-            current.name = name
-          })))
-        )
-        if (type === 'image') {
-          actions.append(button(data.background === asset.id ? 'Bỏ ảnh nền' : 'Đặt nền', () => change(next => {
-            next.background = next.background === asset.id ? '' : asset.id
-          })))
-        }
+        actions.append(favorite)
+        const index = list ? list.ids.indexOf(asset.id) : -1
         if (list) {
-          const index = list.ids.indexOf(asset.id)
           const up = button('↑', () => reorder(asset.id, list.ids[index - 1], false))
           const down = button('↓', () => reorder(asset.id, list.ids[index + 1], true))
           up.disabled = index === 0
           down.disabled = index === list.ids.length - 1
           up.setAttribute('aria-label', 'Đưa lên ' + asset.name)
           down.setAttribute('aria-label', 'Đưa xuống ' + asset.name)
-          actions.append(up, down, button('Bỏ khỏi', () => updateList(list.id, item => {
-            item.ids = item.ids.filter(id => id !== asset.id)
-          })))
+          actions.append(up, down)
           if (!busy) {
             card.draggable = true
             card.addEventListener('dragstart', event => {
@@ -635,22 +694,39 @@
             card.addEventListener('dragleave', () => card.classList.remove('rl-drop'))
             card.addEventListener('dragend', () => { dragId = '' })
             card.addEventListener('drop', event => {
+              if (!dragId) return
               event.preventDefault()
               card.classList.remove('rl-drop')
-              if (dragId) reorder(dragId, asset.id, list.ids.indexOf(dragId) < index)
+              reorder(dragId, asset.id, list.ids.indexOf(dragId) < index)
               dragId = ''
             })
           }
         }
-        actions.append(button('Xóa tệp', () => confirmAction(
-          'Xóa tệp khỏi thư viện?',
-          '“' + asset.name + '” sẽ bị gỡ khỏi mọi danh sách.' + (/\.drive$/.test(asset.path) ? ' Tệp trên Google Drive vẫn được giữ nguyên.' : asset.path ? ' Tệp tải lên cũng sẽ bị xóa khỏi kho lưu trữ.' : ' Ảnh trong thiệp vẫn được giữ nguyên.'),
-          () => change(next => {
-            next.assets = next.assets.filter(item => item.id !== asset.id)
-            for (const item of next.lists) item.ids = item.ids.filter(id => id !== asset.id)
-            if (next.background === asset.id) next.background = ''
-          })
-        ), 'rl-button rl-delete'))
+        const more = button('⋯', () => openMenu(more, [
+          ['Đổi tên', () => promptName('Đổi tên tệp', asset.name, name => change(next => {
+            const current = next.assets.find(item => item.id === asset.id)
+            if (!current) return false
+            current.name = name
+          }))],
+          type === 'image' && [data.background === asset.id ? 'Bỏ ảnh chờ' : 'Đặt làm ảnh chờ', () => change(next => {
+            next.background = next.background === asset.id ? '' : asset.id
+          })],
+          list && ['Bỏ khỏi ' + labels[type].group, () => updateList(list.id, item => {
+            item.ids = item.ids.filter(id => id !== asset.id)
+          })],
+          ['Xóa tệp', () => confirmAction(
+            'Xóa tệp khỏi thư viện?',
+            '“' + asset.name + '” sẽ bị gỡ khỏi mọi danh sách.' + (/\.drive$/.test(asset.path) ? ' Tệp trên Google Drive vẫn được giữ nguyên.' : asset.path ? ' Tệp tải lên cũng sẽ bị xóa khỏi kho lưu trữ.' : ' Ảnh trong thiệp vẫn được giữ nguyên.'),
+            () => change(next => {
+              next.assets = next.assets.filter(item => item.id !== asset.id)
+              for (const item of next.lists) item.ids = item.ids.filter(id => id !== asset.id)
+              if (next.background === asset.id) next.background = ''
+            })
+          ), true]
+        ].filter(Boolean)))
+        more.setAttribute('aria-label', 'Thêm thao tác với ' + asset.name)
+        more.setAttribute('aria-haspopup', 'true')
+        actions.append(more)
         if (busy) for (const action of actions.children) action.disabled = true
         selection.append(select)
         card.append(thumb, selection, details, actions)
@@ -709,6 +785,27 @@
       renderCards()
     }
 
+    // Files dropped anywhere on the page go to the album that is open.
+    const carriesFiles = event => !dragId && Array.from(event.dataTransfer?.types || []).includes('Files')
+    root.addEventListener('dragover', event => {
+      if (!carriesFiles(event)) return
+      event.preventDefault()
+      root.classList.add('rl-dropping')
+    })
+    root.addEventListener('dragleave', event => {
+      if (!root.contains(event.relatedTarget)) root.classList.remove('rl-dropping')
+    })
+    root.addEventListener('drop', event => {
+      root.classList.remove('rl-dropping')
+      if (!carriesFiles(event)) return
+      event.preventDefault()
+      uploadFiles(Array.from(event.dataTransfer.files))
+    })
+    const dismissMenu = event => {
+      if (!event.target.closest?.('[aria-haspopup]')) closeMenu(event)
+    }
+    document.addEventListener('pointerdown', dismissMenu)
+
     render()
     return {
       refresh: render,
@@ -716,7 +813,7 @@
         destroyed = true
         if (dialog.open) dialog.close()
         thumbnailObserver.disconnect()
-        mediaUrls.clear()
+        document.removeEventListener('pointerdown', dismissMenu)
         root.remove()
       }
     }

@@ -8,7 +8,7 @@
 4. Áp dụng migration `20270101000200_wedding_remote_drive.sql`, triển khai Edge Function `wedding-remote-drive` rồi phát hành Pages. Hàm Edge kiểm tra quyền qua RPC vì màn hình nhà hàng dùng liên kết cấp quyền riêng.
 5. Trong Wedding Remote, mở **Thư viện → Chọn từ Google Drive**, chọn tệp và thêm vào thư viện. Sau đó chọn màn hình và phát như với tệp tải trực tiếp. Gỡ mục khỏi Wedding Remote không xóa tệp gốc.
 
-Hàm Edge chuyển tiếp nội dung Drive theo khoảng byte để trình duyệt có thể tua. URL xem có hiệu lực trong 15 phút. Hãy dùng **Tải trước thư viện** và kiểm tra trạng thái trên thiết bị thật trước các cảnh cần phát đúng giờ. Tệp Drive tải trước được giữ trong tab (tối đa 600 MiB mỗi màn hình). Video lớn cần được kiểm tra với mạng và giới hạn thực tế của Edge Function trước ngày sử dụng.
+Hàm Edge chuyển tiếp nội dung Drive theo khoảng byte để trình duyệt có thể tua. URL xem có hiệu lực 15 phút cộng hai lần thời lượng video. Ảnh nhỏ trong thư viện lấy từ hình xem trước của Google. Khi sửa hàm Edge cần triển khai lại; với bản hàm cũ, trang vẫn chạy nhưng phải đọc cả tệp để tạo ảnh nhỏ và video Drive không có hình đại diện. Hãy dùng **Tải trước** và kiểm tra trạng thái trên thiết bị thật trước các cảnh cần phát đúng giờ. Tệp Drive tải trước được giữ trong tab (tối đa 600 MiB mỗi màn hình). Video lớn cần được kiểm tra với mạng và giới hạn thực tế của Edge Function trước ngày sử dụng.
 
 ## Chuẩn bị phát hành
 
@@ -24,8 +24,19 @@ Hàm Edge chuyển tiếp nội dung Drive theo khoảng byte để trình duy�
 3. Trong **Thiết bị**, tạo một liên kết cho mỗi đầu ra hình ảnh độc lập. Máy đầu tiên được chọn phát âm thanh mặc định. Dùng **Lưu** sau khi đổi tên, nhóm hoặc quyền âm thanh. Nếu các LED dùng bộ chia HDMI, chỉ cần một liên kết cho máy xuất hình chung.
 4. Mở liên kết riêng trên máy trình chiếu. Chọn **Bắt đầu trình chiếu**. Kiểm tra fullscreen, loa và đường tiếng tới mixer. Nếu tải lại trang, nhấn bắt đầu lại để cấp quyền trình duyệt. Khi có cảnh báo chặn phát, nhấn vào màn hình.
 5. Trong **Điều khiển**, chọn máy hoặc nhóm. Khu vực xem trước lấy trạng thái máy đầu tiên đã chọn. Lệnh thay đổi một kênh sẽ áp dụng nội dung kênh đó cho mọi máy đã chọn. Các máy ngoài lựa chọn giữ nguyên. Với nhiều playlist khác nhau, hãy chọn từng máy để tua hoặc chỉnh âm lượng riêng.
-6. Chọn **Thiết bị → Tải trước thư viện**. Kiểm tra tiến độ và lỗi từng máy trong **Điều khiển**. Giữ tab mở vì tệp tải trước được giữ trong phiên của trang. Thực hiện lại sau khi thêm media. Đảm bảo máy đủ bộ nhớ, tắt chế độ ngủ và thông báo hệ thống.
+6. Trong **Điều khiển**, chọn màn hình rồi bấm **Tải trước**. Tiến độ và lỗi hiện ngay trên thẻ của từng máy. Giữ tab mở vì tệp tải trước được giữ trong phiên của trang. Thực hiện lại sau khi thêm media. Đảm bảo máy đủ bộ nhớ, tắt chế độ ngủ và thông báo hệ thống.
 7. Chạy thử slide cùng nhạc, giảm nhạc cho MC, chọn ảnh tĩnh, phát video có tiếng rồi kiểm tra nhạc tự tiếp tục. Thử màn đen và dừng tất cả. Thử rút mạng rồi kết nối lại. Chạy đủ thời lượng tiệc trên cấu hình thực tế.
+
+## Tốc độ và chất lượng
+
+- Ảnh, nhạc kế tiếp được tải và giải mã sẵn. Ảnh và nhạc trong danh sách đang phát tự tải dần, tối đa 40 mục. Video kế tiếp mở trước khi video hiện tại còn 20 giây.
+- Video trong kho riêng phát ngay khi đang tải nhờ `remote-sw.js`, chỉ có phạm vi trang `remote.html`. Nếu trình duyệt không hỗ trợ, trang tự tải cả tệp rồi phát.
+- Video và nhạc chờ tệp sẵn sàng rồi mới tính giờ, nên không mất đoạn đầu. Nhiều màn hình có tốc độ mạng khác nhau có thể lệch nhau đúng bằng thời gian chờ đó. Muốn các màn khớp nhau, hãy **Tải trước** trên mọi máy.
+- Ảnh JPEG/PNG tải lên lớn hơn 4K hoặc từ 4 MB được thu về tối đa 3840 px. Ảnh album có bản 2160 px trong `assets/photos/thiep-cuoi/trinh-chieu/` dùng riêng cho màn hình lớn.
+
+## Phím tắt của người điều khiển
+
+Phím cách tạm dừng, ← → hoặc PageUp/PageDown chuyển mục, B bật màn đen rồi hiện lại. Nhấp đúp vào một mục để phát ngay. Bút trình chiếu cắm vào máy điều khiển dùng được các phím này.
 
 ## Quyền và dự phòng
 

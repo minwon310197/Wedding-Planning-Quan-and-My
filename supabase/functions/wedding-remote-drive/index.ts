@@ -8,7 +8,7 @@ const types: Record<string, "image" | "video"> = {
   "image/jpeg": "image", "image/png": "image", "image/webp": "image", "image/gif": "image",
   "video/mp4": "video", "video/webm": "video",
 };
-const fields = "id,name,mimeType,size,parents,trashed,capabilities(canDownload),videoMediaMetadata(durationMillis)";
+const fields = "id,name,mimeType,size,parents,trashed,thumbnailLink,capabilities(canDownload),videoMediaMetadata(durationMillis)";
 const folderType = "application/vnd.google-apps.folder";
 const headers = {
   "Access-Control-Allow-Origin": origin,
@@ -23,7 +23,7 @@ class Failure extends Error {
   constructor(public status: number, message: string) { super(message); }
 }
 type FileInfo = {
-  id: string; name: string; mimeType: string; size?: string; parents?: string[]; trashed?: boolean;
+  id: string; name: string; mimeType: string; size?: string; parents?: string[]; trashed?: boolean; thumbnailLink?: string;
   capabilities?: { canDownload?: boolean }; videoMediaMetadata?: { durationMillis?: string };
 };
 type Config = { folder: string; email: string; privateKey: string; ticket: Uint8Array };
@@ -74,6 +74,16 @@ async function getDrive(cfg: Config, url: string, range?: string) {
   if (!result.ok && result.status !== 416) throw new Failure(result.status === 404 ? 404 : 502,
     "Không đọc được tệp hoặc thư mục Google Drive. Kiểm tra quyền Người xem.");
   return result;
+}
+
+// Google makes a small picture of each photo and film, so lists do not have to read the original.
+async function thumbnail(cfg: Config, id: string, size: number) {
+  const link = (await metadata(cfg, id)).thumbnailLink;
+  const url = link && URL.canParse(link) ? new URL(link) : null;
+  if (url?.protocol !== "https:" || !url.hostname.endsWith(".googleusercontent.com")) return null;
+  url.pathname = url.pathname.replace(/=s\d+$/, "=s" + size);
+  const result = await fetch(url, { headers: { Authorization: "Bearer " + await driveToken(cfg) } });
+  return result.ok && result.headers.get("Content-Type")?.startsWith("image/") ? result : null;
 }
 
 async function pathFor(id: string) {
@@ -135,6 +145,13 @@ Deno.serve(async req => {
       if (!id || !idPattern.test(id) || decoded?.payload.folder !== cfg.folder ||
           typeof mime !== "string" || !Object.hasOwn(types, mime))
         return respond({ error: "Liên kết phát đã hết hạn hoặc không hợp lệ." }, 403);
+      if (decoded?.payload.thumb) {
+        const picture = await thumbnail(cfg, id, 480);
+        if (!picture) return respond({ error: "Chưa có hình xem trước." }, 404);
+        return new Response(picture.body, { headers: {
+          ...headers, "Content-Type": picture.headers.get("Content-Type")!, "Cache-Control": "private, max-age=3600",
+        } });
+      }
       const range = req.headers.get("range") || undefined;
       if (range && !/^bytes=(?:\d{1,15}-\d{0,15}|-\d{1,15})$/.test(range))
         return respond({ error: "Khoảng đọc tệp không hợp lệ." }, 416);
@@ -148,7 +165,7 @@ Deno.serve(async req => {
       return new Response(stream.status === 416 ? null : stream.body, { status: stream.status, headers: out });
     }
     if (req.method !== "POST") return respond({ error: "Yêu cầu không hợp lệ." }, 405);
-    const { action, id, secret, page, folder: requestedFolder } = await req.json();
+    const { action, id, secret, page, size, folder: requestedFolder } = await req.json();
     if (action === "list") {
       if (!(await access(req, "browse", null, null))) return respond({ error: "Cần quyền quản trị." }, 403);
       const cfg = config();
@@ -181,9 +198,12 @@ Deno.serve(async req => {
     const parent = file.parents?.[0];
     if (!parent || file.parents?.length !== 1 || !allowedFile(file, parent) || !(await withinRoot(cfg, parent)))
       return respond({ error: "Tệp đã rời thư mục trình chiếu hoặc bị hạn chế tải." }, 404);
-    const ticket = await new SignJWT({ folder: cfg.folder, mime: file.mimeType })
-      .setProtectedHeader({ alg: "HS256" }).setIssuer(issuer).setSubject(id).setIssuedAt().setExpirationTime("15m").sign(cfg.ticket);
-    return respond({ ticket });
+    const thumb = Boolean(size && file.thumbnailLink);
+    // The browser keeps reading a long film while it plays, so the ticket has to outlive it.
+    const minutes = 15 + Math.ceil(Math.min(Number(file.videoMediaMetadata?.durationMillis) || 0, 6 * 3600000) / 60000) * 2;
+    const ticket = await new SignJWT({ folder: cfg.folder, mime: file.mimeType, ...(thumb ? { thumb } : {}) })
+      .setProtectedHeader({ alg: "HS256" }).setIssuer(issuer).setSubject(id).setIssuedAt().setExpirationTime(minutes + "m").sign(cfg.ticket);
+    return respond({ ticket, thumb });
   } catch (err) {
     if (err instanceof Failure) return respond({ error: err.message }, err.status);
     return respond({ error: "Không đọc được nội dung Google Drive." }, 502);

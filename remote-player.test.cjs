@@ -1,4 +1,4 @@
-﻿const assert = require('node:assert/strict');
+const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const test = require('node:test');
 const vm = require('node:vm');
@@ -7,7 +7,7 @@ const source = fs.readFileSync('js/remote-player.js', 'utf8');
 const song = (id, duration) => ({ id, name: id, url: '/' + id, duration });
 const track = (type, items, options = {}) => ({ type, items, at: 1000, ...options });
 
-function setup(resolveFile = asset => asset.url) {
+function setup(resolveFile = asset => asset.url, animated = false) {
   const nodes = [];
   let time = 1000;
   let tick;
@@ -28,6 +28,11 @@ function setup(resolveFile = asset => asset.url) {
     constructor(tagName) {
       super();
       this.tagName = tagName.toUpperCase();
+      if (animated) this.animate = () => {
+        const animation = { cancel() {} };
+        this.finish = () => animation.onfinish?.();
+        return animation;
+      };
       nodes.push(this);
     }
     append(child) { child.parent = this; this.children.push(child); }
@@ -107,11 +112,13 @@ test('video ends on its fallback and music resumes against the video completion 
   player.destroy();
 });
 
-test('next-video end action advances clips and holds the final frame', () => {
+test('next-video end action advances clips and holds the final frame', async () => {
   const { player, moveTo } = setup();
   const visual = track('video', [song('first', 5), song('second', 4)], { end: 'next' });
   player.apply({ rev: 1, visual });
+  await flush();
   moveTo(7000);
+  await flush();
   assert.equal(player.status().index, 1);
   assert.equal(player.status().position, 1);
   moveTo(14000);
@@ -185,4 +192,83 @@ test('reconnect retries a failed file while preserving the displayed photo', asy
   assert.equal(player.status().error, '');
   assert.equal(host.children[0].children[0].children.at(-1).url, '/second');
   player.destroy();
+});
+
+test('a video or song that loads late starts from its beginning, and a late joiner catches up', async () => {
+  const pending = new Map();
+  const load = () => setup(asset => new Promise(resolve => pending.set(asset.id, resolve)));
+  const channels = { visual: track('video', [song('film', 60)], { policy: 'keep' }), music: track('music', [song('music', 60)]) };
+  const first = load();
+  first.player.apply({ rev: 1, ...channels }, true);
+  await flush();
+  first.moveTo(5000);
+  assert.equal(first.player.status().position, 0);
+  assert.equal(first.player.status().loading, true);
+  pending.get('film')('/film');
+  pending.get('music')('/music');
+  await flush();
+  first.moveTo(7000);
+  assert.equal(first.player.status().position, 2);
+  assert.equal(first.player.status().musicPosition, 2);
+  // Changing the volume keeps the same clock.
+  first.player.apply({ rev: 2, visual: channels.visual, music: { ...channels.music, volume: 0.3 } }, true);
+  assert.equal(first.player.status().musicPosition, 2);
+  first.player.destroy();
+
+  const late = load();
+  late.moveTo(21000);
+  late.player.apply({ rev: 1, ...channels }, true);
+  await flush();
+  late.moveTo(23000);
+  pending.get('film')('/film');
+  await flush();
+  assert.equal(late.player.status().position, 22);
+  late.player.destroy();
+});
+
+test('playback starved of data waits instead of seeking ahead', async () => {
+  const { player, nodes, moveTo } = setup();
+  player.apply({ rev: 1, visual: track('video', [song('film', 60)]) });
+  await flush();
+  const film = nodes.find(node => node.tagName === 'VIDEO');
+  film.currentTime = 4;
+  moveTo(5000);
+  film.emit('waiting');
+  moveTo(5100);
+  moveTo(8100);
+  assert.equal(film.currentTime, 4);
+  film.emit('playing');
+  moveTo(8200);
+  assert.ok(Math.abs(player.status().position - 4.2) < 0.2);
+  assert.equal(film.currentTime, 4);
+  player.destroy();
+});
+
+test('every album photo sent to the big screen in its larger copy has that copy', () => {
+  const rule = fs.readFileSync('js/remote.js', 'utf8').match(/link\.replace\((\/.+?\/),'trinh-chieu\/\$1'\)/)[1];
+  const pattern = vm.runInNewContext(rule);
+  const mapped = fs.readdirSync('assets/photos/thiep-cuoi/bo-anh').filter(name => pattern.test('bo-anh/' + name));
+  assert.deepEqual(mapped.sort(), fs.readdirSync('assets/photos/thiep-cuoi/trinh-chieu').sort());
+});
+
+test('the next photo is ready before its turn and the outgoing photo stays under the dissolve', async () => {
+  const asked = [];
+  const { player, host, nodes, moveTo } = setup(asset => { asked.push(asset.id); return asset.url; }, true);
+  const layers = () => host.children[0].children.filter(layer => layer.style.visibility === 'visible');
+  player.apply({ rev: 1, visual: track('slide', [song('one'), song('two'), song('three')], { interval: 5 }) });
+  await flush();
+  assert.deepEqual(asked, ['one', 'two']);
+  layers()[0].finish();
+  moveTo(6000);
+  assert.equal(player.status().loading, false);
+  assert.equal(layers().length, 2);
+  assert.ok(layers()[1].style.zIndex > layers()[0].style.zIndex);
+  layers()[1].finish();
+  assert.equal(layers().length, 1);
+  assert.equal(layers()[0].children.at(-1).url, '/two');
+  await flush();
+  assert.deepEqual(asked, ['one', 'two', 'three']);
+  assert.equal(nodes.filter(node => node.tagName === 'IMG').length, 3);
+  player.destroy();
+  assert.equal(host.children.length, 0);
 });

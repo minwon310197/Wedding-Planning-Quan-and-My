@@ -23,11 +23,19 @@
     end: [['hold', 'Giữ khung cuối'], ['back', 'Trở về nội dung trước'], ['black', 'Màn đen'], ['image', 'Ảnh chờ'], ['next', 'Video tiếp theo']],
     policy: [['duck', 'Giảm nhạc nền'], ['pause', 'Tạm dừng nhạc nền'], ['keep', 'Giữ nhạc nền · tắt tiếng video'], ['stop', 'Dừng nhạc nền']],
   };
+  const paths = {
+    prev: 'M7 5v14M18 6v12l-8-6z', next: 'M17 5v14M6 6v12l8-6z', play: 'M8 5v14l11-7z', pause: 'M8 5v14M16 5v14',
+    restart: 'M4 5v5h5M5 10a8 8 0 1 1-1 5', stop: 'M7 7h10v10H7z', volume: 'M4 10v4h4l5 4V6L8 10zM16.5 9a4 4 0 0 1 0 6',
+    muted: 'M4 10v4h4l5 4V6L8 10zM17 10l4 4M21 10l-4 4', back10: 'M11 7l-5 5 5 5M18 7l-5 5 5 5', next10: 'M13 7l5 5-5 5M6 7l5 5-5 5',
+    dark: 'M4 6h16v11H4zM9 20h6', up: 'M12 18V6M7 11l5-5 5 5', down: 'M12 6v12M7 13l5 5 5-5', remove: 'M7 7l10 10M17 7L7 17',
+  };
+  const icon = name => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${paths[name]}"/></svg>`;
   const typeText = { image: 'Ảnh', slide: 'Trình chiếu', video: 'Video', black: 'Màn đen', music: 'Nhạc' };
   const escape = value => String(value ?? '').replace(/[&<>"']/g, char =>
     ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
   const find = (node, selector) => node.querySelector(selector);
   const action = (name, label, extra = '') => `<button type="button" data-act="${name}" ${extra}>${label}</button>`;
+  const iconAction = (name, image, label, extra = '') => action(name, icon(image), `class="rc-icon" aria-label="${label}" title="${label}" ${extra}`);
   const select = (key, label, value) => `<label>${label}<select data-opt="${key}">${choices[key].map(([id, name]) =>
     `<option value="${id}" ${id === value ? 'selected' : ''}>${name}</option>`).join('')}</select></label>`;
   const range = (key, label, value, min, max, step = 1) => `<label>${label}<input data-opt="${key}" type="range" min="${min}" max="${max}" step="${step}" value="${value}"><output>${value}</output></label>`;
@@ -38,18 +46,23 @@
   const searchKey = value => String(value || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '')
     .toLocaleLowerCase('vi').replace(/đ/g, 'd').trim();
 
-  window.createRemoteControls = function (host, { getState, getLibrary, send, resolveFile, notify, now = Date.now }) {
+  window.createRemoteControls = function (host, { getState, getLibrary, send, resolveFile, resolveThumb, notify, now = Date.now }) {
     const options = Object.fromEntries(Object.entries(defaults).map(([key, value]) => [key, { ...value }]));
     const selections = Object.fromEntries(tabs.map(([key]) => [key, { list: '', search: '', id: '', shuffle: false }]));
-    const resolved = new Map();
+    const commands = [];
     let tab = 'image';
-    let busy = false;
+    let sending = false;
+    let sendingKey = '';
+    let previewing = false;
     let destroyed = false;
-    let libraryKey = '';
+    let libraryKey;
     let previewKey = 0;
     let livePreviewKey = 0;
     let liveKey = '';
     let queueKey = '';
+    let cueThumbId = '';
+    let shownPreview = '';
+    let onAir = new Set();
     const thumbnailJobs = new WeakMap();
     const thumbnailObserver = new IntersectionObserver(entries => {
       for (const entry of entries) {
@@ -61,65 +74,70 @@
 
     host.classList.add('rc');
     host.innerHTML = `
-      <section class="rc-live" aria-label="Điều khiển trực tiếp">
-        <div class="rc-live-body">
-          <div class="rc-live-visual" data-role="live-visual"></div>
-          <div class="rc-live-copy"><span class="rc-live-label">ĐANG PHÁT</span><strong data-role="live-title">Chưa phát nội dung</strong><small data-role="live-subtitle"></small></div>
-          <div class="rc-actions rc-visual-actions" data-role="visual-actions">
-            ${action('visual-prev', 'Trước')}${action('visual-pause', 'Tạm dừng')}${action('visual-next', 'Tiếp')}${action('visual-restart', 'Phát lại')}${action('visual-stop', 'Dừng')}
+      <div class="rc-side">
+        <section class="rc-card rc-live" aria-label="Đang chiếu">
+          <div class="rc-monitor" data-role="live-visual"></div>
+          <div class="rc-copy"><strong data-role="live-title">Chưa phát nội dung</strong><small data-role="live-subtitle"></small></div>
+          <div class="rc-transport" data-role="visual-actions">
+            ${iconAction('visual-restart', 'restart', 'Phát lại từ đầu')}${iconAction('visual-prev', 'prev', 'Trước')}${iconAction('visual-pause', 'pause', 'Tạm dừng')}${iconAction('visual-next', 'next', 'Tiếp')}${iconAction('visual-stop', 'stop', 'Dừng hình')}
           </div>
-          <div class="rc-live-track" data-role="visual-track" hidden>
-            <input type="range" min="0" max="1" step="0.1" value="0" aria-label="Vị trí video" data-live="visual-seek">
-            <small data-role="visual-time"></small>
-            <input type="range" min="0" max="100" value="100" aria-label="Âm lượng video" data-live="visual-volume">
-            ${action('visual-mute', 'Tắt tiếng')}
-            ${action('visual-seekback', '−10 giây')}${action('visual-seeknext', '+10 giây')}
+          <div class="rc-track" data-role="visual-track" hidden>
+            <div class="rc-seek">${iconAction('visual-seekback', 'back10', 'Lùi 10 giây')}<input type="range" min="0" max="1" step="0.1" value="0" aria-label="Vị trí video" data-live="visual-seek">${iconAction('visual-seeknext', 'next10', 'Tới 10 giây')}</div>
+            <div class="rc-sound">${iconAction('visual-mute', 'volume', 'Tắt tiếng video')}<input type="range" min="0" max="100" value="100" aria-label="Âm lượng video" data-live="visual-volume"><small data-role="visual-time"></small></div>
           </div>
-        </div>
-        <div class="rc-live-music">
-          <div class="rc-live-copy"><span class="rc-live-label">NHẠC NỀN</span><strong data-role="music-title">Chưa phát nhạc</strong><small data-role="music-subtitle"></small></div>
-          <div class="rc-actions" data-role="music-actions">
-            ${action('music-prev', 'Bài trước')}${action('music-pause', 'Tạm dừng')}${action('music-next', 'Bài sau')}${action('music-restart', 'Phát lại')}${action('music-stop', 'Dừng')}
+          <div class="rc-scenes">${action('standby', 'Ảnh chờ')}${action('black', 'Màn đen')}${action('stop-all', 'Dừng tất cả', 'class="rc-danger"')}</div>
+        </section>
+        <section class="rc-card rc-music" aria-label="Nhạc nền">
+          <div class="rc-copy"><strong data-role="music-title">Chưa phát nhạc</strong><small data-role="music-subtitle"></small></div>
+          <div class="rc-transport" data-role="music-actions">
+            ${iconAction('music-restart', 'restart', 'Phát lại bài')}${iconAction('music-prev', 'prev', 'Bài trước')}${iconAction('music-pause', 'pause', 'Tạm dừng nhạc')}${iconAction('music-next', 'next', 'Bài sau')}${iconAction('music-stop', 'stop', 'Dừng nhạc')}
           </div>
-          <div class="rc-live-track" data-role="music-track" hidden>
-            <input type="range" min="0" max="1" step="0.1" value="0" aria-label="Vị trí bài nhạc" data-live="music-seek">
-            <small data-role="music-time"></small>
-            <input type="range" min="0" max="100" value="80" aria-label="Âm lượng nhạc" data-live="music-volume">
-            ${action('music-mute', 'Tắt tiếng')}${action('music-duck', 'Giảm cho MC')}
-            <label class="rc-inline">Lặp<select data-live="music-loop" aria-label="Chế độ lặp nhạc">${choices.loop.map(([value, name]) => `<option value="${value}">${name}</option>`).join('')}</select></label>
-            <label class="rc-inline">Fade (giây)<input data-live="music-fade" type="number" min="0" max="15" step="0.5" value="2" aria-label="Thời gian chuyển âm lượng"></label>
+          <div class="rc-track" data-role="music-track" hidden>
+            <div class="rc-sound">${iconAction('music-mute', 'volume', 'Tắt tiếng nhạc')}<input type="range" min="0" max="100" value="80" aria-label="Âm lượng nhạc" data-live="music-volume">${action('music-duck', 'Giảm cho MC')}</div>
+            <details><summary>Tua, lặp và hàng đợi</summary>
+              <div class="rc-seek"><input type="range" min="0" max="1" step="0.1" value="0" aria-label="Vị trí bài nhạc" data-live="music-seek"><small data-role="music-time"></small></div>
+              <div class="rc-options">
+                <label>Lặp<select data-live="music-loop" aria-label="Chế độ lặp nhạc">${choices.loop.map(([value, name]) => `<option value="${value}">${name}</option>`).join('')}</select></label>
+                <label>Nhỏ dần đầu, cuối bài (giây)<input data-live="music-fade" type="number" min="0" max="15" step="0.5" value="2"></label>
+              </div>
+              <ol class="rc-queue" data-role="queue-items" aria-label="Hàng đợi nhạc"></ol>
+            </details>
           </div>
-          <details data-role="queue" hidden><summary>Hàng đợi nhạc</summary><ol class="rc-queue" data-role="queue-items"></ol></details>
-        </div>
-        <div class="rc-actions rc-scene-actions">
-          ${action('standby', 'Ảnh chờ')}${action('black', 'Màn đen')}${action('stop-all', 'Dừng tất cả', 'class="rc-danger"')}
-        </div>
-      </section>
-      <section class="rc-library" aria-label="Chọn nội dung phát">
+        </section>
+      </div>
+      <section class="rc-card rc-library" aria-label="Chọn nội dung phát">
         <div class="rc-tabs" role="tablist" aria-label="Loại nội dung">${tabs.map(([key, label]) =>
           action('tab', label, `role="tab" data-id="${key}" aria-selected="${key === tab}"`)).join('')}</div>
-        <div class="rc-workbench">
-          <div class="rc-browse">
-            <div class="rc-filters">
-              <label><span>Tìm media</span><input type="search" placeholder="Nhập tên tệp" data-role="search"></label>
-              <label><span data-role="list-label">Album</span><select data-role="list" aria-label="Album hoặc danh sách phát"></select></label>
-            </div>
-            <div class="rc-assets" data-role="assets"></div>
+        <div class="rc-filters">
+          <input type="search" placeholder="Tìm theo tên" aria-label="Tìm theo tên" data-role="search">
+          <select data-role="list" aria-label="Album hoặc danh sách phát"></select>
+        </div>
+        <details class="rc-settings"><summary>Cách chiếu <small data-role="settings-summary"></small></summary><div class="rc-options" data-role="options"></div></details>
+        <div class="rc-assets" data-role="assets"></div>
+        <div class="rc-foot">
+          <div class="rc-preview" data-role="preview" hidden></div>
+          <div class="rc-cue">
+            <span class="rc-thumb" data-role="cue-thumb" aria-hidden="true"></span>
+            <div class="rc-copy"><strong class="rc-selected" data-role="selected"></strong><small data-role="cue-note"></small></div>
+            ${action('preview', 'Xem trước', 'aria-expanded="false"')}
+            ${action('enqueue', 'Thêm vào hàng đợi', 'hidden')}
+            ${action('take', 'Phát ngay', 'class="rc-primary"')}
           </div>
-          <div class="rc-editor">
-            <div class="rc-preview" data-role="preview"><span>Chọn nội dung để xem trước</span></div>
-            <strong class="rc-selected" data-role="selected"></strong>
-            <div class="rc-options" data-role="options"></div>
-            <div class="rc-actions rc-take-actions">
-              ${action('preview', 'Xem trước')}${action('take', 'Phát ngay', 'class="rc-primary"')}
-              ${action('enqueue', 'Thêm vào hàng đợi', 'hidden')}
-            </div>
+          <div class="rc-dock" data-role="dock" hidden>
+            <small data-role="dock-title"></small>${iconAction('visual-prev', 'prev', 'Trước')}${iconAction('visual-pause', 'pause', 'Tạm dừng')}${iconAction('visual-next', 'next', 'Tiếp')}${iconAction('black', 'dark', 'Màn đen')}
           </div>
         </div>
       </section>`;
 
     const role = name => find(host, `[data-role="${name}"]`);
-    const button = name => find(host, `button[data-act="${name}"]`);
+    const buttons = name => host.querySelectorAll(`button[data-act="${name}"]`);
+    const button = name => buttons(name)[0];
+    const name = (node, label) => { node.title = label; node.setAttribute('aria-label', label); };
+    const draw = (node, image) => { if (node.dataset.icon !== image) { node.dataset.icon = image; node.innerHTML = icon(image); } };
+    // Small transport buttons follow the operator once the main ones scroll out of view.
+    const liveObserver = new IntersectionObserver(([entry]) => { role('dock').hidden = entry.isIntersecting || !entry.boundingClientRect.height; },
+      { rootMargin: '-100px 0px 0px' });
+    liveObserver.observe(find(host, '.rc-live'));
     const liveInput = name => find(host, `[data-live="${name}"]`);
     const selection = () => selections[tab];
     const state = () => getState() || {};
@@ -138,6 +156,17 @@
         (!query || searchKey(asset.name).includes(query)));
     }
 
+    function describeOptions() {
+      const opts = options[tab];
+      const label = key => choices[key].find(([id]) => id === opts[key])?.[1];
+      role('settings-summary').textContent = ({
+        image: () => [opts.interval + ' giây mỗi ảnh', label('transition'), label('fit'), selection().shuffle && 'Xáo trộn'],
+        music: () => ['Âm lượng ' + Math.round(opts.volume * 100) + '%', label('loop'), selection().shuffle && 'Xáo trộn'],
+        video: () => [label('fit'), label('policy'), 'Xong: ' + label('end')?.toLocaleLowerCase('vi')],
+        still: () => [label('fit'), opts.zoom > 100 && 'Phóng ' + opts.zoom + '%'],
+      })[tab]().filter(Boolean).join(' · ');
+    }
+
     function renderOptions() {
       const opts = options[tab];
       const fields = {
@@ -150,19 +179,17 @@
         `<label class="rc-check"><input type="checkbox" data-opt="shuffle" ${selection().shuffle ? 'checked' : ''}> Xáo trộn thứ tự</label>`;
       role('options').innerHTML = fields[tab]() + shuffle;
       button('enqueue').hidden = tab !== 'music';
+      describeOptions();
     }
 
-    function fileUrl(asset) {
-      if (/\.drive$/.test(asset.path)) return resolveFile(asset);
-      const key = JSON.stringify([asset.id, asset.path, asset.url]);
-      if (!resolved.has(key)) {
-        const pending = Promise.resolve().then(() => resolveFile(asset)).catch(error => {
-          resolved.delete(key);
-          throw error;
-        });
-        resolved.set(key, pending);
-      }
-      return resolved.get(key);
+    function picture(asset) {
+      const img = new Image();
+      img.alt = '';
+      img.decoding = 'async';
+      return resolveThumb(asset).then(url => {
+        img.src = url;
+        return img.decode().catch(() => {});
+      }).then(() => img.naturalWidth ? img : null);
     }
 
     function renderAssetList() {
@@ -172,30 +199,46 @@
       thumbnailObserver.disconnect();
       role('assets').innerHTML = assets.length ? assets.map((asset, index) => `
         <button type="button" class="rc-asset" data-act="select" data-id="${escape(asset.id)}" aria-pressed="${asset.id === selectedId}">
-          <span class="rc-thumb" data-thumb="${index}" aria-hidden="true">${asset.type === 'music' ? '♪' : asset.type === 'video' ? '▶' : '◇'}</span>
-          <span class="rc-asset-name">${escape(asset.name || typeText[asset.type])}${asset.favorite ? '<small>♥ Yêu thích</small>' : asset.duration ? `<small>${time(asset.duration)}</small>` : ''}</span>
-        </button>`).join('') : '<p class="rc-empty">Không có nội dung phù hợp.</p>';
+          <span class="rc-thumb" data-thumb="${index}" aria-hidden="true">${asset.type === 'music' ? '♪' : asset.type === 'video' ? '▶' : ''}</span>
+          <span class="rc-asset-name">${escape(asset.name || typeText[asset.type])}${asset.duration ? `<small>${time(asset.duration)}</small>` : ''}</span>
+        </button>`).join('') : `<p class="rc-empty">${library().assets?.length ? 'Không có nội dung phù hợp.' : 'Thư viện đang trống.'}</p>`;
+      role('assets').classList.toggle('is-rows', tab === 'music');
       role('assets').querySelectorAll('[data-thumb]').forEach(thumb => {
         const asset = assets[Number(thumb.dataset.thumb)];
-        if (asset.type !== 'image') return;
-        const img = new Image();
-        img.alt = '';
-        img.loading = 'lazy';
-        const thumbnail = asset.thumb || asset.thumbUrl || asset.thumbnailUrl;
-        thumbnailJobs.set(thumb, () => {
-          Promise.resolve(thumbnail || fileUrl(asset)).then(url => {
-            if (!thumb.isConnected || !url) return;
-            img.src = url;
-            thumb.replaceChildren(img);
-          }).catch(() => {});
-        });
+        if (asset.type === 'music') return;
+        thumbnailJobs.set(thumb, () => picture(asset).then(img => {
+          if (img && thumb.isConnected) thumb.replaceChildren(img);
+        }).catch(() => {}));
         thumbnailObserver.observe(thumb);
       });
-      role('selected').textContent = selected?.name || '';
+      renderCue(selected, assets);
+      markLive();
+    }
+
+    function renderCue(selected, assets = visibleAssets()) {
+      const first = selected || assets[0];
+      role('selected').textContent = selected?.name || (first ? 'Chưa chọn mục nào' : 'Chưa có nội dung');
+      role('cue-note').textContent = !first ? '' : tab === 'image' ? `${assets.length} ảnh, ${selected ? 'bắt đầu từ ảnh này' : 'bắt đầu từ ảnh đầu'}`
+        : tab === 'music' ? `${assets.length} bài, ${selected ? 'bắt đầu từ bài này' : 'bắt đầu từ bài đầu'}`
+        : selected ? selected.duration ? time(selected.duration) : typeText[selected.type] : 'Nút phát sẽ dùng mục đầu tiên';
+      const thumb = role('cue-thumb');
+      thumb.replaceChildren();
+      thumb.textContent = first?.type === 'music' ? '♪' : first?.type === 'video' ? '▶' : '';
+      cueThumbId = first?.id;
+      if (first && first.type !== 'music') picture(first).then(img => {
+        if (img && cueThumbId === first.id) thumb.replaceChildren(img);
+      }).catch(() => {});
       button('preview').disabled = !selected;
-      button('take').disabled = !selected && !assets.length;
+      button('take').disabled = !first;
       button('enqueue').disabled = !selected;
       button('take').textContent = modes[tab][1];
+      renderPreview(selected);
+    }
+
+    function markLive() {
+      for (const entry of role('assets').querySelectorAll('[data-act="select"]')) {
+        entry.classList.toggle('is-live', onAir.has(entry.dataset.id));
+      }
     }
 
     function renderLibrary() {
@@ -204,8 +247,7 @@
       const lists = (data.lists || []).filter(list => list.type === mediaType);
       const form = selection();
       if (form.list && form.list !== ':favorites' && !lists.some(list => list.id === form.list)) form.list = '';
-      role('list-label').textContent = mediaType === 'image' ? 'Album' : 'Danh sách phát';
-      role('list').innerHTML = '<option value="">Tất cả</option><option value=":favorites">Yêu thích</option>' +
+      role('list').innerHTML = `<option value="">${mediaType === 'image' ? 'Tất cả ảnh' : mediaType === 'music' ? 'Tất cả nhạc' : 'Tất cả video'}</option><option value=":favorites">Yêu thích</option>` +
         lists.map(list => `<option value="${escape(list.id)}">${escape(list.name)}</option>`).join('');
       role('list').value = form.list;
       if (role('search').value !== form.search) role('search').value = form.search;
@@ -228,28 +270,34 @@
       return element;
     }
 
-    function preview(asset, enablePlayback = false) {
+    function renderPreview(asset) {
       const panel = role('preview');
+      const open = previewing && Boolean(asset);
+      panel.hidden = !open;
+      button('preview').setAttribute('aria-expanded', String(open));
+      button('preview').textContent = open ? 'Đóng xem trước' : 'Xem trước';
+      const shown = open ? asset.id : '';
+      if (shown === shownPreview) return;
+      shownPreview = shown;
       const key = ++previewKey;
       panel.replaceChildren();
-      if (!asset) {
-        panel.textContent = 'Chọn nội dung để xem trước';
-        return;
-      }
-      if (asset.type === 'music' && !enablePlayback) {
-        panel.textContent = '♪ ' + (asset.name || 'Nhạc');
-        return;
-      }
-      panel.textContent = 'Đang tải bản xem trước…';
-      fileUrl(asset).then(url => {
-        if (destroyed || key !== previewKey) return;
-        const element = media(asset, url, true);
-        if (!element) throw new Error('Thiếu địa chỉ media');
+      if (!open) return;
+      panel.textContent = 'Đang mở…';
+      const ready = element => {
+        if (destroyed || key !== previewKey || !element) return;
         panel.replaceChildren(element);
         applyPreviewFit();
-        if (enablePlayback && asset.type !== 'image' && element.getClientRects().length) element.play().catch(() => {});
+      };
+      // The list picture is already here, so show it while the full file opens.
+      if (asset.type === 'image') picture(asset).then(img => { if (!find(panel, 'img')) ready(img); }).catch(() => {});
+      resolveFile(asset).then(url => {
+        const element = media(asset, url, true);
+        if (!element) throw new Error('Thiếu địa chỉ media');
+        if (asset.type === 'image') return element.decode().then(() => ready(element));
+        ready(element);
+        if (key === previewKey) element.play().catch(() => {});
       }).catch(() => {
-        if (!destroyed && key === previewKey) panel.textContent = 'Không thể tải bản xem trước.';
+        if (!destroyed && key === previewKey) panel.textContent = 'Không mở được bản xem trước.';
       });
     }
 
@@ -281,25 +329,39 @@
       if (!status || (key === 'visual' && status.type !== channel?.type)) return mark;
       const index = key === 'visual' ? status.index : status.musicIndex;
       const position = key === 'visual' ? status.position : status.musicPosition;
-      return Number.isInteger(index) && index >= 0 && index < channel?.items?.length
-        ? { ...mark, index, position: Number(position) || 0 } : mark;
+      if (!Number.isInteger(index) || index < 0 || index >= channel?.items?.length) return mark;
+      return { ...mark, index, position: played(status, key, position, channel.items[index]) };
+    }
+
+    // The report is a moment old. Add the time that has passed since, or every command would pull playback back.
+    function played(status, key, position, asset) {
+      const still = key === 'visual' ? status.paused || status.visualEnded : status.musicPaused || status.musicEnded;
+      const since = still || status.loading || !status.sampledAt ? 0 : Math.max(0, now() - status.sampledAt) / 1000;
+      return Math.min((Number(position) || 0) + since, Number(asset?.duration) || Infinity);
     }
 
     function renderLivePreview(channel, current) {
-      const key = JSON.stringify([channel?.type, current?.id, current?.url, current?.path]);
+      const panel = role('live-visual');
+      const key = JSON.stringify([channel?.type, current?.id, channel?.fit]);
       if (key === liveKey) return;
       liveKey = key;
       const previewId = ++livePreviewKey;
-      const panel = role('live-visual');
-      panel.textContent = channel?.type === 'black' ? 'Màn đen' : channel?.type === 'video' ? '▶' : '◇';
-      panel.classList.toggle('is-black', channel?.type === 'black');
-      if (current?.type !== 'image') return;
-      fileUrl(current).then(url => {
+      const black = channel?.type === 'black';
+      panel.classList.toggle('is-cover', channel?.fit === 'cover');
+      if (!current) {
+        panel.replaceChildren();
+        panel.textContent = black ? 'Màn đen' : 'Chưa phát nội dung';
+        return;
+      }
+      picture(current).then(img => {
         if (destroyed || previewId !== livePreviewKey) return;
-        const element = media(current, url, false);
-        if (element) panel.replaceChildren(element);
-      }).catch(() => {});
+        if (img) panel.replaceChildren(img);
+        else panel.textContent = typeText[current.type];
+      }).catch(() => { if (previewId === livePreviewKey) panel.textContent = typeText[current.type]; });
     }
+
+    // A slider keeps the value under the operator's finger, and until the command it caused has been sent.
+    const held = input => input.matches(':active') || commands.some(entry => entry.key === input.dataset.live) || sendingKey === input.dataset.live;
 
     function refreshTrack(key, channel, current, position) {
       const track = role(`${key}-track`);
@@ -309,14 +371,15 @@
       const seek = liveInput(`${key}-seek`);
       const volume = liveInput(`${key}-volume`);
       const durationLabel = duration ? ` / ${time(duration)}` : '';
-      if (document.activeElement !== seek) {
+      if (!held(seek)) {
         seek.disabled = !duration;
         seek.max = duration || 1;
         seek.value = Math.min(duration || 1, position);
       }
-      if (document.activeElement !== volume) volume.value = Math.round((channel.volume ?? 1) * 100);
+      if (!held(volume)) volume.value = Math.round((channel.volume ?? 1) * 100);
       role(`${key}-time`).textContent = `${time(position)}${durationLabel}`;
-      button(`${key}-mute`).textContent = channel.muted ? 'Bật tiếng' : 'Tắt tiếng';
+      draw(button(`${key}-mute`), channel.muted ? 'muted' : 'volume');
+      name(button(`${key}-mute`), (channel.muted ? 'Bật tiếng ' : 'Tắt tiếng ') + (key === 'music' ? 'nhạc' : 'video'));
       button(`${key}-mute`).setAttribute('aria-pressed', String(Boolean(channel.muted)));
       if (key === 'music') {
         const loop = liveInput('music-loop');
@@ -329,16 +392,15 @@
     }
 
     function refreshQueue(channel, index) {
-      role('queue').hidden = !channel?.items?.length;
       const key = JSON.stringify([channel?.items?.map(asset => [asset.id, asset.name]), index]);
       if (key === queueKey) return;
       queueKey = key;
       role('queue-items').innerHTML = (channel?.items || []).map((asset, itemIndex, items) =>
         `<li class="${itemIndex === index ? 'is-current' : ''}">
           ${action('queue-play', escape(asset.name || 'Bài nhạc'), `data-id="${itemIndex}" ${itemIndex === index ? 'aria-current="true"' : ''}`)}
-          ${action('queue-up', '↑', `data-id="${itemIndex}" aria-label="Đưa lên" ${itemIndex === 0 ? 'disabled' : ''}`)}
-          ${action('queue-down', '↓', `data-id="${itemIndex}" aria-label="Đưa xuống" ${itemIndex === items.length - 1 ? 'disabled' : ''}`)}
-          ${action('queue-remove', '×', `data-id="${itemIndex}" aria-label="Xóa khỏi hàng đợi"`)}
+          ${iconAction('queue-up', 'up', 'Đưa lên', `data-id="${itemIndex}" ${itemIndex === 0 ? 'disabled' : ''}`)}
+          ${iconAction('queue-down', 'down', 'Đưa xuống', `data-id="${itemIndex}" ${itemIndex === items.length - 1 ? 'disabled' : ''}`)}
+          ${iconAction('queue-remove', 'remove', 'Xóa khỏi hàng đợi', `data-id="${itemIndex}"`)}
         </li>`).join('');
     }
 
@@ -358,32 +420,51 @@
         (displayVisual ? typeText[displayVisual.type] : 'Chưa phát nội dung');
       const visualPaused = displayVisual?.type !== 'image' && (actual?.paused ?? displayVisual?.paused);
       const visualDetail = actual?.loading ? 'Đang tải' : visualPaused ? 'Đang tạm dừng' : typeText[displayVisual?.type];
+      const count = displayVisual?.items?.length || 0;
+      const following = count > 1 && displayVisual.type === 'slide' ? displayVisual.items[(visualIndex + 1) % count]?.name : '';
       role('live-subtitle').textContent = !displayVisual || displayVisual.type === 'black' ? '' :
-        `${visualDetail || ''}${displayVisual.items?.length > 1 ? ` · ${visualIndex + 1}/${displayVisual.items.length}` : ''}`;
+        [actual?.error ? 'Không mở được ' + actual.error : visualDetail, count > 1 && `${visualIndex + 1}/${count}`, following && 'Tiếp: ' + following].filter(Boolean).join(' · ');
+      role('dock-title').textContent = role('live-title').textContent;
+      const dark = visual?.type === 'black';
+      for (const node of buttons('black')) {
+        const label = dark && visual.fallback ? 'Hiện lại' : 'Màn đen';
+        node.setAttribute('aria-pressed', String(dark));
+        if (node.classList.contains('rc-icon')) name(node, label);
+        else node.textContent = label;
+      }
+      const air = [currentVisual?.id, currentMusic?.id].filter(Boolean);
+      if (air.length !== onAir.size || air.some(id => !onAir.has(id))) {
+        onAir = new Set(air);
+        markLive();
+      }
       role('music-title').textContent = actual?.musicName || currentMusic?.name || 'Chưa phát nhạc';
       role('music-subtitle').textContent = !music ? '' : music.mcVolume != null ? 'Đang giảm âm lượng cho MC'
-        : (actual?.musicPaused ?? music.paused) ? 'Đang tạm dừng' : '';
+        : music.paused ? 'Đang tạm dừng' : actual?.musicEnded ? 'Đã phát hết'
+        : actual?.musicPaused && actual.type === 'video' ? 'Tự phát lại khi video xong' : music.items?.length > 1 ? `${musicIndex + 1}/${music.items.length}` : '';
       renderLivePreview(displayVisual, currentVisual);
-      refreshTrack('visual', displayVisual?.type === 'video' ? visual : null, currentVisual, actual?.position ?? visualCursor.position);
-      refreshTrack('music', music, currentMusic, actual?.musicPosition ?? musicCursor.position);
+      refreshTrack('visual', displayVisual?.type === 'video' ? visual : null, currentVisual, 
+        actual ? played(actual, 'visual', actual.position, currentVisual) : visualCursor.position);
+      refreshTrack('music', music, currentMusic, 
+        actual ? played(actual, 'music', actual.musicPosition, currentMusic) : musicCursor.position);
       refreshQueue(music, musicIndex);
       for (const [key, channel] of [['visual', visual], ['music', music]]) {
         const canTransport = Boolean(channel && channel.type !== 'black' && channel.type !== 'image');
         const canSkip = canTransport && channel.items?.length > 1;
-        role(`${key}-actions`).hidden = !channel;
-        for (const task of ['prev', 'next']) button(`${key}-${task}`).hidden = !canSkip;
-        button(`${key}-pause`).hidden = !canTransport;
-        button(`${key}-pause`).textContent = channel?.paused ? 'Tiếp tục' : 'Tạm dừng';
-        button(`${key}-restart`).hidden = !canTransport;
-        button(`${key}-stop`).disabled = !channel;
+        role(`${key}-actions`).hidden = !channel || channel.type === 'black';
+        for (const task of ['prev', 'next']) for (const node of buttons(`${key}-${task}`)) node.disabled = !canSkip;
+        for (const node of buttons(`${key}-pause`)) {
+          node.disabled = !canTransport;
+          draw(node, channel?.paused || !canTransport ? 'play' : 'pause');
+          name(node, (channel?.paused ? 'Tiếp tục' : 'Tạm dừng') + (key === 'music' ? ' nhạc' : ''));
+        }
+        button(`${key}-restart`).disabled = !canTransport;
       }
     }
 
     function refresh() {
       if (destroyed) return;
-      const nextLibraryKey = JSON.stringify(library());
-      if (libraryKey !== nextLibraryKey) {
-        libraryKey = nextLibraryKey;
+      if (libraryKey !== getLibrary()) {
+        libraryKey = getLibrary();
         renderLibrary();
       }
       refreshLive();
@@ -391,7 +472,8 @@
 
     function mediaItem(asset) {
       if (!asset.url && !asset.path) throw new Error(`Thiếu địa chỉ phát cho ${asset.name || 'tệp'}.`);
-      return { ...asset, duration: Number(asset.duration) || 0 };
+      const { id, type, path, url, thumb, thumbPath, driveId, size } = asset;
+      return { id, type, name: asset.name, path, url, thumb, thumbPath, driveId, size, duration: Number(asset.duration) || 0 };
     }
 
     function resetAt(channel, patch = {}, key) {
@@ -439,6 +521,20 @@
         if (opts.policy === 'stop' && music) return send({ visual: channel, music: null });
       }
       return send({ visual: channel });
+    }
+
+    // Black keeps what was showing, so the same button brings it back where it stopped.
+    function blackout() {
+      const { visual } = state();
+      if (visual?.type === 'black') {
+        return send({ visual: visual.fallback ? { ...visual.fallback, at: now() } : standby(now()) });
+      }
+      let fallback = null;
+      if (visual) {
+        fallback = resetAt(visual, { fallback: null }, 'visual');
+        if (visual.fallback && visual.end !== 'next') fallback.end = 'hold';
+      }
+      return send({ visual: { type: 'black', items: [], index: 0, position: 0, at: now(), fallback } });
     }
 
     async function queueEdit(task, index) {
@@ -497,22 +593,35 @@
         loop: { loop: value },
         fade: { fade: Math.min(15, Math.max(0, Number(value) || 0)) },
       };
+      // Sound changes keep the channel clock, so playback does not move.
+      if (['volume', 'mute', 'duck', 'fade'].includes(task)) return send({ [key]: { ...channel, ...patches[task] } });
       return send({ [key]: resetAt(channel, patches[task], key) });
     }
 
-    async function perform(operation) {
-      if (busy || destroyed) return;
-      busy = true;
+    // Commands run one after another and each reads the state left by the previous one, so quick presses all count.
+    // A slider sends only its latest value.
+    async function perform(operation, key = '') {
+      if (destroyed) return;
+      const waiting = key && commands.find(entry => entry.key === key);
+      if (waiting) waiting.operation = operation;
+      else commands.push({ operation, key });
+      if (sending) return;
+      sending = true;
       host.setAttribute('aria-busy', 'true');
-      try {
-        await operation();
-      } catch (error) {
-        notify(error?.message || 'Không thể gửi lệnh.');
-      } finally {
-        busy = false;
-        host.removeAttribute('aria-busy');
-        refresh();
+      while (commands.length && !destroyed) {
+        const command = commands.shift();
+        sendingKey = command.key;
+        try {
+          await command.operation();
+        } catch (error) {
+          commands.length = 0;
+          notify(error?.message || 'Không thể gửi lệnh.');
+        }
       }
+      sending = false;
+      sendingKey = '';
+      host.removeAttribute('aria-busy');
+      refresh();
     }
 
     function choose(id) {
@@ -520,11 +629,7 @@
       for (const entry of role('assets').querySelectorAll('[data-act="select"]')) {
         entry.setAttribute('aria-pressed', String(entry.dataset.id === id));
       }
-      const asset = getAsset(id);
-      role('selected').textContent = asset?.name || '';
-      button('preview').disabled = !asset;
-      button('enqueue').disabled = !asset;
-      preview(asset);
+      renderCue(getAsset(id));
     }
 
     function click(event) {
@@ -535,19 +640,19 @@
         if (tab === id) return;
         tab = id;
         host.querySelectorAll('[role="tab"]').forEach(element => element.setAttribute('aria-selected', String(element === node)));
-        renderLibrary();
         renderOptions();
-        preview(visibleAssets().find(asset => asset.id === selection().id));
+        renderLibrary();
       } else if (act === 'select') {
         choose(id);
       } else if (act === 'preview') {
-        preview(getAsset(selection().id), true);
+        previewing = !previewing;
+        renderPreview(getAsset(selection().id));
       } else if (act === 'take') {
-        perform(takeLive);
+        perform(takeLive, 'take');
       } else if (act === 'standby') {
         perform(() => send({ visual: standby(now()) }));
       } else if (act === 'black') {
-        perform(() => send({ visual: { type: 'black', items: [], index: 0, position: 0, at: now() } }));
+        perform(blackout);
       } else if (act === 'stop-all') {
         perform(() => send({ visual: standby(now()), music: null }));
       } else if (act === 'enqueue' || act.startsWith('queue-')) {
@@ -562,6 +667,7 @@
       const key = input.dataset.opt;
       if (key === 'shuffle') {
         selection().shuffle = input.checked;
+        describeOptions();
         return;
       }
       if (key === 'loopOne') {
@@ -576,6 +682,12 @@
       } else {
         options[tab][key] = input.value;
       }
+      describeOptions();
+      // Framing a still needs the picture in sight.
+      if (tab === 'still' && !previewing && selection().id) {
+        previewing = true;
+        renderPreview(getAsset(selection().id));
+      }
       applyPreviewFit();
     }
 
@@ -584,10 +696,17 @@
       if (element === role('search')) {
         selection().search = element.value;
         renderAssetList();
-        if (!visibleAssets().some(asset => asset.id === selection().id)) preview(null);
       } else if (element.dataset.opt && element.type === 'range') {
         updateOption(element);
+      } else if (element.dataset.live?.endsWith('-volume')) {
+        adjust(element);
       }
+    }
+
+    function adjust(element) {
+      const [key, task] = element.dataset.live.split('-');
+      const { value } = element;
+      perform(() => transport(key, task, value), element.dataset.live);
     }
 
     function change(event) {
@@ -595,18 +714,40 @@
       if (element === role('list')) {
         selection().list = element.value;
         renderAssetList();
-        preview(visibleAssets().find(asset => asset.id === selection().id));
       } else if (element.dataset.opt) {
         updateOption(element);
       } else if (element.dataset.live) {
-        const [key, task] = element.dataset.live.split('-');
-        perform(() => transport(key, task, element.value));
+        adjust(element);
       }
+    }
+
+    function doubleClick(event) {
+      if (event.target.closest('[data-act="select"]')) perform(takeLive, 'take');
+    }
+
+    // The same keys as slide remotes and presentation software.
+    function keydown(event) {
+      const { target, key } = event;
+      if (event.repeat || event.altKey || event.ctrlKey || event.metaKey || event.defaultPrevented || !host.offsetParent ||
+          target.closest?.('input,select,textarea,summary,dialog')) return;
+      const { visual } = state();
+      const moving = visual && !['black', 'image'].includes(visual.type);
+      const many = moving && visual.items?.length > 1;
+      let task;
+      if (key === ' ' && !target.closest?.('button,a')) task = moving && (() => transport('visual', 'pause'));
+      else if (key === 'ArrowRight' || key === 'PageDown') task = many && (() => transport('visual', 'next'));
+      else if (key === 'ArrowLeft' || key === 'PageUp') task = many && (() => transport('visual', 'prev'));
+      else if (key.toLowerCase() === 'b') task = blackout;
+      if (!task) return;
+      event.preventDefault();
+      perform(task);
     }
 
     host.addEventListener('click', click);
     host.addEventListener('input', input);
     host.addEventListener('change', change);
+    host.addEventListener('dblclick', doubleClick);
+    document.addEventListener('keydown', keydown);
     renderOptions();
     refresh();
     const timer = setInterval(refreshLive, 900);
@@ -616,6 +757,9 @@
         destroyed = true;
         clearInterval(timer);
         thumbnailObserver.disconnect();
+        liveObserver.disconnect();
+        document.removeEventListener('keydown', keydown);
+        host.removeEventListener('dblclick', doubleClick);
         host.removeEventListener('click', click);
         host.removeEventListener('input', input);
         host.removeEventListener('change', change);

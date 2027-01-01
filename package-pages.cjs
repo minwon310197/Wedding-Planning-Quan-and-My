@@ -9,6 +9,7 @@ const photoExtensions = /\.(?:webp|jpg|jpeg|png)$/i;
 const allowlist = [
   'index.html',
   'remote.html',
+  'remote-sw.js',
   'remote.css',
   'remote-controls.css',
   'remote-library.css',

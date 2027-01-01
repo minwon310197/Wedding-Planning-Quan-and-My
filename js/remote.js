@@ -1,4 +1,4 @@
-﻿'use strict'
+'use strict'
 ;(() => {
   const $ = id => document.getElementById(id)
   const {url,publishableKey} = window.weddingConfig
@@ -15,13 +15,15 @@
   const token=admin && sessionStorage.getItem(authKey)
   const headers={apikey:publishableKey}
   if(token) headers.Authorization='Bearer '+token
-  let drift=0, closed=false, timer, socket, heartbeat, player, controls, libraryUI
-  let devices=[],library,version,prepared=0,progress='',current,started=false
+  let drift=0, clock, closed=false, timer, socket, heartbeat, player, controls, libraryUI
+  let devices=[],library,version,prepared=0,progress='',loading=null,current,started=false
   const now=()=>Date.now()+drift
-  const selected=new Set(), loaded=new Map()
+  const pickedKey=key+':screens'
+  const selected=new Set()
   const targets=()=>devices.filter(d=>d.kind==='display'&&selected.has(d.id))
+  const online=d=>now()-d.seen<12000
   const getState=()=>{
-    const first=targets()[0]
+    const first=targets().find(online)||targets()[0]
     return {...first?.state,status:first?.status,seen:first?.seen}
   }
   function notify(message){
@@ -43,6 +45,19 @@
     if(text!=null)el.textContent=text
     return Object.assign(el,attrs)
   }
+  function signal(text,ok){
+    $('signal').textContent=text
+    $('signal').dataset.ok=ok
+  }
+  // Keep the sample with the shortest round trip. Following every sample would nudge running videos back and forth.
+  function tune(server,start){
+    const rtt=Date.now()-start, offset=server-(Date.now()+start)/2
+    if(rtt>2500)return
+    const stale=!clock||Date.now()-clock.at>60000
+    if(rtt<=(clock?.rtt??Infinity)||stale&&Math.abs(offset-drift)>rtt/2+20)drift=offset
+    else if(!stale)return
+    clock={rtt,at:Date.now()}
+  }
   async function rpc(op,args={}){
     if(closed)throw Error('Phiên đã đóng.')
     const start=Date.now()
@@ -58,12 +73,12 @@
         player?.destroy()
         controls?.destroy()
         libraryUI?.destroy()
-        $('console').hidden=$('join').hidden=$('stage').hidden=true
+        $('console').hidden=$('pages').hidden=$('join').hidden=$('stage').hidden=true
         $('desk').hidden=false
         $('error').textContent=admin
           ?'Phiên đã hết hạn hoặc tài khoản không còn quyền. Hãy đăng nhập lại bằng tài khoản quản trị.'
           :'Liên kết thiết bị không còn hiệu lực. Hãy xin người quản trị cấp liên kết mới.'
-        $('signal').textContent='Mất kết nối'
+        signal('Mất kết nối',false)
         $('loginAgain').hidden=!admin
         if(!admin)sessionStorage.removeItem(key)
       }
@@ -72,7 +87,7 @@
     }
     const data=await res.json()
     if(closed)throw Error('Phiên đã đóng.')
-    if(data.now&&Date.now()-start<2500)drift=data.now-(Date.now()+start)/2
+    if(data.now)tune(data.now,start)
     return data
   }
   const bucket='/storage/v1/object/wedding-remote/'
@@ -88,10 +103,15 @@
     if(!res.ok)throw Error(data.error||(res.status===404?'Google Drive chưa được kết nối.':'Không truy cập được Google Drive.'))
     return data
   }
+  const tickets=new Map()
   async function driveMedia(asset){
+    const saved=tickets.get(asset.path)
+    if(saved&&Date.now()-saved.at<600000)return saved.url
     const {ticket}=await drive('play',{id:asset.driveId})
     if(typeof ticket!=='string'||!ticket)throw Error('Thiếu quyền phát tệp Drive.')
-    return driveEndpoint+'?media='+encodeURIComponent(ticket)
+    const link=driveEndpoint+'?media='+encodeURIComponent(ticket)
+    tickets.set(asset.path,{url:link,at:Date.now()})
+    return link
   }
   async function upload(file){
     if(file.size>52428800)throw Error('Mỗi tệp trình chiếu tối đa 50 MiB.')
@@ -105,86 +125,235 @@
     if(!res.ok)throw Error('Không tải được '+file.name+' ('+res.status+'). Kiểm tra định dạng và giới hạn dung lượng Storage.')
     return path
   }
-  // Only resolve local photos or objects in our private bucket. Never forward access headers to media URLs.
+  // Only read local photos or objects in our private bucket. Never forward access headers to media URLs.
+  const loaded=new Map()
+  const assetsRoot=new URL('./assets/',document.baseURI).href
+  const bucketFile=path=>url+'/storage/v1/object/authenticated/wedding-remote/'+path
+  const access=()=>({...headers,...(secret?{'x-remote-secret':secret}:{})})
+  const local=link=>{
+    const src=new URL(link,document.baseURI).href
+    if(!src.startsWith(assetsRoot))throw Error('Ảnh ngoài thư viện.')
+    return src
+  }
+  // Album photos that also have a larger copy for the big screen.
+  const crisp=link=>display?link.replace(/bo-anh\/(pre-(?:0[1-9]|10|12|1[6-9]|2[01245]|30)\.webp)$/,'trinh-chieu/$1'):link
+  async function fetchBlob(src,name,init={}){
+    const res=await fetch(src,{redirect:'error',...init})
+    if(!res.ok)throw Error('Không tải được '+(name||'tệp')+' ('+res.status+')')
+    const blob=await res.blob()
+    if(!blob.size||closed)throw Error('Không đọc được tệp.')
+    return blob
+  }
+  function checkPath(path){
+    if(!/^[a-zA-Z0-9_-]+\.[a-zA-Z0-9]+$/.test(path))throw Error('Đường dẫn không hợp lệ.')
+  }
+  // Keep the whole file in this tab.
+  function keep(asset){
+    const {path}=asset
+    if(path)checkPath(path)
+    const src=path?bucketFile(path):local(asset.url)
+    if(!loaded.has(src)){
+      const entry={url:''}
+      const larger=path?src:local(crisp(asset.url))
+      entry.task=(path?fetchBlob(src,asset.name,{headers:access()}):
+        fetchBlob(larger,asset.name).catch(e=>{if(larger===src)throw e;return fetchBlob(src,asset.name)}))
+        .then(blob=>entry.url=URL.createObjectURL(blob)).catch(e=>{loaded.delete(src);throw e})
+      loaded.set(src,entry)
+    }
+    return loaded.get(src).task
+  }
+  // A video starts while it downloads. If the browser cannot stream it, fall back to the whole file.
+  const streaming=new Set(), wholeOnly=new Set()
   async function resolveFile(asset){
     if(closed)throw Error('Phiên đã đóng.')
-    const path=asset.path
+    const {path}=asset
     if(drivePath.test(path))return driveCached.get(path)?.url||driveMedia(asset)
-    if(path&&!/^[a-zA-Z0-9_-]+\.[a-zA-Z0-9]+$/.test(path))throw Error('Đường dẫn không hợp lệ.')
-    const src=path?url+'/storage/v1/object/authenticated/wedding-remote/'+path:new URL(asset.url,document.baseURI).href
-    if(!path&&!src.startsWith(new URL('./assets/',document.baseURI).href))throw Error('Ảnh ngoài thư viện.')
-    if(!loaded.has(src)){
-      const task=fetch(src,{headers:path?{...headers,...(secret?{'x-remote-secret':secret}:{})}:{},redirect:'error'})
-        .then(async r=>{
-          if(!r.ok)throw Error('Không tải được '+asset.name+' ('+r.status+')')
-          const blob=await r.blob()
-          if(!blob.size||closed)throw Error('Không đọc được tệp.')
-          return URL.createObjectURL(blob)
-        }).catch(e=>{loaded.delete(src);throw e})
-      loaded.set(src,task)
+    if(path&&asset.type==='video'&&asset.size&&!loaded.get(bucketFile(path))?.url&&!wholeOnly.has(path)&&navigator.serviceWorker?.controller){
+      checkPath(path)
+      streaming.add(path)
+      return new URL('./remote-stream/'+path+'?size='+asset.size,document.baseURI).href
     }
-    return loaded.get(src)
+    return keep(asset)
   }
+  resolveFile.failed=({path})=>{
+    if(streaming.delete(path)){
+      wholeOnly.add(path)
+      return true
+    }
+    // A long film can outlive its Drive ticket. Ask for a new one straight away.
+    const old=tickets.get(path)
+    tickets.delete(path)
+    return Boolean(old&&Date.now()-old.at>60000)
+  }
+  if(navigator.serviceWorker){
+    navigator.serviceWorker.onmessage=({data,ports:[port]})=>{
+      if(!port||typeof data?.stream!=='string')return
+      port.postMessage(!closed&&streaming.has(data.stream)?{src:bucketFile(data.stream),headers:access()}:null)
+    }
+    navigator.serviceWorker.register('./remote-sw.js',{scope:'./remote.html'}).catch(()=>{})
+  }
+  // Small pictures for lists, a few at a time so they never crowd out a command.
+  const thumbs=new Map(), line=[]
+  let drawing=0
+  function inLine(task){
+    return new Promise((resolve,reject)=>{
+      line.push(()=>task().then(resolve,reject).finally(()=>{drawing--;step()}))
+      step()
+    })
+  }
+  function step(){
+    while(drawing<4&&line.length){drawing++;line.shift()()}
+  }
+  async function makeThumb(asset){
+    let blob, whole=false
+    if(asset.thumbPath){
+      checkPath(asset.thumbPath)
+      blob=await fetchBlob(bucketFile(asset.thumbPath),asset.name,{headers:access()})
+    }else if(drivePath.test(asset.path)){
+      const {ticket,thumb}=await drive('play',{id:asset.driveId,size:480})
+      if(!thumb&&asset.type!=='image')throw Error('Chưa có hình xem trước.')
+      blob=await fetchBlob(driveEndpoint+'?media='+encodeURIComponent(ticket),asset.name)
+      whole=!thumb
+    }else{
+      if(asset.type!=='image')throw Error('Chưa có hình xem trước.')
+      checkPath(asset.path)
+      blob=await fetchBlob(bucketFile(asset.path),asset.name,{headers:access()})
+      whole=true
+    }
+    return URL.createObjectURL(whole?await remoteShrink(blob,480).catch(()=>blob):blob)
+  }
+  async function resolveThumb(asset){
+    if(!asset.path)return local(asset.thumb||asset.url)
+    const id=asset.thumbPath||asset.path
+    if(!thumbs.has(id))thumbs.set(id,inLine(()=>makeThumb(asset)).catch(e=>{thumbs.delete(id);throw e}))
+    return thumbs.get(id)
+  }
+  const driveLimit=600*1024*1024
+  let driveUsed=0
+  async function keepDrive(item,still){
+    if(driveCached.has(item.path))return
+    const expected=Number(item.size)
+    if(!Number.isSafeInteger(expected)||expected<=0||expected+driveUsed>driveLimit)throw Error('Tệp vượt giới hạn tải trước.')
+    driveUsed+=expected
+    try{
+      const res=await fetch(await driveMedia(item),{signal:AbortSignal.timeout(Math.max(120000,expected/250))})
+      if(!res.ok||Number(res.headers.get('Content-Length'))!==expected)throw Error('Không xác minh được kích thước tệp Drive.')
+      const blob=await res.blob()
+      if(blob.size!==expected||!still()||closed||driveCached.has(item.path))throw Error('Lượt tải tệp đã thay đổi.')
+      driveCached.set(item.path,{url:URL.createObjectURL(blob),size:blob.size})
+    }catch(e){driveUsed-=expected;throw e}
+  }
+  async function gather(items,workers,still,done=()=>{}){
+    const queue=[...items]
+    await Promise.all(Array.from({length:workers},async()=>{
+      while(queue.length&&still()&&!closed){
+        const item=queue.shift()
+        let ok=true
+        try{await(drivePath.test(item.path)?keepDrive(item,still):keep(item))}catch{ok=false}
+        if(still())done(ok)
+      }
+    }))
+  }
+  const onAir=state=>[state.visual,state.music,state.visual?.fallback].flatMap(channel=>{
+    const items=channel?.items||[], from=channel?.index||0
+    return [...items.slice(from),...items.slice(0,from)]
+  })
+  // What is on air comes first, so the show is safe before the rest of the library arrives.
   async function preload(items,id){
     let count=0,failed=0
-    for(const item of items){
-      if(prepared!==id||closed)return
-      try{
-        if(drivePath.test(item.path)&&!driveCached.has(item.path)){
-          const MAX=600*1024*1024
-          const expected=Number(item.size)
-          const used=[...driveCached.values()].reduce((sum,item)=>sum+item.size,0)
-          if(!Number.isSafeInteger(expected)||expected<=0||expected+used>MAX)
-            throw Error('Tệp vượt giới hạn tải trước.')
-          const res=await fetch(await driveMedia(item),{signal:AbortSignal.timeout(120000)})
-          if(!res.ok||Number(res.headers.get('Content-Length'))!==expected)
-            throw Error('Không xác minh được kích thước tệp Drive.')
-          const blob=await res.blob()
-          if(blob.size!==expected||prepared!==id||closed)throw Error('Lượt tải tệp đã thay đổi.')
-          driveCached.set(item.path,{url:URL.createObjectURL(blob),size:blob.size})
-        }else await resolveFile(item)
-      }catch{failed++}
-      progress='Đã tải '+(++count-failed)+'/'+items.length+(failed?' · '+failed+' lỗi':'')
-    }
+    const first=new Set(onAir(current.state).map(item=>item.id))
+    const order=[...items].sort((a,b)=>first.has(b.id)-first.has(a.id))
+    loading={done:0,total:order.length,failed:0}
+    await gather(order,3,()=>prepared===id,ok=>{
+      count++
+      if(!ok)failed++
+      loading={done:count,total:order.length,failed}
+      progress='Đã tải '+(count-failed)+'/'+order.length+(failed?' · '+failed+' lỗi':'')
+      paintJoin()
+    })
   }
+  // Without being asked, fetch the photos and songs that are about to play.
+  let airing=''
+  function readAhead(){
+    const items=onAir(current.state).filter(item=>item.type!=='video').slice(0,40)
+    const id=JSON.stringify(items.map(item=>item.id))
+    if(id===airing)return
+    airing=id
+    setTimeout(()=>gather(items,2,()=>airing===id),1500)
+  }
+  function pick(edit){
+    edit()
+    sessionStorage.setItem(pickedKey,JSON.stringify([...selected]))
+    paintTargets()
+    controls.refresh()
+  }
+  function condition(d){
+    const s=d.status||{}
+    if(!online(d))return ['off','Ngoại tuyến']
+    if(!s.started)return ['wait','Chờ bấm Bắt đầu']
+    if(s.autoplayBlocked)return ['warn','Cần nhấn vào màn hình để bật tiếng']
+    if(s.error)return ['warn','Lỗi: '+s.error]
+    if(s.rev!==d.state.rev)return ['wait','Đang nhận lệnh']
+    if(s.loading)return ['wait','Đang tải']
+    if(s.localPaused)return ['warn','Đang tạm dừng tại máy']
+    return ['on',s.type==='black'?'Màn đen':s.visualName||'Sẵn sàng']
+  }
+  let groupKey=''
   function paintTargets(){
     const screens=devices.filter(d=>d.kind==='display')
-    const online=d=>now()-d.seen<12000
-    $('summary').textContent='Đã chọn '+targets().length+'/'+screens.length+' màn hình · '+screens.filter(online).length+' trực tuyến'
-    $('groups').replaceChildren()
-    for(const group of ['',...new Set(screens.map(d=>d.group).filter(Boolean))]){
-      $('groups').append(node('button',group||'Tất cả',{onclick:()=>{
+    const ready=screens.filter(online).length
+    signal(!screens.length?'Chưa có màn hình':ready+'/'+screens.length+' màn hình',ready>0)
+    // A group of one, or of everyone, would only repeat another button.
+    const size=group=>screens.filter(d=>d.group===group).length
+    const groups=screens.length>1?['',...new Set(screens.map(d=>d.group).filter(group=>group&&size(group)>1&&size(group)<screens.length))]:[]
+    if(groupKey!==JSON.stringify(groups)){
+      groupKey=JSON.stringify(groups)
+      $('groups').replaceChildren(...groups.map(group=>node('button',group||'Tất cả',{type:'button',onclick:()=>pick(()=>{
         selected.clear()
-        screens.filter(d=>!group||d.group===group).forEach(d=>selected.add(d.id))
-        paintTargets()
-        controls.refresh()
-      }}))
+        devices.filter(d=>d.kind==='display'&&(!group||d.group===group)).forEach(d=>selected.add(d.id))
+      })})))
     }
+    $('groups').hidden=!groups.length
+    groups.forEach((group,index)=>{
+      const members=screens.filter(d=>!group||d.group===group)
+      $('groups').children[index].setAttribute('aria-pressed',
+        String(members.length===targets().length&&members.every(d=>selected.has(d.id))))
+    })
     const host=$('targets')
     for(const d of screens){
       let row=document.getElementById('d-'+d.id)
       if(!row){
         row=node('label',null,{className:'target',id:'d-'+d.id})
-        const input=node('input',null,{type:'checkbox',onchange:()=>{
+        const input=node('input',null,{type:'checkbox',onchange:()=>pick(()=>{
           if(input.checked)selected.add(d.id)
           else selected.delete(d.id)
-          paintTargets()
-          controls.refresh()
-        }})
-        row.append(input,node('strong'),node('small'))
+        })})
+        row.append(input,node('strong'),node('small'),node('progress',null,{max:1}))
         host.append(row)
       }
-      row.firstChild.checked=selected.has(d.id)
-      row.children[1].textContent=d.name+(d.audio?' · Loa':'')
-      const s=d.status||{}
-      const live=s.rev===d.state.rev
-      row.lastChild.textContent=[!online(d)?'Ngoại tuyến':!s.started?'Chờ bắt đầu':!live?'Chờ nhận lệnh':s.loading?'Đang tải':'Đã nhận',
-        s.error,s.autoplayBlocked&&'Nhấn vào màn hình để cho phép phát',s.progress,
-        s.started&&s.visualName,s.started&&s.musicName].filter(Boolean).join(' · ')
+      const [state,text]=condition(d)
+      const [input,name,detail,bar]=row.children
+      row.dataset.state=state
+      input.checked=selected.has(d.id)
+      name.textContent=d.name+(d.audio?' ♪':'')
+      const load=online(d)&&d.status?.load
+      const busy=load&&load.done<load.total
+      detail.textContent=busy?'Tải trước '+load.done+'/'+load.total:
+        text+(load?.failed?' · '+load.failed+' tệp chưa tải được':'')
+      detail.title=detail.textContent
+      bar.hidden=!busy
+      if(busy)bar.value=load.done/load.total
     }
     for(const row of [...host.children])if(!screens.some(d=>'d-'+d.id===row.id))row.remove()
-    $('selection').textContent=targets().length?'Xem trước theo '+targets()[0].name+'. Lệnh áp dụng cho tất cả máy đã chọn.':
-      screens.length?'Chọn màn hình nhận lệnh.':'Chưa có màn hình. Tạo liên kết trong mục Thiết bị.'
+    $('prepare').hidden=$('resync').hidden=!screens.length
+    $('selection').textContent=!screens.length?(admin?'Chưa có màn hình. Tạo liên kết trong mục Thiết bị.':'Chưa có màn hình nào.'):
+      !targets().length?'Chọn màn hình nhận lệnh.':
+      targets().length>1?'Điều khiển '+targets().length+' màn hình, xem theo '+(targets().find(online)||targets()[0]).name+'.':''
+  }
+  function paintJoin(){
+    if(!display||started)return
+    $('ready').textContent=!loading?'':loading.done<loading.total?'Đang tải trước '+loading.done+'/'+loading.total+'. Có thể bắt đầu ngay.':
+      loading.failed?'Đã tải trước, còn '+loading.failed+' tệp lỗi.':'Đã tải trước toàn bộ '+loading.total+' tệp.'
   }
   function openPage(id){
     for(const media of $('console').querySelectorAll('audio,video'))media.pause()
@@ -193,6 +362,7 @@
       tab.setAttribute('aria-current',String(active))
       $(tab.dataset.page).hidden=!active
     }
+    scrollTo(0,0)
     if(id==='devices')registry()
     else $('hide').click()
     if(id==='library')libraryUI.refresh()
@@ -201,7 +371,7 @@
   function registry(){
     $('registry').replaceChildren()
     for(const d of devices){
-      const row=node('div',null,{className:'row'})
+      const row=node('div',null,{className:'device'})
       const name=node('input',null,{value:d.name,maxLength:75})
       const group=node('input',null,{value:d.group||'',placeholder:'Nhóm',maxLength:40})
       name.setAttribute('aria-label','Tên thiết bị')
@@ -209,14 +379,14 @@
       const audio=node('input',null,{type:'checkbox',checked:d.audio})
       const label=node('label',' Phát âm thanh')
       label.prepend(audio)
-      row.append(node('strong',d.kind==='display'?'LED':'Điều khiển'),name)
+      row.append(node('strong',d.kind==='display'?'Màn hình':'Người điều khiển'),name)
       if(d.kind==='display')row.append(group,label)
       row.append(node('button','Lưu',{onclick:action(async()=>{
         await rpc('edit',{id:d.id,name:name.value.trim(),group:group.value.trim(),audio:audio.checked})
         await refresh()
         registry()
         notify('Đã lưu thiết bị.')
-      })}),node('button','Thu hồi',{onclick:action(async()=>{
+      })}),node('button','Thu hồi',{className:'danger',onclick:action(async()=>{
         if(!confirm('Ngắt quyền của '+d.name+'?'))return
         await rpc('revoke',{id:d.id})
         await refresh()
@@ -246,7 +416,7 @@
   }
   function report(e){
     player?.setConnected(false)
-    $('signal').textContent='Mất kết nối'
+    signal('Mất kết nối',false)
     if(!closed)$('error').textContent=e.message
   }
   function play(){
@@ -255,23 +425,29 @@
   }
   async function read(){
     if(display){
-      const status={...player?.status(),started,progress}
+      const status={...player?.status(),started,progress,load:loading}
       const data=await rpc('poll',{status,prepare:prepared,rev:current?.state.rev})
       data.state??=current.state
       current=data
       player?.setConnected(true)
       $('screenName').textContent=data.name
       $('join').hidden=started
+      paintJoin()
       if(data.assets&&data.state.prepare!==prepared){
         prepared=data.state.prepare
         preload(data.assets,prepared)
       }
       play()
+      readAhead()
+      paintHud()
     }else{
       const known=Object.fromEntries(devices.map(d=>[d.id,d.state.rev]))
       const data=await rpc('list',{version,known})
-      for(const d of data.devices)d.state??=devices.find(prev=>prev.id===d.id).state
-      devices=data.devices||[]
+      // A reply that left before our last command must not undo it.
+      devices=(data.devices||[]).map(d=>{
+        const held=devices.find(prev=>prev.id===d.id)?.state
+        return !d.state||held?.rev>d.state.rev?{...d,state:held}:d
+      })
       if(version===undefined||version<data.version){
         version=data.version
         library=version?data.library:remoteSeedLibrary()
@@ -284,12 +460,16 @@
         libraryUI?.refresh()
       }
       $('console').hidden=false
+      $('pages').hidden=!admin
       if(first){
-        if(admin)libraryUI=createRemoteLibrary($('library'),{getLibrary:()=>library,save,upload,resolveFile,notify,
+        if(admin)libraryUI=createRemoteLibrary($('library'),{getLibrary:()=>library,save,upload,resolveFile,resolveThumb,notify,
           listDrive:({page,folder})=>drive('list',{page,folder})})
-        controls=createRemoteControls($('board'),{getState,getLibrary:()=>library,send,resolveFile,notify,now})
-        const screen=devices.find(d=>d.kind==='display')
-        if(screen)selected.add(screen.id)
+        controls=createRemoteControls($('board'),{getState,getLibrary:()=>library,send,resolveFile,resolveThumb,notify,now})
+        const screens=devices.filter(d=>d.kind==='display')
+        const picked=JSON.parse(sessionStorage.getItem(pickedKey)||'[]')
+        for(const d of screens)if(picked.includes(d.id))selected.add(d.id)
+        const screen=screens[0]
+        if(screen&&!selected.size)selected.add(screen.id)
         openPage(screen||!admin?'controls':'devices')
       }
       paintTargets()
@@ -297,7 +477,7 @@
     }
     first=false
     $('error').textContent=''
-    $('signal').textContent=display?'Đã kết nối':'Đã cập nhật · '+new Date().toLocaleTimeString('vi-VN')
+    if(display)signal('Đã kết nối',true)
   }
   async function save(next){
     const retained=new Set(next.assets.map(a=>a.path))
@@ -306,10 +486,10 @@
     library=next
     version=saved.version
     controls.refresh()
-    for(const asset of removed){
-      if(drivePath.test(asset.path)||!/^[a-f0-9-]{36}\.[a-z0-9]+$/i.test(asset.path))continue
+    for(const path of removed.flatMap(asset=>[asset.path,asset.thumbPath])){
+      if(!path||drivePath.test(path)||!/^[a-f0-9-]{36}\.[a-z0-9]+$/i.test(path))continue
       try{
-        const res=await fetch(url+bucket+asset.path,{method:'DELETE',headers})
+        const res=await fetch(url+bucket+path,{method:'DELETE',headers})
         if(!res.ok)throw Error()
       }catch{notify('Đã gỡ khỏi thư viện nhưng chưa xóa được tệp trong Storage.')}
     }
@@ -317,11 +497,26 @@
   async function send(patch){
     const chosen=targets()
     if(!chosen.length)throw Error('Chọn ít nhất một màn hình.')
-    for(const media of $('board').querySelectorAll('audio,video'))media.pause()
     const ids=chosen.map(d=>d.id)
     const revisions=Object.fromEntries(chosen.map(d=>[d.id,d.state.rev]))
     try{await rpc('send',{ids,revisions,patch})}
-    finally{await refresh()}
+    catch(e){
+      await refresh().catch(()=>{})
+      throw e
+    }
+    // The server accepted exactly this change, so show it now and let the next poll confirm it.
+    for(const id of ids){
+      const d=devices.find(item=>item.id===id)
+      if(d&&d.state.rev===revisions[id])d.state={...d.state,...patch,rev:d.state.rev+1}
+    }
+    paintTargets()
+    controls.refresh()
+    confirmSoon()
+  }
+  let checks=[]
+  function confirmSoon(){
+    checks.forEach(clearTimeout)
+    checks=[450,1200].map(delay=>setTimeout(()=>refresh().catch(report),delay))
   }
   $('provision').onsubmit=action(async event=>{
     event.preventDefault()
@@ -354,41 +549,87 @@
     if(!ids.length)throw Error('Chọn màn hình trước.')
     await rpc('prepare',{ids})
     await refresh()
-    notify('Theo dõi tiến độ trong mục Điều khiển.')
+    notify('Các màn hình đã chọn đang tải trước thư viện.')
   })
   $('resync').onclick=action(async()=>{
     await send({})
     notify('Đã gửi yêu cầu đồng bộ.')
   })
+  // The receiver reports what changed on screen right away instead of at the next poll.
+  let telling
+  function tell(){
+    paintHud()
+    clearTimeout(telling)
+    telling=setTimeout(()=>refresh().catch(report),120)
+  }
+  let lock
+  async function stayAwake(){
+    if(!started||document.hidden||lock&&!lock.released)return
+    lock=await navigator.wakeLock?.request('screen').catch(()=>null)
+  }
   $('start').onclick=()=>{
     $('start').blur()
     $('desk').hidden=true
     $('stage').hidden=false
     started=true
-    player=createRemotePlayer($('stage'),resolveFile,now)
+    player=createRemotePlayer($('stage'),resolveFile,now,tell)
     play()
     if(current.audio&&$('speaker').checked)player.unlockAudio()
     $('stage').requestFullscreen?.().catch(()=>{})
-    navigator.wakeLock?.request('screen').catch(()=>{})
+    stayAwake()
     refresh().catch(report)
   }
-  $('stage').onclick=()=>{
-    if(player?.status().autoplayBlocked)player.unlockAudio()
+  function paintHud(){
+    if(!started||!player)return
+    const s=player.status()
+    $('unblock').hidden=!s.autoplayBlocked
+    $('hudName').textContent=current.name
+    $('hudState').textContent=[s.online?'Đã kết nối':'Mất mạng, vẫn chiếu tiếp',s.visualName,s.musicName&&'♪ '+s.musicName,s.error&&'Lỗi: '+s.error]
+      .filter(Boolean).join(' · ')
+    $('hudPause').textContent=s.localPaused?'Chiếu tiếp':'Tạm dừng'
+    $('hudMute').textContent=s.localMute?'Bật tiếng':'Tắt tiếng'
+    $('hudMute').hidden=!s.audioEnabled
+    $('hudFull').textContent=document.fullscreenElement?'Thu nhỏ':'Toàn màn hình'
   }
+  let resting
+  function wakeHud(){
+    paintHud()
+    $('hud').hidden=false
+    clearTimeout(resting)
+    resting=setTimeout(()=>{$('hud').hidden=true},3000)
+  }
+  let moved=''
+  $('stage').onpointermove=event=>{
+    // Some browsers send a move without any movement when the picture under the pointer changes.
+    const at=event.screenX+','+event.screenY
+    if(moved&&moved!==at)wakeHud()
+    moved=at
+  }
+  $('stage').onclick=event=>{
+    if(player?.status().autoplayBlocked)player.unlockAudio()
+    wakeHud()
+    event.target.closest('button')?.blur()
+  }
+  $('hudPause').onclick=()=>player.togglePause()
+  $('hudMute').onclick=()=>player.toggleMute()
+  $('hudFull').onclick=()=>player.toggleFullscreen()
+  document.addEventListener('fullscreenchange',paintHud)
+  $('open').onclick=()=>open($('link').value,'_blank','noopener')
   for(const tab of document.querySelectorAll('[data-page]')){
-    tab.hidden=!admin&&tab.dataset.page!=='controls'
     tab.onclick=()=>openPage(tab.dataset.page)
   }
   // Realtime only wakes the client. Commands and permissions are always read from the RPC.
+  let retry=1000
   function connect(){
     if(closed)return
     const topic='realtime:remote'
     let ref=0
-    socket=new WebSocket(url.replace('https:','wss:')+'/realtime/v1/websocket?apikey='+encodeURIComponent(publishableKey)+'&vsn=1.0.0')
+    socket=new WebSocket(url.replace(/^http/,'ws')+'/realtime/v1/websocket?apikey='+encodeURIComponent(publishableKey)+'&vsn=1.0.0')
     function emit(topic,event,payload){
       if(socket.readyState===1)socket.send(JSON.stringify({topic,event,payload,ref:String(++ref)}))
     }
     socket.onopen=()=>{
+      retry=1000
       emit(topic,'phx_join',{config:{broadcast:{self:false},presence:{key:''},postgres_changes:[{event:'UPDATE',schema:'public',table:'wedding_remote_signal'}]}})
       heartbeat=setInterval(()=>emit('phoenix','heartbeat',{}),25000)
     }
@@ -398,7 +639,8 @@
     }
     socket.onclose=()=>{
       clearInterval(heartbeat)
-      if(!closed)setTimeout(connect,5000)
+      if(!closed)setTimeout(connect,retry)
+      retry=Math.min(15000,retry*2)
     }
   }
   $('loginAgain').onclick=()=>{
@@ -423,6 +665,7 @@
   connect()
   addEventListener('online',()=>refresh().catch(report))
   document.addEventListener('visibilitychange',()=>{
+    stayAwake()
     if(!document.hidden)refresh().catch(report)
   })
 })()

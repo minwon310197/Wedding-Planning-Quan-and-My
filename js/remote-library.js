@@ -174,7 +174,7 @@
     return { assets: Array.from(assets.values()), lists, background: assets.keys().next().value || '' }
   }
 
-  window.createRemoteLibrary = function (host, { getLibrary, save, upload, resolveFile, resolveThumb, notify, listDrive }) {
+  window.createRemoteLibrary = function (host, { getLibrary, save, upload, resolveFile, resolveThumb, notify, listDrive, drivePreview }) {
     const root = element('section', 'rl')
     const filters = element('div', 'rl-filters')
     const toolbar = element('div', 'rl-toolbar')
@@ -344,21 +344,81 @@
       if (!dialog.open) dialog.showModal()
     }
 
+    // Only folder listings live here. Playback and downloads still require fresh server checks.
+    const drivePages = new Map()
+    function readDrivePage(folder, page) {
+      const key = JSON.stringify([folder, page])
+      const cached = drivePages.get(key)
+      if (cached && cached.expires > Date.now()) return cached.request
+      const entry = { expires: Infinity }
+      entry.request = listDrive({folder, page}).then(data => {
+        entry.expires = Date.now() + 60000
+        return data
+      }).catch(error => {
+        if (drivePages.get(key) === entry) drivePages.delete(key)
+        throw error
+      })
+      drivePages.set(key, entry)
+      if (drivePages.size > 24) drivePages.delete(drivePages.keys().next().value)
+      return entry.request
+    }
+
     function pickDrive() {
       if (busy) return
       const body = openDialog('Chọn ảnh và video từ Google Drive')
       const note = element('p', '', 'Đang tải thư mục…')
       const files = element('div', 'rl-drive-picker')
+      const pending = new Set()
+      let loading = 0
+      function drawPreviews() {
+        while (loading < 4 && pending.size && dialog.open && !destroyed) {
+          const image = pending.values().next().value
+          pending.delete(image)
+          if (!files.contains(image)) continue
+          previews.unobserve(image)
+          loading++
+          image.onload = image.onerror = () => {
+            if (image.naturalWidth) image.classList.add('ready')
+            image.onload = image.onerror = null
+            loading--
+            drawPreviews()
+          }
+          image.src = image.dataset.preview
+          delete image.dataset.preview
+        }
+      }
+      const previews = new IntersectionObserver(entries => {
+        for (const {target, isIntersecting} of entries) {
+          if (isIntersecting && target.dataset.preview) pending.add(target)
+          else pending.delete(target)
+        }
+        drawPreviews()
+      }, {root:files, rootMargin:'90px 0px'})
+      function stopPreviews() {
+        previews.disconnect()
+        pending.clear()
+      }
+      dialog.addEventListener('close', stopPreviews, {once:true})
       const choices = new Map()
       const trail = [{id:null,name:'Thư mục Drive'}]
-      const back = button('Quay lại thư mục trước', () => { trail.pop(); openFolder() })
+      let generation = 0
+      const back = button('Quay lại thư mục trước', () => {
+        trail.pop()
+        openFolder(true)
+      })
+      const reload = button('Làm mới', () => {
+        drivePages.clear()
+        for (const item of trail) item.previous = null
+        openFolder()
+      })
       const next = button('Xem thêm', () => loadPage(page))
       const add = button('Thêm vào thư viện', async () => {
         const assets = [...choices.values()]
         if(!assets.length) return
         add.disabled = true
         const ok = await change(data => {
-          for(const asset of assets) if(!data.assets.some(existing => existing.id === asset.id)) data.assets.push(asset)
+          const existing = new Set(data.assets.map(item => item.id))
+          for(const asset of assets) if(!existing.has(asset.id)) data.assets.push(asset)
         })
         if(ok) {
           type = assets[0].type
@@ -370,52 +430,118 @@
         } else add.disabled = false
       }, 'rl-button rl-primary')
       let page
-      add.disabled = next.disabled = true
-      body.append(back, note, files, next, add, button('Đóng', () => dialog.close()))
+      add.disabled = true
+      const actions = element('div', 'rl-actions')
+      actions.append(back, reload)
+      body.append(actions, note, files, next, add, button('Đóng', () => dialog.close()))
       dialog.showModal()
       openFolder()
-      function openFolder() {
+
+      function current(run) {
+        return run === generation && dialog.open && files.isConnected && !destroyed
+      }
+      function describe() {
+        note.textContent = trail.map(item => item.name).join(' / ') + ' · Đã chọn ' + choices.size + ' tệp'
+      }
+      function openFolder(restore = false) {
+        generation++
+        stopPreviews()
         page = undefined
         files.replaceChildren()
+        files.scrollTop = 0
         back.hidden = trail.length < 2
+        next.hidden = true
+        const folder = trail.at(-1)
+        const previous = restore && folder.previous
+        if (previous && previous.expires > Date.now()) {
+          files.append(previous.rows)
+          files.scrollTop = previous.scroll
+          files.querySelectorAll('[data-preview]').forEach(image => previews.observe(image))
+          page = previous.page
+          next.hidden = next.disabled = !page
+          folder.previous = null
+          describe()
+          return
+        }
+        folder.previous = null
+        note.textContent = 'Đang tải thư mục…'
         loadPage()
       }
+
+      // Read only one page ahead. Each active folder has at most two background readers.
+      async function warm(run, queue) {
+        while (queue.length && current(run)) {
+          const [folder, cursor] = queue.shift()
+          try { await readDrivePage(folder, cursor) } catch { return }
+        }
+      }
       async function loadPage(cursor) {
-        const folder = trail[trail.length-1]
-        back.disabled = true
+        const run = ++generation
+        const folder = trail.at(-1)
         next.disabled = true
         try {
-          const data = await listDrive({page:cursor,folder:folder.id})
-          if(!dialog.open || !files.isConnected) return
+          const data = await readDrivePage(folder.id, cursor)
+          if (!current(run)) return
           page = data.page
-          for(const entry of data.folders || []) files.append(button('Mở thư mục: '+entry.name, () => {
-            if(back.disabled) return
-            trail.push(entry)
+          const rows = document.createDocumentFragment()
+          for (const entry of data.folders || []) rows.append(button('Mở thư mục: ' + entry.name, () => {
+            const previous = { scroll: files.scrollTop, rows: document.createDocumentFragment(), page,
+              expires: folder.expires }
+            while (files.firstChild) previous.rows.append(files.firstChild)
+            folder.previous = previous
+            trail.push({id:entry.id, name:entry.name})
             openFolder()
           }, 'rl-button rl-drive-folder'))
-          for(const asset of data.assets) {
+          const existing = new Set(library().assets.map(item => item.id))
+          for (const asset of data.assets) {
             const row = element('label', 'rl-drive-file')
             const check = element('input')
-            const exists = library().assets.some(existing => existing.id === asset.id)
+            const exists = existing.has(asset.id)
             check.type = 'checkbox'
             check.checked = exists || choices.has(asset.id)
             check.disabled = exists
             check.onchange = () => {
-              if(check.checked) choices.set(asset.id, asset)
+              if (check.checked) choices.set(asset.id, asset)
               else choices.delete(asset.id)
               add.disabled = !choices.size
+              describe()
             }
-            row.append(check, element('span', '', asset.name + (exists ? ' · Đã thêm' : '')))
-            files.append(row)
+            const video = asset.type === 'video'
+            const frame = element('span', 'rl-drive-frame', video ? 'Video' : 'Ảnh')
+            const ticket = data.previews?.[asset.id]
+            if (drivePreview && ticket) {
+              const image = element('img')
+              image.alt = ''
+              image.decoding = 'async'
+              image.dataset.preview = drivePreview(ticket)
+              frame.append(image)
+              previews.observe(image)
+            }
+            if (video) frame.append(element('span','rl-drive-duration', asset.duration ? '▶ ' + durationText(asset.duration) : '▶ Video'))
+            const caption = element('span', 'rl-drive-caption', asset.name)
+            caption.title = asset.name
+            row.append(check, frame, caption)
+            if (exists) row.append(element('span','rl-drive-added','Đã thêm'))
+            rows.append(row)
           }
-          note.textContent = files.childElementCount ? trail.map(item=>item.name).join(' / ')+' · Đã chọn '+choices.size+' tệp' :
-            (page ? 'Trang này chưa có ảnh hoặc video hỗ trợ.' : 'Chưa tìm thấy ảnh hoặc video trong thư mục.')
-          next.hidden = !page
-          next.disabled = !page
+          if (!cursor) folder.expires = drivePages.get(JSON.stringify([folder.id, cursor]))?.expires || 0
+          files.append(rows)
+          describe()
+          if (!files.childElementCount) note.textContent += page ? ' · Xem thêm để tìm tệp.' : ' · Thư mục trống hoặc không có tệp hỗ trợ.'
+          next.hidden = next.disabled = !page
+          if (!navigator.connection?.saveData) {
+            const queue = page ? [[folder.id, page]] : []
+            if (!cursor && !data.assets.length) {
+              for (const child of (data.folders || []).slice(0, folder.id ? 2 : 4)) queue.push([child.id])
+            }
+            warm(run, queue)
+            warm(run, queue)
+          }
         } catch (error) {
-          if(files.isConnected) note.textContent = error.message
+          if (!current(run)) return
+          note.textContent = error.message + ' Bấm Làm mới để thử lại.'
           next.disabled = !page
-        } finally { back.disabled = false }
+        }
       }
     }
 
@@ -811,6 +937,7 @@
       refresh: render,
       destroy() {
         destroyed = true
+        drivePages.clear()
         if (dialog.open) dialog.close()
         thumbnailObserver.disconnect()
         document.removeEventListener('pointerdown', dismissMenu)

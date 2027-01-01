@@ -8,7 +8,8 @@ const types: Record<string, "image" | "video"> = {
   "image/jpeg": "image", "image/png": "image", "image/webp": "image", "image/gif": "image",
   "video/mp4": "video", "video/webm": "video",
 };
-const fields = "id,name,mimeType,size,parents,trashed,thumbnailLink,capabilities(canDownload),videoMediaMetadata(durationMillis)";
+const listFields = "id,name,mimeType,size,parents,trashed,capabilities(canDownload),videoMediaMetadata(durationMillis)";
+const fields = listFields + ",thumbnailLink";
 const folderType = "application/vnd.google-apps.folder";
 const headers = {
   "Access-Control-Allow-Origin": origin,
@@ -78,7 +79,7 @@ async function getDrive(cfg: Config, url: string, range?: string) {
 
 // Google makes a small picture of each photo and film, so lists do not have to read the original.
 async function thumbnail(cfg: Config, id: string, size: number) {
-  const link = (await metadata(cfg, id)).thumbnailLink;
+  const link = (await metadata(cfg, id, "thumbnailLink")).thumbnailLink;
   const url = link && URL.canParse(link) ? new URL(link) : null;
   if (url?.protocol !== "https:" || !url.hostname.endsWith(".googleusercontent.com")) return null;
   url.pathname = url.pathname.replace(/=s\d+$/, "=s" + size);
@@ -97,8 +98,8 @@ function allowedFile(file: FileInfo, folder: string) {
     file.parents?.includes(folder) && !file.trashed && file.capabilities?.canDownload === true;
 }
 
-async function metadata(cfg: Config, id: string): Promise<FileInfo> {
-  return (await getDrive(cfg, apiRoot + "/" + id + "?fields=" + encodeURIComponent(fields))).json();
+async function metadata(cfg: Config, id: string, projection = fields): Promise<FileInfo> {
+  return (await getDrive(cfg, apiRoot + "/" + id + "?fields=" + encodeURIComponent(projection))).json();
 }
 
 // Follow the selected folder's parent chain back to the configured root.
@@ -108,7 +109,7 @@ async function withinRoot(cfg: Config, start: string) {
   while (idPattern.test(id) && seen.size < 20 && !seen.has(id)) {
     if (id === cfg.folder) return true;
     seen.add(id);
-    const folder = await metadata(cfg, id);
+    const folder = await metadata(cfg, id, "mimeType,parents,trashed");
     if (folder.trashed || folder.mimeType !== folderType || folder.parents?.length !== 1) return false;
     id = folder.parents[0];
   }
@@ -146,7 +147,7 @@ Deno.serve(async req => {
           typeof mime !== "string" || !Object.hasOwn(types, mime))
         return respond({ error: "Liên kết phát đã hết hạn hoặc không hợp lệ." }, 403);
       if (decoded?.payload.thumb) {
-        const picture = await thumbnail(cfg, id, 480);
+        const picture = await thumbnail(cfg, id, decoded.payload.picker ? 240 : 480);
         if (!picture) return respond({ error: "Chưa có hình xem trước." }, 404);
         return new Response(picture.body, { headers: {
           ...headers, "Content-Type": picture.headers.get("Content-Type")!, "Cache-Control": "private, max-age=3600",
@@ -172,15 +173,22 @@ Deno.serve(async req => {
       const folder = requestedFolder ?? cfg.folder;
       if (typeof folder !== "string" || !(await withinRoot(cfg, folder)))
         return respond({ error: "Thư mục không nằm trong kho trình chiếu." }, 403);
+      const supported = [folderType, ...Object.keys(types)].map(type => "mimeType = '" + type + "'").join(" or ");
       const parameters = new URLSearchParams({
-        q: "'" + folder + "' in parents and trashed = false",
-        fields: "nextPageToken,files(" + fields + ")", pageSize: "100", orderBy: "folder,name",
+        q: "'" + folder + "' in parents and trashed = false and (" + supported + ")",
+        fields: "nextPageToken,files(" + listFields + ")", pageSize: "100", orderBy: "folder,name",
       });
       if (typeof page === "string" && page.length < 2048) parameters.set("pageToken", page);
       const data = await (await getDrive(cfg, apiRoot + "?" + parameters)).json();
       const files: FileInfo[] = data.files || [];
+      // A picker ticket only reaches the thumbnail branch, never the original file.
+      // Keep these transient capabilities out of assets saved to the shared library.
+      const previews: Record<string, string> = {};
       const assets = await Promise.all(files.filter(file => allowedFile(file, folder)).map(async file => {
         const path = await pathFor(file.id);
+        previews[path] = await new SignJWT({ folder: cfg.folder, mime: file.mimeType, thumb: true, picker: true })
+          .setProtectedHeader({ alg: "HS256" }).setIssuer(issuer).setSubject(file.id)
+          .setIssuedAt().setExpirationTime("10m").sign(cfg.ticket);
         return {
           id: path, path, driveId: file.id, name: file.name, url: "", favorite: false, type: types[file.mimeType],
           size: Number(file.size) || 0, duration: (Number(file.videoMediaMetadata?.durationMillis) || 0) / 1000,
@@ -188,7 +196,7 @@ Deno.serve(async req => {
       }));
       const folders = files.filter(file => idPattern.test(file.id) && file.mimeType === folderType &&
         file.parents?.includes(folder) && !file.trashed).map(({id,name}) => ({id,name}));
-      return respond({ assets, folders, page: data.nextPageToken || null });
+      return respond({ assets, folders, previews, page: data.nextPageToken || null });
     }
     if (action !== "play" || typeof id !== "string" || !idPattern.test(id))
       return respond({ error: "Tệp Drive không hợp lệ." }, 400);

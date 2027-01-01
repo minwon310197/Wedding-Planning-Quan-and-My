@@ -533,7 +533,8 @@
       $('pages').hidden=!admin
       if(first){
         if(admin)libraryUI=createRemoteLibrary($('library'),{getLibrary:()=>library,save,upload,resolveFile,resolveThumb,notify,
-          listDrive:({page,folder})=>drive('list',{page,folder})})
+          listDrive:({page,folder})=>drive('list',{page,folder}),
+          drivePreview:ticket=>driveEndpoint+'?media='+encodeURIComponent(ticket)})
         controls=createRemoteControls($('board'),{getState,getLibrary:()=>library,send,resolveFile,resolveThumb,notify,now})
         const screens=devices.filter(d=>d.kind==='display')
         const picked=JSON.parse(sessionStorage.getItem(pickedKey)||'[]')

@@ -153,6 +153,7 @@
     }
 
     function fileUrl(asset) {
+      if (/\.drive$/.test(asset.path)) return resolveFile(asset);
       const key = JSON.stringify([asset.id, asset.path, asset.url]);
       if (!resolved.has(key)) {
         const pending = Promise.resolve().then(() => resolveFile(asset)).catch(error => {

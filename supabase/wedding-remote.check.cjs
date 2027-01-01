@@ -15,6 +15,8 @@ for (const source of ['js/wedding-data.js', 'js/remote-library.js']) {
 const seed = JSON.parse(JSON.stringify(workspace.window.remoteSeedLibrary()))
 const rpc = async (op, args = {}) =>
   (await db.query('select public.wedding_remote($1, $2::jsonb) as response', [op, JSON.stringify(args)])).rows[0].response
+const drive = async (operation, path = null, secret = null) =>
+  (await db.query('select public.wedding_remote_drive_access($1,$2,$3) as allowed', [operation,path,secret])).rows[0].allowed
 async function actor(role, id = '', anonymous = false) {
   await db.exec('reset role')
   await db.query("select set_config('request.jwt.claim.sub', $1, false), set_config('request.jwt.claims', $2, false)", [
@@ -66,6 +68,7 @@ async function main() {
   await db.exec("insert into storage.objects (bucket_id,name) values ('wedding-remote','private.webp'),('prewedding-reviews','unrelated.webp')")
   await actor('anon')
   await assert.rejects(rpc('list'), {code:'PT403'})
+  assert.equal(await drive('browse'),false)
   await assert.rejects(rpc('provision', {kind:'display', name:'Blocked'}), {code:'PT403'})
   await assert.rejects(db.query('select * from wedding_private.remote_devices'), {code:'42501'})
   assert.deepEqual(await storage('object.get_authenticated'), [])
@@ -76,6 +79,7 @@ async function main() {
   assert.deepEqual(await storage('object.get_authenticated'), ['private.webp'])
   await db.exec("insert into storage.objects (bucket_id,name) values ('wedding-remote','admin-write'); delete from storage.objects where name='admin-write'")
   await actor('authenticated', owner)
+  assert.equal(await drive('browse'),true)
   assert.equal((await rpc('list')).version, 0)
   const first = await rpc('provision', {name:'Display 1',kind:'display',group:'Room'})
   const second = await rpc('provision', {name:'Display 2',kind:'display',audio:true})
@@ -83,14 +87,21 @@ async function main() {
   assert.match(first.secret, /^[0-9a-f]{64}$/)
   assert.ok(seed.assets.length > 0)
   const uploaded = {id:'upload', name:'Music', path:randomUUID()+'.mp3', url:'', type:'music', duration:30}
+  const external = {id:'drive', name:'Drive video', path:randomUUID()+'.drive', url:'', type:'video', duration:30}
   const image = seed.assets[0]
-  assert.deepEqual(await rpc('save',{version:0, library:{...seed,assets:[...seed.assets,uploaded]}}),{version:1})
+  assert.equal(await drive('play',external.path),false)
+  assert.deepEqual(await rpc('save',{version:0, library:{...seed,assets:[...seed.assets,uploaded,external]}}),{version:1})
+  assert.equal(await drive('play',external.path),true)
   await assert.rejects(rpc('save',{version:0,library:seed}), {code:'PT409'})
   const invalidLibrary = structuredClone(seed)
   invalidLibrary.assets[0].url='./assets/../other.webp'
   await assert.rejects(rpc('save',{version:1,library:invalidLibrary}),{code:'22023'})
   await rpc('edit',{id:first.id,group:'Updated'})
   await actor('anon')
+  assert.equal(await drive('play',external.path),false)
+  assert.equal(await drive('browse',null,first.secret),false)
+  assert.equal(await drive('play',external.path,first.secret),true)
+  assert.equal(await drive('play','../'+external.path,first.secret),false)
   let screen = await rpc('poll',{secret:first.secret,status:{ready:true}})
   assert.equal(screen.audio,false)
   assert.equal(screen.state.rev,0)
@@ -106,7 +117,7 @@ async function main() {
   assert.deepEqual(list.devices[0].status,{ready:true})
   assert.equal(list.devices[0].group,'Updated')
   assert.ok(list.devices[0].seen > 1e12)
-  assert.equal(list.library.assets.length,seed.assets.length+1)
+  assert.equal(list.library.assets.length,seed.assets.length+2)
   assert.equal(Object.hasOwn(await rpc('list',{secret:operator.secret,version:1}),'library'),false)
   assert.deepEqual(await storage('object.get_authenticated', first.secret), ['private.webp'])
   assert.deepEqual(await storage('object.get_authenticated_info', operator.secret), ['private.webp'])
@@ -133,12 +144,13 @@ async function main() {
   screen = await rpc('poll',{secret:first.secret})
   assert.equal(screen.state.rev,4)
   assert.ok(screen.state.prepare > 1e12)
-  assert.equal(screen.assets.length,seed.assets.length+1)
+  assert.equal(screen.assets.length,seed.assets.length+2)
   assert.equal(Object.hasOwn(await rpc('poll',{secret:first.secret,prepare:screen.state.prepare}),'assets'),false)
   assert.equal((await db.query('select version from public.wedding_remote_signal where id=1')).rows[0].version,4)
   await actor('authenticated', owner)
   await rpc('revoke',{id:first.id})
   await actor('anon')
+  assert.equal(await drive('play',external.path,first.secret),false)
   await assert.rejects(rpc('poll',{secret:first.secret}),{code:'PT403'})
   assert.deepEqual(await storage('object.get_authenticated',first.secret),[])
   await actor('authenticated',owner)

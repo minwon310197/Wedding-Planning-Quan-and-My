@@ -106,7 +106,7 @@
     return { assets: Array.from(assets.values()), lists, background: assets.keys().next().value || '' }
   }
 
-  window.createRemoteLibrary = function (host, { getLibrary, save, upload, resolveFile, notify }) {
+  window.createRemoteLibrary = function (host, { getLibrary, save, upload, resolveFile, notify, listDrive }) {
     const root = element('section', 'rl')
     const filters = element('div', 'rl-filters')
     const toolbar = element('div', 'rl-toolbar')
@@ -157,6 +157,7 @@
     })
     const addFiles = button('Tải tệp lên', () => filePicker.click(), 'rl-button rl-primary')
     toolbar.append(search, listPicker, addFiles, filePicker)
+    if (listDrive) toolbar.append(button('Chọn từ Google Drive', pickDrive, 'rl-button'))
     summary.setAttribute('role', 'status')
     form.method = 'dialog'
     dialog.append(form)
@@ -259,6 +260,81 @@
       if (!dialog.open) dialog.showModal()
     }
 
+    function pickDrive() {
+      if (busy) return
+      const body = openDialog('Chọn ảnh và video từ Google Drive')
+      const note = element('p', '', 'Đang tải thư mục…')
+      const files = element('div', 'rl-drive-picker')
+      const choices = new Map()
+      const trail = [{id:null,name:'Thư mục Drive'}]
+      const back = button('Quay lại thư mục trước', () => { trail.pop(); openFolder() })
+      const next = button('Xem thêm', () => loadPage(page))
+      const add = button('Thêm vào thư viện', async () => {
+        const assets = [...choices.values()]
+        if(!assets.length) return
+        add.disabled = true
+        const ok = await change(data => {
+          for(const asset of assets) if(!data.assets.some(existing => existing.id === asset.id)) data.assets.push(asset)
+        })
+        if(ok) {
+          type = assets[0].type
+          listId = ''
+          favoritesOnly = false
+          search.value = ''
+          render()
+          dialog.close()
+        } else add.disabled = false
+      }, 'rl-button rl-primary')
+      let page
+      add.disabled = next.disabled = true
+      body.append(back, note, files, next, add, button('Đóng', () => dialog.close()))
+      dialog.showModal()
+      openFolder()
+      function openFolder() {
+        page = undefined
+        files.replaceChildren()
+        back.hidden = trail.length < 2
+        loadPage()
+      }
+      async function loadPage(cursor) {
+        const folder = trail[trail.length-1]
+        back.disabled = true
+        next.disabled = true
+        try {
+          const data = await listDrive({page:cursor,folder:folder.id})
+          if(!dialog.open || !files.isConnected) return
+          page = data.page
+          for(const entry of data.folders || []) files.append(button('Mở thư mục: '+entry.name, () => {
+            if(back.disabled) return
+            trail.push(entry)
+            openFolder()
+          }, 'rl-button rl-drive-folder'))
+          for(const asset of data.assets) {
+            const row = element('label', 'rl-drive-file')
+            const check = element('input')
+            const exists = library().assets.some(existing => existing.id === asset.id)
+            check.type = 'checkbox'
+            check.checked = exists || choices.has(asset.id)
+            check.disabled = exists
+            check.onchange = () => {
+              if(check.checked) choices.set(asset.id, asset)
+              else choices.delete(asset.id)
+              add.disabled = !choices.size
+            }
+            row.append(check, element('span', '', asset.name + (exists ? ' · Đã thêm' : '')))
+            files.append(row)
+          }
+          note.textContent = files.childElementCount ? trail.map(item=>item.name).join(' / ')+' · Đã chọn '+choices.size+' tệp' :
+            (page ? 'Trang này chưa có ảnh hoặc video hỗ trợ.' : 'Chưa tìm thấy ảnh hoặc video trong thư mục.')
+          next.hidden = !page
+          next.disabled = !page
+        } catch (error) {
+          if(files.isConnected) note.textContent = error.message
+          next.disabled = !page
+        } finally { back.disabled = false }
+      }
+    }
+
     function promptName(title, existing, onSave) {
       const body = openDialog(title)
       const name = element('input', 'rl-input')
@@ -304,6 +380,7 @@
 
     function sourceFor(asset) {
       if (!asset.path && siteMedia(asset.url)) return Promise.resolve(asset.url)
+      if (/\.drive$/.test(asset.path)) return resolveFile(asset)
       if (!mediaUrls.has(asset.id)) {
         const url = Promise.resolve().then(() => resolveFile(asset)).catch(error => {
           mediaUrls.delete(asset.id)
@@ -567,7 +644,7 @@
         }
         actions.append(button('Xóa tệp', () => confirmAction(
           'Xóa tệp khỏi thư viện?',
-          '“' + asset.name + '” sẽ bị gỡ khỏi mọi danh sách.' + (asset.path ? ' Tệp tải lên cũng sẽ bị xóa khỏi kho lưu trữ.' : ' Ảnh trong thiệp vẫn được giữ nguyên.'),
+          '“' + asset.name + '” sẽ bị gỡ khỏi mọi danh sách.' + (/\.drive$/.test(asset.path) ? ' Tệp trên Google Drive vẫn được giữ nguyên.' : asset.path ? ' Tệp tải lên cũng sẽ bị xóa khỏi kho lưu trữ.' : ' Ảnh trong thiệp vẫn được giữ nguyên.'),
           () => change(next => {
             next.assets = next.assets.filter(item => item.id !== asset.id)
             for (const item of next.lists) item.ids = item.ids.filter(id => id !== asset.id)

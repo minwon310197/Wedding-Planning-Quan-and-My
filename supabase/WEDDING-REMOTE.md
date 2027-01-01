@@ -1,5 +1,15 @@
 # Trình chiếu đám cưới
 
+## Dùng thư mục Google Drive riêng
+
+1. Trong Google Cloud, bật Google Drive API, tạo tài khoản dịch vụ không có vai trò IAM dự án và tạo khóa JSON cho tài khoản đó.
+2. Trong Google Drive, tạo thư mục `Wedding Remote` rồi chia sẻ riêng thư mục cho địa chỉ `client_email` trong JSON với quyền **Người xem**. Đặt ảnh JPEG/PNG/WebP/GIF và video MP4/WebM ngay trong thư mục đó.
+3. Cấu hình Supabase Edge Function Secrets `WEDDING_DRIVE_FOLDER_ID` (phần sau `/folders/` trong URL), `WEDDING_DRIVE_SERVICE_ACCOUNT` (JSON khóa) và `WEDDING_DRIVE_TICKET_SECRET` (chuỗi ngẫu nhiên ít nhất 32 ký tự). Giữ khóa bên ngoài Git và không dán vào chat.
+4. Áp dụng migration `20270101000200_wedding_remote_drive.sql`, triển khai Edge Function `wedding-remote-drive` rồi phát hành Pages. Hàm Edge kiểm tra quyền qua RPC vì màn hình nhà hàng dùng liên kết cấp quyền riêng.
+5. Trong Wedding Remote, mở **Thư viện → Chọn từ Google Drive**, chọn tệp và thêm vào thư viện. Sau đó chọn màn hình và phát như với tệp tải trực tiếp. Gỡ mục khỏi Wedding Remote không xóa tệp gốc.
+
+Hàm Edge chuyển tiếp nội dung Drive theo khoảng byte để trình duyệt có thể tua. URL xem có hiệu lực trong 15 phút. Hãy dùng **Tải trước thư viện** và kiểm tra trạng thái trên thiết bị thật trước các cảnh cần phát đúng giờ. Tệp Drive tải trước được giữ trong tab (tối đa 600 MiB mỗi màn hình). Video lớn cần được kiểm tra với mạng và giới hạn thực tế của Edge Function trước ngày sử dụng.
+
 ## Chuẩn bị phát hành
 
 1. Sao lưu cơ sở dữ liệu theo quy trình của dự án. Áp dụng các migration theo thứ tự, bao gồm `20270101000100_wedding_remote.sql`. Migration phụ thuộc hàm kiểm tra quản trị của album prewedding. Kiểm tra bảng `public.wedding_remote_signal` thuộc publication `supabase_realtime`.

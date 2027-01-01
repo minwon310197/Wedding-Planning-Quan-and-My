@@ -529,6 +529,8 @@ function packagePages() {
             }
             return 'connect-src '+(all.length?all.join(' '):"'none'")
           })
+          .replace(/(?:img-src|media-src) [^;"]*/g, sources => relativePath==='remote.html' ?
+            sources.replace(/ https:\/\/\*\.supabase\.co\b/g,release?' '+url:'') : sources)
           .replace('<head>', '<head>\n<meta name="wedding-release" content="'+version+'">')
           .replace(/((?:src|href)="\.\/[^"]+\.(?:css|js))"/g, '$1?v='+version+'"')
           .replace(/(<img [^>]*src="\.\/assets\/(?:app-art|generated)\/[^"]+\.webp)"/g, '$1?v='+version+'"')

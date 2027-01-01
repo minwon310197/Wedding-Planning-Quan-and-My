@@ -76,6 +76,23 @@
     return data
   }
   const bucket='/storage/v1/object/wedding-remote/'
+  const drivePath=/^[a-f0-9-]{36}\.drive$/
+  const driveEndpoint=url+'/functions/v1/wedding-remote-drive'
+  const driveCached=new Map()
+  async function drive(action,details={}){
+    const res=await fetch(driveEndpoint,{
+      method:'POST',headers:{...headers,'Content-Type':'application/json'},
+      body:JSON.stringify({action,secret,...details}),signal:AbortSignal.timeout(20000)
+    })
+    const data=await res.json().catch(()=>({}))
+    if(!res.ok)throw Error(data.error||(res.status===404?'Google Drive chưa được kết nối.':'Không truy cập được Google Drive.'))
+    return data
+  }
+  async function driveMedia(asset){
+    const {ticket}=await drive('play',{id:asset.driveId})
+    if(typeof ticket!=='string'||!ticket)throw Error('Thiếu quyền phát tệp Drive.')
+    return driveEndpoint+'?media='+encodeURIComponent(ticket)
+  }
   async function upload(file){
     if(file.size>52428800)throw Error('Mỗi tệp trình chiếu tối đa 50 MiB.')
     const ext=file.name.split('.').pop().toLowerCase()
@@ -92,6 +109,7 @@
   async function resolveFile(asset){
     if(closed)throw Error('Phiên đã đóng.')
     const path=asset.path
+    if(drivePath.test(path))return driveCached.get(path)?.url||driveMedia(asset)
     if(path&&!/^[a-zA-Z0-9_-]+\.[a-zA-Z0-9]+$/.test(path))throw Error('Đường dẫn không hợp lệ.')
     const src=path?url+'/storage/v1/object/authenticated/wedding-remote/'+path:new URL(asset.url,document.baseURI).href
     if(!path&&!src.startsWith(new URL('./assets/',document.baseURI).href))throw Error('Ảnh ngoài thư viện.')
@@ -111,7 +129,21 @@
     let count=0,failed=0
     for(const item of items){
       if(prepared!==id||closed)return
-      try{await resolveFile(item)}catch{failed++}
+      try{
+        if(drivePath.test(item.path)&&!driveCached.has(item.path)){
+          const MAX=600*1024*1024
+          const expected=Number(item.size)
+          const used=[...driveCached.values()].reduce((sum,item)=>sum+item.size,0)
+          if(!Number.isSafeInteger(expected)||expected<=0||expected+used>MAX)
+            throw Error('Tệp vượt giới hạn tải trước.')
+          const res=await fetch(await driveMedia(item),{signal:AbortSignal.timeout(120000)})
+          if(!res.ok||Number(res.headers.get('Content-Length'))!==expected)
+            throw Error('Không xác minh được kích thước tệp Drive.')
+          const blob=await res.blob()
+          if(blob.size!==expected||prepared!==id||closed)throw Error('Lượt tải tệp đã thay đổi.')
+          driveCached.set(item.path,{url:URL.createObjectURL(blob),size:blob.size})
+        }else await resolveFile(item)
+      }catch{failed++}
       progress='Đã tải '+(++count-failed)+'/'+items.length+(failed?' · '+failed+' lỗi':'')
     }
   }
@@ -253,7 +285,8 @@
       }
       $('console').hidden=false
       if(first){
-        if(admin)libraryUI=createRemoteLibrary($('library'),{getLibrary:()=>library,save,upload,resolveFile,notify})
+        if(admin)libraryUI=createRemoteLibrary($('library'),{getLibrary:()=>library,save,upload,resolveFile,notify,
+          listDrive:({page,folder})=>drive('list',{page,folder})})
         controls=createRemoteControls($('board'),{getState,getLibrary:()=>library,send,resolveFile,notify,now})
         const screen=devices.find(d=>d.kind==='display')
         if(screen)selected.add(screen.id)
@@ -274,7 +307,7 @@
     version=saved.version
     controls.refresh()
     for(const asset of removed){
-      if(!/^[a-f0-9-]{36}\.[a-z0-9]+$/i.test(asset.path))continue
+      if(drivePath.test(asset.path)||!/^[a-f0-9-]{36}\.[a-z0-9]+$/i.test(asset.path))continue
       try{
         const res=await fetch(url+bucket+asset.path,{method:'DELETE',headers})
         if(!res.ok)throw Error()

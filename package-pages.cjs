@@ -8,6 +8,14 @@ const projectRoot = path.resolve(__dirname);
 const photoExtensions = /\.(?:webp|jpg|jpeg|png)$/i;
 const allowlist = [
   'index.html',
+  'remote.html',
+  'remote.css',
+  'remote-controls.css',
+  'remote-library.css',
+  'js/remote.js',
+  'js/remote-player.js',
+  'js/remote-controls.js',
+  'js/remote-library.js',
   'js/boot.js',
   'css/app-tokens.css',
   'css/app-components.css',
@@ -494,8 +502,8 @@ function packagePages() {
       if(relativePath==='supabase-config.js'){
         const config=release?{url,publishableKey}:{url:'',publishableKey:''}
         fs.writeFileSync(outputPath,'window.weddingConfig=Object.freeze('+JSON.stringify(config)+')',{flag:'wx'})
-      }else if(relativePath==='index.html'||relativePath==='thiep-cuoi.html'){
-        const documentHtml=relativePath==='index.html'?html:guestHtml
+      }else if(['index.html','thiep-cuoi.html','remote.html'].includes(relativePath)){
+        const documentHtml=relativePath==='remote.html'?fs.readFileSync(absolutePath,'utf8'):relativePath==='index.html'?html:guestHtml
         const connectMatch=documentHtml.match(/connect-src ([^;"]*)/)
         if(!connectMatch||!connectMatch[1].split(/\s+/).includes('https://*.supabase.co'))throw Error('Check connect-src before packaging')
         if(relativePath==='thiep-cuoi.html'){
@@ -514,6 +522,11 @@ function packagePages() {
           .replace(/connect-src ([^;"]*)/,(_,sources)=>{
             const rest=sources.split(/\s+/).filter(source=>source&&source!=='https://*.supabase.co'&&!(release&&source==="'self'"))
             const all=[...(release?[url,"'self'"]:[]),...rest]
+            if(relativePath==='remote.html'){
+              const wildcard=all.indexOf('wss://*.supabase.co')
+              if(wildcard>=0)all.splice(wildcard,1)
+              if(release)all.push(url.replace('https:', 'wss:'))
+            }
             return 'connect-src '+(all.length?all.join(' '):"'none'")
           })
           .replace('<head>', '<head>\n<meta name="wedding-release" content="'+version+'">')

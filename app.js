@@ -664,13 +664,16 @@ function aggregateView(data){
 async function startWedding(){
   cloudStatus()
   const initialRoute=routeFromLocation()
+  const remoteLogin=location.search==='?login=remote'
   let callback
   try{callback=takeGoogleCallback(window.location,window.history)}catch(error){toast(error.message)}
+  if(remoteLogin)history.replaceState(null,'',location.pathname+location.hash)
   clearView()
   if(!sync.status().configured)return renderHome()
   const restored=await requestCloud(callback?'callback':'resume',callback)
   const error=sync.status().message
   await launch(initialRoute)
+  if(remoteLogin&&!sync.status().email)cloudMenu()
   if(!restored)toast(error)
 }
 let page=2,selected=undefined,tab=0,room,filters={},seatStatus='',pickSeat=null,stats,matched,timer

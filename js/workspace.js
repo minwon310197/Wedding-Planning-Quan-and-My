@@ -102,6 +102,17 @@ function shellShortcuts(title) {
     }
     if(canRoute('guests'))shortcuts.push(shellAction(guestRsvpShortcut.title,'check',()=>goWorkspace('guests',false,true)))
   }else if(title==='Cài đặt và quản lý'&&fullPlan()){
+    if(sync.allowed('admin')){
+      const remote=dashboardElement('a','app-link')
+      remote.href='./remote.html'
+      remote.title='Điều khiển trình chiếu'
+      remote.innerHTML=icon('camera')
+      remote.append(dashboardElement('span','app-link-text',remote.title))
+      remote.onclick=event=>{
+        if(!canLeaveInvitation()||!canLeaveSeating())event.preventDefault()
+      }
+      shortcuts.push(remote)
+    }
     shortcuts.push(shellAction(dataShortcut.title,'data',()=>{
       if(document.body.classList.contains('drawer-open'))$('#drawerScrim').click()
       openDataMenu()

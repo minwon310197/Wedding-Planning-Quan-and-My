@@ -36,6 +36,7 @@ function createWeddingSync(config, validatePlan, request = fetch, authStore = nu
   const tokenKey='wedding-auth:'+url
   function remember(token){
     try{
+      if(!token||authStore?.getItem(tokenKey)!==token)authStore?.removeItem('remote:'+url+':issued')
       if(token)authStore?.setItem(tokenKey,token)
       else authStore?.removeItem(tokenKey)
     }catch{ /* Private browsing may require another Google sign-in after reload. */ }

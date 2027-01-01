@@ -23,7 +23,7 @@
 <header id="bar">
 <a id="home" href="./index.html" aria-label="Về trang chính Quân &amp; My"><span aria-hidden="true">‹</span><span class="wide">Quân &amp; My</span></a>
 <h1>Trình chiếu</h1>
-<nav id="pages" aria-label="Khu vực quản trị" hidden><button data-page="controls">Điều khiển</button><button data-page="library">Thư viện</button><button data-page="devices">Thiết bị</button></nav>
+<nav id="pages" aria-label="Khu vực quản trị" hidden><button data-page="controls">‹ Điều khiển</button><button data-page="library">Thư viện</button></nav>
 <span id="signal" role="status">Đang kết nối…</span>
 </header>
 <main>
@@ -32,6 +32,7 @@
 <section id="join" hidden>
 <h2 id="screenName"></h2>
 <button id="start" autofocus>Bắt đầu trình chiếu</button>
+<button id="receiverCopy">Sao chép link màn chiếu</button>
 <p id="ready" role="status"></p>
 <label><input type="checkbox" id="speaker" checked> Máy này nối với loa</label>
 <details><summary>Phím tắt trên máy này</summary>
@@ -40,16 +41,24 @@
 </section>
 <div id="console" hidden>
 <section id="controls">
+<div class="screen-heading"><strong>Chọn màn hình</strong><button id="manageLinks" data-page="devices" hidden>Link màn chiếu</button></div>
 <div id="screens" aria-label="Màn hình nhận lệnh">
 <div id="groups" role="group" aria-label="Chọn nhanh theo nhóm"></div>
 <div id="targets"></div>
-<div id="screenTools"><button id="prepare" title="Tải sẵn mọi tệp vào màn hình đã chọn">Tải trước</button><button id="resync" title="Gửi lại trạng thái hiện tại">Đồng bộ</button></div>
+<details id="screenTools"><summary>Tùy chọn</summary><div><button id="prepare" title="Tải sẵn mọi tệp vào màn hình đã chọn">Tải trước</button><button id="resync" title="Gửi lại trạng thái hiện tại">Đồng bộ</button></div></details>
 </div>
 <p id="selection"></p>
 <div id="board"></div>
 </section>
 <section id="library" hidden></section>
 <section id="devices" hidden>
+<div class="panel">
+<h2>Link màn chiếu và điều khiển</h2>
+<p>Chọn “Xem link” nếu đã tạo link trong tab này. Nếu máy chiếu đang mở, bấm “Sao chép link” trên máy đó. Nếu mất link, cấp lại ngay bên dưới để giữ nguyên màn hình và nội dung.</p>
+<div id="share" hidden><strong id="shareName"></strong><p>Gửi riêng cho người phụ trách. Có thể xem lại trong tab này. Hãy lưu link trước khi đóng tab hoặc đăng xuất.</p>
+<input id="link" readonly aria-label="Liên kết riêng"><div><button id="copy">Sao chép</button><button id="open">Mở trên máy này</button><button id="hide">Ẩn liên kết</button></div></div>
+<div id="registry"></div>
+</div>
 <div class="panel">
 <h2>Thêm thiết bị</h2>
 <p>Mỗi máy dùng một liên kết riêng. Mở liên kết trên máy đó rồi chọn Bắt đầu trình chiếu.</p>
@@ -59,13 +68,6 @@
 <label>Nhóm<input name="group" maxlength="40" placeholder="Ví dụ: Sân khấu"></label>
 <button>Tạo liên kết</button>
 </form>
-<div id="share" hidden><p>Liên kết chỉ hiện lần này. Gửi riêng cho người phụ trách và thu hồi sau buổi tiệc.</p>
-<input id="link" readonly aria-label="Liên kết riêng"><div><button id="copy">Sao chép</button><button id="open">Mở trên máy này</button><button id="hide">Ẩn liên kết</button></div></div>
-</div>
-<div class="panel">
-<h2>Thiết bị đã cấp quyền</h2>
-<p>Chỉ bật âm thanh cho máy nối với loa.</p>
-<div id="registry"></div>
 </div>
 </section>
 </div>
@@ -73,7 +75,7 @@
 </div>
 <div id="stage" hidden>
 <button id="unblock" hidden>Nhấn để bật âm thanh</button>
-<div id="hud" hidden><p><strong id="hudName"></strong><span id="hudState"></span></p><button id="hudPause">Tạm dừng</button><button id="hudMute">Tắt tiếng</button><button id="hudFull">Toàn màn hình</button></div>
+<div id="hud" hidden><p><strong id="hudName"></strong><span id="hudState"></span></p><button id="hudPause">Tạm dừng</button><button id="hudMute">Tắt tiếng</button><button id="hudCopy">Sao chép link</button><button id="hudFull">Toàn màn hình</button></div>
 </div>
 <output id="toast" hidden aria-live="polite"></output>
 </body></html>

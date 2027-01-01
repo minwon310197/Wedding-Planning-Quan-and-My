@@ -59,16 +59,20 @@
     clock={rtt,at:Date.now()}
   }
   async function rpc(op,args={}){
+    const deviceRpc=op==='reissue'||op==='check_link'
     if(closed)throw Error('Phiên đã đóng.')
     const start=Date.now()
-    const res=await fetch(url+'/rest/v1/rpc/wedding_remote',{
+    const res=await fetch(url+'/rest/v1/rpc/wedding_remote'+(deviceRpc?'_'+op:''),{
       method:'POST',headers:{...headers,'Content-Type':'application/json'},
-      body:JSON.stringify({op,args:{...args,secret}}),signal:AbortSignal.timeout(12000)
+      body:JSON.stringify(deviceRpc?{device_id:args.id,candidate:args.candidate}:{op,args:{...args,secret}}),signal:AbortSignal.timeout(12000)
     })
     if(!res.ok){
       if(res.status===422)throw Error('Tệp đang nằm trong nội dung phát. Hãy đổi nội dung hoặc dừng phát trên các màn hình trước khi xóa.')
       if([401,403].includes(res.status)){
         closed=true
+        links.clear()
+        saveLinks()
+        $('hide').click()
         socket?.close()
         player?.destroy()
         controls?.destroy()
@@ -82,6 +86,7 @@
         $('loginAgain').hidden=!admin
         if(!admin)sessionStorage.removeItem(key)
       }
+      if(deviceRpc&&res.status===404)throw Error('Máy chủ chưa hỗ trợ quản lý link. Hãy sao chép link trên máy chiếu đang mở.')
       throw Error(res.status===409?'Có thay đổi từ máy khác. Kiểm tra lại trước khi gửi.':
         closed?$('error').textContent:res.status===404?'Chưa có dịch vụ trình chiếu. Kiểm tra migration Supabase.':'Không thể thực hiện yêu cầu ('+res.status+').')
     }
@@ -345,8 +350,8 @@
       if(busy)bar.value=load.done/load.total
     }
     for(const row of [...host.children])if(!screens.some(d=>'d-'+d.id===row.id))row.remove()
-    $('prepare').hidden=$('resync').hidden=!screens.length
-    $('selection').textContent=!screens.length?(admin?'Chưa có màn hình. Tạo liên kết trong mục Thiết bị.':'Chưa có màn hình nào.'):
+    $('screenTools').hidden=!screens.length
+    $('selection').textContent=!screens.length?(admin?'Chưa có màn hình. Chọn Link màn chiếu để thêm máy.':'Chưa có màn hình nào.'):
       !targets().length?'Chọn màn hình nhận lệnh.':
       targets().length>1?'Điều khiển '+targets().length+' màn hình, xem theo '+(targets().find(online)||targets()[0]).name+'.':''
   }
@@ -359,7 +364,7 @@
     for(const media of $('console').querySelectorAll('audio,video'))media.pause()
     for(const tab of document.querySelectorAll('[data-page]')){
       const active=id===tab.dataset.page
-      tab.setAttribute('aria-current',String(active))
+      tab.hidden=!admin||(tab.dataset.page==='controls'?id==='controls':id!=='controls')
       $(tab.dataset.page).hidden=!active
     }
     scrollTo(0,0)
@@ -368,6 +373,37 @@
     if(id==='library')libraryUI.refresh()
     if(id==='controls')controls.refresh()
   }
+  const linkKey=key+':issued'
+  const links=new Map()
+  if(admin&&token){
+    try{
+      for(const [id,value] of JSON.parse(sessionStorage.getItem(linkKey)||'[]')){
+        if(typeof id==='string'&&/^[0-9a-f]{64}$/.test(value))links.set(id,value)
+      }
+    }catch{links.clear()}
+  }
+  function saveLinks(){
+    if(!admin)return
+    try{
+      if(links.size)sessionStorage.setItem(linkKey,JSON.stringify([...links]))
+      else sessionStorage.removeItem(linkKey)
+    }catch{notify('Không lưu được link trong tab này. Hãy sao chép ngay.')}
+  }
+  const deviceUrl=(kind,value)=>location.origin+location.pathname+'#'+kind+':'+value
+  function showLink(d){
+    if(closed||$('devices').hidden)return
+    $('share').dataset.id=d.id
+    $('shareName').textContent='Link riêng · '+d.name
+    $('link').value=deviceUrl(d.kind,links.get(d.id))
+    $('share').hidden=false
+    $('share').scrollIntoView({block:'center'})
+    $('copy').focus({preventScroll:true})
+  }
+  $('receiverCopy').onclick=$('hudCopy').onclick=action(async()=>{
+    if(!display||!secret||closed)return
+    await navigator.clipboard.writeText(deviceUrl(kind,secret))
+    notify('Đã sao chép link màn chiếu.')
+  })
   function registry(){
     $('registry').replaceChildren()
     for(const d of devices){
@@ -389,11 +425,38 @@
       })}),node('button','Thu hồi',{className:'danger',onclick:action(async()=>{
         if(!confirm('Ngắt quyền của '+d.name+'?'))return
         await rpc('revoke',{id:d.id})
+        links.delete(d.id)
+        saveLinks()
         await refresh()
         registry()
         $('hide').click()
       })}))
-      $('registry').append(row)
+      const card=node('div',null,{className:'device-card'})
+      const heading=node('div',null,{className:'screen-heading'})
+      heading.append(node('strong',d.name))
+      if(links.has(d.id))heading.append(node('button','Xem link',{onclick:action(async()=>{
+        const candidate=links.get(d.id)
+        const valid=await rpc('check_link',{id:d.id,candidate})
+        if(links.get(d.id)!==candidate)return
+        if(valid)return showLink(d)
+        links.delete(d.id)
+        saveLinks()
+        $('hide').click()
+        registry()
+        notify('Link đã lưu hết hiệu lực. Hãy sao chép trên máy chiếu hoặc cấp lại.')
+      })}))
+      heading.append(node('button','Cấp lại link',{onclick:action(async()=>{
+        if(!confirm('Cấp lại link cho “'+d.name+'”? Link cũ sẽ hết hiệu lực và máy đang dùng link đó sẽ bị ngắt. Tên và nội dung phát được giữ nguyên.'))return
+        const result=await rpc('reissue',{id:d.id})
+        links.set(d.id,result.secret)
+        saveLinks()
+        registry()
+        showLink(d)
+      })}))
+      const settings=node('details')
+      settings.append(node('summary',d.kind==='display'?'Tên, nhóm, âm thanh và thu hồi':'Người điều khiển · Cài đặt'),row)
+      card.append(heading,settings)
+      $('registry').append(card)
     }
   }
   let pending, again=false, first=true
@@ -448,6 +511,13 @@
         const held=devices.find(prev=>prev.id===d.id)?.state
         return !d.state||held?.rev>d.state.rev?{...d,state:held}:d
       })
+      if(admin&&links.size){
+        for(const id of links.keys())if(!devices.some(d=>d.id===id)){
+          links.delete(id)
+          saveLinks()
+          if($('share').dataset.id===id)$('hide').click()
+        }
+      }
       if(version===undefined||version<data.version){
         version=data.version
         library=version?data.library:remoteSeedLibrary()
@@ -524,8 +594,9 @@
     const {device,group,kind}=Object.fromEntries(new FormData(form))
     const audio=kind==='display'&&!devices.some(d=>d.audio)
     const grant=await rpc('provision',{kind,name:device.trim(),group:group.trim(),audio})
-    $('link').value=location.origin+location.pathname+'#'+kind+':'+grant.secret
-    $('share').hidden=false
+    links.set(grant.id,grant.secret)
+    saveLinks()
+    showLink({id:grant.id,kind,name:device.trim()})
     if(kind==='display')selected.add(grant.id)
     form.reset()
     await refresh()

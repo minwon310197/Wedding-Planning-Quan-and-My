@@ -12,7 +12,7 @@ Hàm Edge chuyển tiếp nội dung Drive theo khoảng byte để trình duy�
 
 ## Chuẩn bị phát hành
 
-1. Sao lưu cơ sở dữ liệu theo quy trình của dự án. Áp dụng các migration theo thứ tự, bao gồm `20270101000100_wedding_remote.sql`. Migration phụ thuộc hàm kiểm tra quản trị của album prewedding. Kiểm tra bảng `public.wedding_remote_signal` thuộc publication `supabase_realtime`.
+1. Sao lưu cơ sở dữ liệu theo quy trình của dự án. Áp dụng các migration theo thứ tự, bao gồm `20270101000100_wedding_remote.sql` và `20270101000300_wedding_remote_reissue.sql` (kiểm tra và cấp lại link). Migration phụ thuộc hàm kiểm tra quản trị của album prewedding. Kiểm tra bảng `public.wedding_remote_signal` thuộc publication `supabase_realtime`.
 2. Kiểm tra bucket riêng tư `wedding-remote`. Giới hạn mỗi tệp là 50 MiB hoặc mức thấp hơn nếu cấu hình dự án giới hạn. Dùng video và âm thanh tương thích trình duyệt máy chiếu.
 3. Đóng gói website bằng quy trình Pages của repo. Trang `remote.html` dùng chung cấu hình Supabase và phiên quản trị trong tab đang đăng nhập. Bản local có cấu hình trống sẽ không kết nối.
 4. Chạy kiểm thử SQL từ thư mục gốc với `node supabase/wedding-remote.check.cjs`. Cần gói `@electric-sql/pglite`, có thể đặt WEDDING_PGLITE trỏ vào đường dẫn tuyệt đối của gói. Kiểm thử dựng cơ sở dữ liệu trong bộ nhớ.
@@ -21,11 +21,24 @@ Hàm Edge chuyển tiếp nội dung Drive theo khoảng byte để trình duy�
 
 1. Đăng nhập quản trị, chọn **Cài đặt và quản lý → Điều khiển trình chiếu** trong cùng tab. Lần đầu, thư viện được tạo từ các album trong thiệp. Các lần sửa thiệp sau đó không tự ghi đè thư viện.
 2. Trong **Thư viện**, chuẩn bị album, nhạc, video và đánh dấu ảnh chờ. Đổi nội dung đang phát trước khi xóa tệp đang được dùng, kể cả tệp nằm trong danh sách hoặc cảnh quay lại.
-3. Trong **Thiết bị**, tạo một liên kết cho mỗi đầu ra hình ảnh độc lập. Máy đầu tiên được chọn phát âm thanh mặc định. Dùng **Lưu** sau khi đổi tên, nhóm hoặc quyền âm thanh. Nếu các LED dùng bộ chia HDMI, chỉ cần một liên kết cho máy xuất hình chung.
+3. Trong **Link màn chiếu**, tạo một liên kết cho mỗi đầu ra hình ảnh độc lập. Máy đầu tiên được chọn phát âm thanh mặc định. Dùng **Lưu** sau khi đổi tên, nhóm hoặc quyền âm thanh. Nếu các LED dùng bộ chia HDMI, chỉ cần một liên kết cho máy xuất hình chung.
 4. Mở liên kết riêng trên máy trình chiếu. Chọn **Bắt đầu trình chiếu**. Kiểm tra fullscreen, loa và đường tiếng tới mixer. Nếu tải lại trang, nhấn bắt đầu lại để cấp quyền trình duyệt. Khi có cảnh báo chặn phát, nhấn vào màn hình.
 5. Trong **Điều khiển**, chọn máy hoặc nhóm. Khu vực xem trước lấy trạng thái máy đầu tiên đã chọn. Lệnh thay đổi một kênh sẽ áp dụng nội dung kênh đó cho mọi máy đã chọn. Các máy ngoài lựa chọn giữ nguyên. Với nhiều playlist khác nhau, hãy chọn từng máy để tua hoặc chỉnh âm lượng riêng.
-6. Trong **Điều khiển**, chọn màn hình rồi bấm **Tải trước**. Tiến độ và lỗi hiện ngay trên thẻ của từng máy. Giữ tab mở vì tệp tải trước được giữ trong phiên của trang. Thực hiện lại sau khi thêm media. Đảm bảo máy đủ bộ nhớ, tắt chế độ ngủ và thông báo hệ thống.
+6. Trong **Điều khiển**, chọn màn hình rồi mở **Tùy chọn → Tải trước**. Tiến độ và lỗi hiện ngay trên thẻ của từng máy. Giữ tab mở vì tệp tải trước được giữ trong phiên của trang. Thực hiện lại sau khi thêm media. Đảm bảo máy đủ bộ nhớ, tắt chế độ ngủ và thông báo hệ thống.
 7. Chạy thử slide cùng nhạc, giảm nhạc cho MC, chọn ảnh tĩnh, phát video có tiếng rồi kiểm tra nhạc tự tiếp tục. Thử màn đen và dừng tất cả. Thử rút mạng rồi kết nối lại. Chạy đủ thời lượng tiệc trên cấu hình thực tế.
+
+## Chọn nội dung
+
+- **Một ảnh** giữ nguyên ảnh bạn chọn cho tới khi nhận lệnh khác. Bấm **Chiếu ảnh** để bắt đầu.
+- **Nhiều ảnh** cần ít nhất hai ảnh. Chạm theo thứ tự muốn chiếu hoặc chọn cả nhóm đang lọc. Mở **Đã chọn** để kiểm tra và bỏ từng mục, kể cả khi đổi album. Mặc định mỗi ảnh hiện 5 giây. Đổi thời gian hoặc xáo trộn trong **Cách chiếu**.
+- **Video** phát một tệp hoặc phát lần lượt các tệp đã chọn rồi giữ khung cuối. Với một video, có thể đổi cách kết thúc trong **Cách chiếu**.
+- **Nhạc nền** phát danh sách đang xem từ bài được chọn. **Xem trước** chỉ phát thử mục đang chọn tại máy điều khiển.
+
+## Lấy lại link
+
+Trong **Link màn chiếu**, chọn **Xem link** bên cạnh tên thiết bị rồi **Sao chép**. Link đã cấp được giữ trong phiên của tab quản trị, kể cả khi tải lại trang. Đóng tab hoặc đăng xuất sẽ mất bản lưu này. Máy chủ chỉ lưu mã băm và kiểm tra hiệu lực khi xem lại.
+
+Nếu không còn bản lưu, trên máy chiếu đang mở hãy di chuột để hiện **Sao chép link**, hoặc dùng **Sao chép link màn chiếu** trước khi bắt đầu. Nếu mất cả hai, chọn **Cấp lại link** trên đúng thiết bị rồi xác nhận. Máy đang dùng link cũ sẽ bị ngắt khi kết nối lại. Mở link mới và nhấn **Bắt đầu trình chiếu**. Thiết bị giữ nguyên tên, nhóm, quyền âm thanh và trạng thái phát.
 
 ## Tốc độ và chất lượng
 
@@ -36,7 +49,7 @@ Hàm Edge chuyển tiếp nội dung Drive theo khoảng byte để trình duy�
 
 ## Phím tắt của người điều khiển
 
-Phím cách tạm dừng, ← → hoặc PageUp/PageDown chuyển mục, B bật màn đen rồi hiện lại. Nhấp đúp vào một mục để phát ngay. Bút trình chiếu cắm vào máy điều khiển dùng được các phím này.
+Phím cách tạm dừng, ← → hoặc PageUp/PageDown chuyển mục, B bật màn đen rồi hiện lại. Chỉ nút chiếu hoặc phát mới gửi các mục vừa chọn lên màn hình. Bút trình chiếu cắm vào máy điều khiển dùng được các phím này.
 
 ## Quyền và dự phòng
 

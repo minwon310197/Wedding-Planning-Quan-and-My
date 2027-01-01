@@ -2,7 +2,7 @@
   'use strict';
 
   const tabs = [
-    ['image', 'Trình chiếu'], ['music', 'Nhạc'], ['video', 'Video'], ['still', 'Ảnh tĩnh'],
+    ['still', 'Một ảnh'], ['image', 'Nhiều ảnh'], ['video', 'Video'], ['music', 'Nhạc nền'],
   ];
   const modes = {
     image: ['slide', 'Chiếu bộ ảnh'],
@@ -48,9 +48,9 @@
 
   window.createRemoteControls = function (host, { getState, getLibrary, send, resolveFile, resolveThumb, notify, now = Date.now }) {
     const options = Object.fromEntries(Object.entries(defaults).map(([key, value]) => [key, { ...value }]));
-    const selections = Object.fromEntries(tabs.map(([key]) => [key, { list: '', search: '', id: '', shuffle: false }]));
+    const selections = Object.fromEntries(tabs.map(([key]) => [key, { list: '', search: '', id: '', ids: [], shuffle: false }]));
     const commands = [];
-    let tab = 'image';
+    let tab = 'still';
     let sending = false;
     let sendingKey = '';
     let previewing = false;
@@ -106,13 +106,18 @@
         </section>
       </div>
       <section class="rc-card rc-library" aria-label="Chọn nội dung phát">
-        <div class="rc-tabs" role="tablist" aria-label="Loại nội dung">${tabs.map(([key, label]) =>
-          action('tab', label, `role="tab" data-id="${key}" aria-selected="${key === tab}"`)).join('')}</div>
+        <div class="rc-tabs" role="group" aria-label="Bạn muốn chiếu gì?">${tabs.map(([key, label]) =>
+          action('tab', label, `data-id="${key}" aria-pressed="${key === tab}"`)).join('')}</div>
+        <p class="rc-guide" data-role="guide"></p>
         <div class="rc-filters">
           <input type="search" placeholder="Tìm theo tên" aria-label="Tìm theo tên" data-role="search">
           <select data-role="list" aria-label="Album hoặc danh sách phát"></select>
         </div>
         <details class="rc-settings"><summary>Cách chiếu <small data-role="settings-summary"></small></summary><div class="rc-options" data-role="options"></div></details>
+        <div class="rc-batch" data-role="batch" hidden>
+          ${action('all', 'Chọn tất cả')}${action('clear', 'Bỏ chọn hết')}
+          <details data-role="review"><summary data-role="count"></summary><div data-role="picks"></div></details>
+        </div>
         <div class="rc-assets" data-role="assets"></div>
         <div class="rc-foot">
           <div class="rc-preview" data-role="preview" hidden></div>
@@ -162,7 +167,7 @@
       role('settings-summary').textContent = ({
         image: () => [opts.interval + ' giây mỗi ảnh', label('transition'), label('fit'), selection().shuffle && 'Xáo trộn'],
         music: () => ['Âm lượng ' + Math.round(opts.volume * 100) + '%', label('loop'), selection().shuffle && 'Xáo trộn'],
-        video: () => [label('fit'), label('policy'), 'Xong: ' + label('end')?.toLocaleLowerCase('vi')],
+        video: () => [label('fit'), label('policy'), selection().ids.length > 1 ? 'Phát lần lượt, giữ khung cuối' : 'Xong: ' + label('end')?.toLocaleLowerCase('vi')],
         still: () => [label('fit'), opts.zoom > 100 && 'Phóng ' + opts.zoom + '%'],
       })[tab]().filter(Boolean).join(' · ');
     }
@@ -192,16 +197,49 @@
       }).then(() => img.naturalWidth ? img : null);
     }
 
+    const multiple = () => tab === 'image' || tab === 'video';
+    function pickedAssets() {
+      const form = selection();
+      const byId = new Map((library().assets || []).map(item => [item.id, item]));
+      return form.ids.map(id => byId.get(id)).filter(item => item?.type === tab);
+    }
+
+    function paintSelection(assets = visibleAssets()) {
+      const form = selection();
+      const picks = multiple() ? pickedAssets() : [];
+      const order = new Map(picks.map((item, i) => [item.id, i + 1]));
+      if (multiple()) {
+        form.ids = [...order.keys()];
+        if (!order.has(form.id)) form.id = form.ids.at(-1) || '';
+      }
+      const selected = multiple() ? getAsset(form.id) : assets.find(asset => asset.id === form.id);
+      for (const entry of role('assets').querySelectorAll('[data-act="select"]')) {
+        const id = entry.dataset.id;
+        entry.setAttribute('aria-pressed', String(multiple() ? order.has(id) : id === selected?.id));
+        entry.dataset.order = order.get(id) || '✓';
+      }
+      role('batch').hidden = !multiple();
+      if (multiple()) {
+        button('all').textContent = 'Chọn cả ' + assets.length + (tab === 'image' ? ' ảnh' : ' video');
+        button('all').disabled = !assets.some(asset => !order.has(asset.id));
+        button('clear').disabled = !picks.length;
+        role('review').hidden = !picks.length;
+        role('count').textContent = 'Đã chọn ' + picks.length;
+        role('picks').innerHTML = picks.map((item, i) =>
+          action('select', (i + 1) + '. ' + escape(item.name) + ' ×', `data-id="${escape(item.id)}" aria-label="Bỏ ${escape(item.name)}"`)).join('');
+      }
+      renderCue(selected, assets, picks);
+    }
+
     function renderAssetList() {
       const assets = visibleAssets();
-      const selected = assets.find(asset => asset.id === selection().id);
-      const selectedId = selected?.id;
       thumbnailObserver.disconnect();
       role('assets').innerHTML = assets.length ? assets.map((asset, index) => `
-        <button type="button" class="rc-asset" data-act="select" data-id="${escape(asset.id)}" aria-pressed="${asset.id === selectedId}">
+        <button type="button" class="rc-asset" data-act="select" data-id="${escape(asset.id)}">
           <span class="rc-thumb" data-thumb="${index}" aria-hidden="true">${asset.type === 'music' ? '♪' : asset.type === 'video' ? '▶' : ''}</span>
           <span class="rc-asset-name">${escape(asset.name || typeText[asset.type])}${asset.duration ? `<small>${time(asset.duration)}</small>` : ''}</span>
         </button>`).join('') : `<p class="rc-empty">${library().assets?.length ? 'Không có nội dung phù hợp.' : 'Thư viện đang trống.'}</p>`;
+      role('assets').scrollTop = 0;
       role('assets').classList.toggle('is-rows', tab === 'music');
       role('assets').querySelectorAll('[data-thumb]').forEach(thumb => {
         const asset = assets[Number(thumb.dataset.thumb)];
@@ -211,16 +249,29 @@
         }).catch(() => {}));
         thumbnailObserver.observe(thumb);
       });
-      renderCue(selected, assets);
+      paintSelection(assets);
       markLive();
     }
 
-    function renderCue(selected, assets = visibleAssets()) {
-      const first = selected || assets[0];
-      role('selected').textContent = selected?.name || (first ? 'Chưa chọn mục nào' : 'Chưa có nội dung');
-      role('cue-note').textContent = !first ? '' : tab === 'image' ? `${assets.length} ảnh, ${selected ? 'bắt đầu từ ảnh này' : 'bắt đầu từ ảnh đầu'}`
-        : tab === 'music' ? `${assets.length} bài, ${selected ? 'bắt đầu từ bài này' : 'bắt đầu từ bài đầu'}`
-        : selected ? selected.duration ? time(selected.duration) : typeText[selected.type] : 'Nút phát sẽ dùng mục đầu tiên';
+    function renderCue(selected, assets, picks) {
+      const first = selected || (tab === 'music' ? assets[0] : null);
+      const count = picks.length;
+      const sequence = tab === 'video' && count > 1;
+      role('guide').textContent = {
+        still: 'Chọn một ảnh để giữ cố định trên màn hình.',
+        image: 'Chạm ít nhất 2 ảnh theo thứ tự muốn chiếu. Chạm lại để bỏ.',
+        video: 'Chọn một video hoặc chạm nhiều video để phát lần lượt.',
+        music: 'Chọn bài bắt đầu. Nhạc sẽ phát tiếp theo danh sách đang xem.',
+      }[tab];
+      role('selected').textContent = first?.name || (tab === 'video' ? 'Chưa chọn video' : tab === 'music' ? 'Chưa có nhạc' : 'Chưa chọn ảnh');
+      role('cue-note').textContent = tab === 'image' ? count < 2 ? 'Cần ít nhất 2 ảnh' :
+        count + ' ảnh · ' + (selection().shuffle ? 'Xáo trộn' : options.image.interval + ' giây/ảnh')
+        : sequence ? count + ' video · Theo thứ tự chọn'
+        : tab === 'music' ? assets.length + ' bài' : selected?.duration ? time(selected.duration) : '';
+      if (tab === 'video') {
+        for (const key of ['end', 'loopOne']) find(role('options'), '[data-opt="' + key + '"]').closest('label').hidden = sequence;
+        describeOptions();
+      }
       const thumb = role('cue-thumb');
       thumb.replaceChildren();
       thumb.textContent = first?.type === 'music' ? '♪' : first?.type === 'video' ? '▶' : '';
@@ -229,9 +280,10 @@
         if (img && cueThumbId === first.id) thumb.replaceChildren(img);
       }).catch(() => {});
       button('preview').disabled = !selected;
-      button('take').disabled = !first;
+      button('take').disabled = !first || (tab === 'image' && count < 2);
       button('enqueue').disabled = !selected;
-      button('take').textContent = modes[tab][1];
+      button('take').textContent = tab === 'image' && count >= 2 ? 'Chiếu ' + count + ' ảnh'
+        : sequence ? 'Phát ' + count + ' video' : modes[tab][1];
       renderPreview(selected);
     }
 
@@ -447,6 +499,7 @@
       refreshTrack('music', music, currentMusic, 
         actual ? played(actual, 'music', actual.musicPosition, currentMusic) : musicCursor.position);
       refreshQueue(music, musicIndex);
+      find(host, '.rc-music').hidden = !music && tab !== 'music';
       for (const [key, channel] of [['visual', visual], ['music', music]]) {
         const canTransport = Boolean(channel && channel.type !== 'black' && channel.type !== 'image');
         const canSkip = canTransport && channel.items?.length > 1;
@@ -497,12 +550,10 @@
       } : { type: 'black', items: [], at, index: 0, position: 0 };
     }
 
-    async function takeLive() {
-      const source = tab;
-      const form = { ...selection() };
-      const opts = { ...options[source] };
-      const assets = visibleAssets();
-      const chosen = assets.find(asset => asset.id === form.id) || assets[0];
+    async function takeLive(source, form, opts, assets) {
+      if (source === 'image' && assets.length < 2) return;
+      if (source === 'video' && assets.length > 1) Object.assign(opts, { end: 'next', loop: 'off' });
+      const chosen = source === 'image' || source === 'video' ? assets[0] : assets.find(asset => asset.id === form.id) || (source === 'music' && assets[0]);
       if (!chosen) return;
       const deck = source === 'still' ? [chosen] : form.shuffle ? shuffled(assets) : assets;
       const items = deck.map(mediaItem);
@@ -625,11 +676,12 @@
     }
 
     function choose(id) {
-      selection().id = id;
-      for (const entry of role('assets').querySelectorAll('[data-act="select"]')) {
-        entry.setAttribute('aria-pressed', String(entry.dataset.id === id));
+      const form = selection();
+      if (multiple()) {
+        form.ids = form.ids.includes(id) ? form.ids.filter(value => value !== id) : [...form.ids, id];
       }
-      renderCue(getAsset(id));
+      form.id = id;
+      paintSelection();
     }
 
     function click(event) {
@@ -638,17 +690,30 @@
       const { act, id } = node.dataset;
       if (act === 'tab') {
         if (tab === id) return;
+        previewing = false;
         tab = id;
-        host.querySelectorAll('[role="tab"]').forEach(element => element.setAttribute('aria-selected', String(element === node)));
+        role('review').open = false;
+        find(host, '.rc-settings').open = false;
+        refreshLive();
+        buttons('tab').forEach(element => element.setAttribute('aria-pressed', String(element === node)));
         renderOptions();
         renderLibrary();
+      } else if (act === 'all' || act === 'clear') {
+        const form = selection();
+        form.ids = act === 'clear' ? [] : [...new Set([...form.ids, ...visibleAssets().map(item => item.id)])];
+        form.id = form.ids[0] || '';
+        paintSelection();
       } else if (act === 'select') {
         choose(id);
       } else if (act === 'preview') {
         previewing = !previewing;
         renderPreview(getAsset(selection().id));
       } else if (act === 'take') {
-        perform(takeLive, 'take');
+        const source = tab;
+        const form = { ...selection() };
+        const opts = { ...options[source] };
+        const assets = multiple() ? pickedAssets() : visibleAssets();
+        perform(() => takeLive(source, form, opts, assets), 'take');
       } else if (act === 'standby') {
         perform(() => send({ visual: standby(now()) }));
       } else if (act === 'black') {
@@ -667,6 +732,7 @@
       const key = input.dataset.opt;
       if (key === 'shuffle') {
         selection().shuffle = input.checked;
+        paintSelection();
         describeOptions();
         return;
       }
@@ -683,6 +749,7 @@
         options[tab][key] = input.value;
       }
       describeOptions();
+      if (key === 'interval') paintSelection();
       // Framing a still needs the picture in sight.
       if (tab === 'still' && !previewing && selection().id) {
         previewing = true;
@@ -721,10 +788,6 @@
       }
     }
 
-    function doubleClick(event) {
-      if (event.target.closest('[data-act="select"]')) perform(takeLive, 'take');
-    }
-
     // The same keys as slide remotes and presentation software.
     function keydown(event) {
       const { target, key } = event;
@@ -746,7 +809,6 @@
     host.addEventListener('click', click);
     host.addEventListener('input', input);
     host.addEventListener('change', change);
-    host.addEventListener('dblclick', doubleClick);
     document.addEventListener('keydown', keydown);
     renderOptions();
     refresh();
@@ -759,7 +821,6 @@
         thumbnailObserver.disconnect();
         liveObserver.disconnect();
         document.removeEventListener('keydown', keydown);
-        host.removeEventListener('dblclick', doubleClick);
         host.removeEventListener('click', click);
         host.removeEventListener('input', input);
         host.removeEventListener('change', change);

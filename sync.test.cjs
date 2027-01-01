@@ -43,9 +43,11 @@ async function signIn(client){
   await client.run('resume')
   await client.run('access')
 }
-function signedInClient(){
-  const store={token:'fake',getItem(){return this.token},setItem(_,token){this.token=token},removeItem(){this.token=null}}
-  return createWeddingSync(config,validate,mock,store)
+function signedInClient(store=new Map()){
+  store.set('wedding-auth:'+config.url,'fake')
+  return createWeddingSync(config,validate,mock,{
+    getItem:key=>store.get(key),setItem:(key,value)=>store.set(key,value),removeItem:key=>store.delete(key)
+  })
 }
 async function main(){
   const disabled=createWeddingSync({...config,publishableKey:'not-public'},validate,mock)
@@ -54,7 +56,9 @@ async function main(){
   await guest.run('resume')
   await assert.rejects(guest.run('send'))
   await assert.rejects(guest.run('verify'))
-  const a=signedInClient(),b=signedInClient()
+  const issuedKey='remote:'+config.url+':issued'
+  const tab=new Map([[issuedKey,'saved display link']])
+  const a=signedInClient(tab),b=signedInClient()
   await assert.rejects(a.run('read'))
   assert.equal(calls,0)
   await guest.run('access')
@@ -99,7 +103,10 @@ async function main(){
     assert.equal(b.status().version,undefined)
   }
   assert.equal(b.status().email,undefined)
+  assert.equal(tab.get(issuedKey),'saved display link')
   await a.run('logout')
+  assert.equal(tab.has(issuedKey),false)
+  assert.equal(tab.has('wedding-auth:'+config.url),false)
   assert.equal(a.status().payload,undefined)
   await assert.rejects(a.run('read'))
   await a.run('access')

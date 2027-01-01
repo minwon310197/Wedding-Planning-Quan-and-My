@@ -3,7 +3,7 @@
 ## Dùng thư mục Google Drive riêng
 
 1. Trong Google Cloud, bật Google Drive API, tạo tài khoản dịch vụ không có vai trò IAM dự án và tạo khóa JSON cho tài khoản đó.
-2. Trong Google Drive, tạo thư mục `Wedding Remote` rồi chia sẻ riêng thư mục cho địa chỉ `client_email` trong JSON với quyền **Người xem**. Đặt ảnh JPEG/PNG/WebP/GIF và video MP4/WebM ngay trong thư mục đó.
+2. Trong Google Drive, tạo thư mục `Wedding Remote` rồi chia sẻ riêng thư mục cho địa chỉ `client_email` trong JSON với quyền **Người xem**. Đặt ảnh JPEG/PNG/WebP/GIF/HEIC/HEIF và video MP4/WebM trong thư mục này hoặc thư mục con. Với HEIC/HEIF, màn chiếu dùng bản xem trước do Drive tạo với cạnh dài yêu cầu 2.560 px. Nếu ảnh mới tải lên chưa có bản xem trước, chờ Drive xử lý rồi bấm **Làm mới**.
 3. Cấu hình Supabase Edge Function Secrets `WEDDING_DRIVE_FOLDER_ID` (phần sau `/folders/` trong URL), `WEDDING_DRIVE_SERVICE_ACCOUNT` (JSON khóa) và `WEDDING_DRIVE_TICKET_SECRET` (chuỗi ngẫu nhiên ít nhất 32 ký tự). Giữ khóa bên ngoài Git và không dán vào chat.
 4. Áp dụng migration `20270101000200_wedding_remote_drive.sql`, triển khai Edge Function `wedding-remote-drive` rồi phát hành Pages. Hàm Edge kiểm tra quyền qua RPC vì màn hình nhà hàng dùng liên kết cấp quyền riêng.
 5. Trong Wedding Remote, mở **Thư viện → Chọn từ Google Drive**, chọn tệp và thêm vào thư viện. Sau đó chọn màn hình và phát như với tệp tải trực tiếp. Gỡ mục khỏi Wedding Remote không xóa tệp gốc.

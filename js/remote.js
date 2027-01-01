@@ -111,12 +111,13 @@
   const tickets=new Map()
   async function driveMedia(asset){
     const saved=tickets.get(asset.path)
-    if(saved&&Date.now()-saved.at<600000)return saved.url
-    const {ticket}=await drive('play',{id:asset.driveId})
+    if(saved&&Date.now()-saved.at<600000)return saved
+    const {ticket,rendered}=await drive('play',{id:asset.driveId})
     if(typeof ticket!=='string'||!ticket)throw Error('Thiếu quyền phát tệp Drive.')
     const link=driveEndpoint+'?media='+encodeURIComponent(ticket)
-    tickets.set(asset.path,{url:link,at:Date.now()})
-    return link
+    const media={url:link,at:Date.now(),rendered:rendered===true}
+    tickets.set(asset.path,media)
+    return media
   }
   async function upload(file){
     if(file.size>52428800)throw Error('Mỗi tệp trình chiếu tối đa 50 MiB.')
@@ -172,7 +173,7 @@
   async function resolveFile(asset){
     if(closed)throw Error('Phiên đã đóng.')
     const {path}=asset
-    if(drivePath.test(path))return driveCached.get(path)?.url||driveMedia(asset)
+    if(drivePath.test(path))return driveCached.get(path)?.url||(await driveMedia(asset)).url
     if(path&&asset.type==='video'&&asset.size&&!loaded.get(bucketFile(path))?.url&&!wholeOnly.has(path)&&navigator.serviceWorker?.controller){
       checkPath(path)
       streaming.add(path)
@@ -241,11 +242,17 @@
     if(!Number.isSafeInteger(expected)||expected<=0||expected+driveUsed>driveLimit)throw Error('Tệp vượt giới hạn tải trước.')
     driveUsed+=expected
     try{
-      const res=await fetch(await driveMedia(item),{signal:AbortSignal.timeout(Math.max(120000,expected/250))})
-      if(!res.ok||Number(res.headers.get('Content-Length'))!==expected)throw Error('Không xác minh được kích thước tệp Drive.')
+      const media=await driveMedia(item)
+      const rendered=item.type==='image'&&media.rendered
+      const res=await fetch(media.url,{signal:AbortSignal.timeout(Math.max(120000,expected/250))})
+      if(!res.ok||(!rendered&&Number(res.headers.get('Content-Length'))!==expected))throw Error('Không xác minh được kích thước tệp Drive.')
       const blob=await res.blob()
-      if(blob.size!==expected||!still()||closed||driveCached.has(item.path))throw Error('Lượt tải tệp đã thay đổi.')
+      // Drive's browser-compatible image has a different size from the HEIC original.
+      if(rendered ? !blob.size||!blob.type.startsWith('image/')||driveUsed-expected+blob.size>driveLimit : blob.size!==expected)
+        throw Error('Kích thước hoặc định dạng tệp Drive không hợp lệ.')
+      if(!still()||closed||driveCached.has(item.path))throw Error('Lượt tải tệp đã thay đổi.')
       driveCached.set(item.path,{url:URL.createObjectURL(blob),size:blob.size})
+      driveUsed+=blob.size-expected
     }catch(e){driveUsed-=expected;throw e}
   }
   async function gather(items,workers,still,done=()=>{}){

@@ -725,6 +725,9 @@
         anchor.focus()
       })
       anchor.parentElement.append(menu)
+      // A menu on the first mobile column can be wider than its card.
+      const left = menu.getBoundingClientRect().left
+      if (left < 12) menu.style.right = (left - 12) + 'px'
       menu.firstChild.focus()
     }
 

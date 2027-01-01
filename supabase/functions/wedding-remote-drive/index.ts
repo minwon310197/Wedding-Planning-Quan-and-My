@@ -6,6 +6,7 @@ const issuer = "wedding-remote-drive";
 const idPattern = /^[a-zA-Z0-9_-]{8,160}$/;
 const types: Record<string, "image" | "video"> = {
   "image/jpeg": "image", "image/png": "image", "image/webp": "image", "image/gif": "image",
+  "image/heic": "image", "image/heif": "image",
   "video/mp4": "video", "video/webm": "video",
 };
 const listFields = "id,name,mimeType,size,parents,trashed,capabilities(canDownload),videoMediaMetadata(durationMillis)";
@@ -146,8 +147,10 @@ Deno.serve(async req => {
       if (!id || !idPattern.test(id) || decoded?.payload.folder !== cfg.folder ||
           typeof mime !== "string" || !Object.hasOwn(types, mime))
         return respond({ error: "Liên kết phát đã hết hạn hoặc không hợp lệ." }, 403);
-      if (decoded?.payload.thumb) {
-        const picture = await thumbnail(cfg, id, decoded.payload.picker ? 240 : 480);
+      // Use Drive's web rendition for HEIC even on receivers without a native decoder.
+      if (decoded?.payload.thumb || mime === "image/heic" || mime === "image/heif") {
+        const size = decoded.payload.picker ? 240 : decoded.payload.thumb ? 480 : 2560;
+        const picture = await thumbnail(cfg, id, size);
         if (!picture) return respond({ error: "Chưa có hình xem trước." }, 404);
         return new Response(picture.body, { headers: {
           ...headers, "Content-Type": picture.headers.get("Content-Type")!, "Cache-Control": "private, max-age=3600",
@@ -206,12 +209,15 @@ Deno.serve(async req => {
     const parent = file.parents?.[0];
     if (!parent || file.parents?.length !== 1 || !allowedFile(file, parent) || !(await withinRoot(cfg, parent)))
       return respond({ error: "Tệp đã rời thư mục trình chiếu hoặc bị hạn chế tải." }, 404);
+    const rendered = file.mimeType === "image/heic" || file.mimeType === "image/heif";
+    if (rendered && !file.thumbnailLink)
+      return respond({ error: "Drive chưa tạo bản xem trước cho ảnh HEIC. Hãy thử lại sau." }, 409);
     const thumb = Boolean(size && file.thumbnailLink);
     // The browser keeps reading a long film while it plays, so the ticket has to outlive it.
     const minutes = 15 + Math.ceil(Math.min(Number(file.videoMediaMetadata?.durationMillis) || 0, 6 * 3600000) / 60000) * 2;
     const ticket = await new SignJWT({ folder: cfg.folder, mime: file.mimeType, ...(thumb ? { thumb } : {}) })
       .setProtectedHeader({ alg: "HS256" }).setIssuer(issuer).setSubject(id).setIssuedAt().setExpirationTime(minutes + "m").sign(cfg.ticket);
-    return respond({ ticket, thumb });
+    return respond({ ticket, thumb, rendered });
   } catch (err) {
     if (err instanceof Failure) return respond({ error: err.message }, err.status);
     return respond({ error: "Không đọc được nội dung Google Drive." }, 502);

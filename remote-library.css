@@ -100,6 +100,7 @@
   border: 1px solid var(--rl-edge);
   border-radius: .85rem;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: .4rem;
   min-width: 0;
   padding: .4rem;
@@ -157,18 +158,20 @@
 }
 
 .rl-check:focus-visible { outline-offset: 4px; }
-.rl-details { padding: 0 .18rem; }
+.rl-details { min-width: 0; padding: 0 .18rem; }
 .rl-details h3 {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
   font-size: .86rem;
   font-weight: 500;
   line-height: 1.35;
   margin: 0;
   overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 
-.rl-meta { margin-top: .18rem; }
+.rl-meta { margin-top: .18rem; overflow-wrap: anywhere; }
 .rl-card-actions { gap: 0; justify-content: space-between; position: relative; align-self: end; }
 .rl-card-actions > .rl-button { background: none; border-color: transparent; font-size: 1.05rem; padding: 0; color: var(--wine); }
 .rl-menu {
@@ -177,7 +180,9 @@
   right: 0;
   bottom: 100%;
   display: grid;
-  min-width: 11rem;
+  width: min(12rem, calc(100vw - 24px));
+  grid-template-columns: minmax(0, 1fr);
+  overflow-wrap: anywhere;
   padding: .3rem;
   background: var(--paper);
   border: 1px solid var(--line);
@@ -220,7 +225,8 @@
 @media (max-width: 480px) {
   .rl-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .rl-toolbar input[type="search"] { flex-basis: 100%; }
-  .rl-toolbar select { flex-basis: 7.5rem; }
+  .rl-toolbar select { flex-basis: 100%; }
+  .rl-toolbar > button { flex: 1 1 auto; }
   .rl-head { margin-inline: -12px; padding-inline: 12px; position: static; }
 }
 

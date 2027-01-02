@@ -70,6 +70,10 @@
       if(res.status===422)throw Error('Tệp đang nằm trong nội dung phát. Hãy đổi nội dung hoặc dừng phát trên các màn hình trước khi xóa.')
       if([401,403].includes(res.status)){
         closed=true
+        cancelPreload()
+        direct.destroy()
+        $('driveSettings').hidden=true
+        resetDiskUrls()
         links.clear()
         saveLinks()
         $('hide').click()
@@ -107,6 +111,91 @@
     const data=await res.json().catch(()=>({}))
     if(!res.ok)throw Error(data.error||(res.status===404?'Google Drive chưa được kết nối.':'Không truy cập được Google Drive.'))
     return data
+  }
+  let offline, manifest, batch=0, lastProblem='', transfer
+  function cancelPreload(){
+    batch++
+    transfer?.abort()
+    loading=null
+    progress=''
+  }
+  const diskUrls=new Map(), directStreams=new Map()
+  const direct=createDirectDrive(url,publishableKey,message=>{
+    $('driveStatus').textContent=message
+    if(started)notify(message)
+  },()=>{
+    $('driveDisconnect').hidden=!direct.connected
+    $('driveConnect').textContent=direct.connected?'Đổi tài khoản Drive':'Kết nối Google Drive'
+    directStreams.clear()
+    if(direct.connected){
+      $('proxyVideo').checked=false
+      if(loading?.failed&&manifest)preload(manifest)
+    }
+  })
+  $('driveConnect').onclick=$('hudConnect').onclick=action(()=>direct.connect())
+  $('driveDisconnect').onclick=()=>direct.disconnect()
+  $('proxyVideo').onchange=()=>{
+    directStreams.clear()
+    if(loading?.failed&&manifest)preload(manifest)
+  }
+  const useDirect=item=>item.type==='video'&&drivePath.test(item.path)&&!$('proxyVideo').checked
+  const diskKey=item=>JSON.stringify([item.id,item.path,item.url,item.driveId,item.size,item.modifiedTime])
+  function resetDiskUrls(){
+    for(const src of diskUrls.values())URL.revokeObjectURL(src)
+    diskUrls.clear()
+  }
+  async function showStorage(){
+    const mode=offline.mode
+    const names={browser:'Trình duyệt',folder:'Thư mục trên máy',none:'Chỉ phiên này'}
+    for(const [id,value] of [['storeBrowser','browser'],['storeFolder','folder'],['storeNone','none']])
+      $(id).setAttribute('aria-pressed',String(value===mode))
+    $('storeClear').hidden=mode==='none'
+    $('storeRestore').hidden=mode!=='folder'
+    $('storeRetry').disabled=!manifest
+    $('storeStatus').textContent=names[mode]
+    if(mode==='none')return
+    try{
+      const {count,bytes}=await offline.stats()
+      if(offline.mode===mode)$('storeStatus').textContent=names[mode]+' · '+count+' tệp · '+(bytes/1048576).toFixed(1)+' MiB'
+    }catch(e){$('storeStatus').textContent=e.message}
+  }
+  async function setupOffline(id){
+    const hash=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(url+'|'+(id||secret)))
+    offline=createRemoteOffline(Array.from(new Uint8Array(hash).slice(0,12),v=>v.toString(16).padStart(2,'0')).join(''))
+    $('offlineSettings').hidden=false
+    $('storeFolder').hidden=!window.showDirectoryPicker
+    $('storeBrowser').hidden=!navigator.storage?.getDirectory
+    for(const [button,mode] of [['storeBrowser','browser'],['storeFolder','folder'],['storeNone','none'],['storeRestore','restore']]){
+      $(button).onclick=action(async()=>{
+        if(mode==='restore')await offline.restore()
+        else await offline.select(mode)
+        cancelPreload()
+        resetDiskUrls()
+        showStorage()
+        if(manifest&&mode!=='none')await preload(manifest)
+      })
+    }
+    $('storeRetry').onclick=action(()=>preload(manifest))
+    $('storeClear').onclick=action(async()=>{
+      if(!confirm('Xóa bản ngoại tuyến của màn hình này tại nơi lưu đang chọn? Tệp gốc vẫn được giữ nguyên.'))return
+      cancelPreload()
+      resetDiskUrls()
+      await offline.clear()
+      await offline.select('none')
+      paintJoin()
+      await showStorage()
+    })
+    showStorage()
+  }
+  async function diskUrl(item){
+    if(!offline||offline.mode==='none')return
+    const key=diskKey(item)
+    if(!diskUrls.has(key)){
+      const file=await offline.get(item)
+      if(!file||closed)return
+      if(!diskUrls.has(key))diskUrls.set(key,URL.createObjectURL(file))
+    }
+    return diskUrls.get(key)
   }
   const tickets=new Map()
   async function driveMedia(asset){
@@ -173,7 +262,34 @@
   async function resolveFile(asset){
     if(closed)throw Error('Phiên đã đóng.')
     const {path}=asset
-    if(drivePath.test(path))return driveCached.get(path)?.url||(await driveMedia(asset)).url
+    const stored=await diskUrl(asset)
+    if(stored)return stored
+    if(drivePath.test(path)){
+      if(driveCached.has(path))return driveCached.get(path).url
+      if(!useDirect(asset))return (await driveMedia(asset)).url
+      if(!direct.connected){
+        $('driveSettings').open=true
+        if(started)notify('Kết nối Drive trên máy chiếu để phát video.')
+        throw Error('Chưa kết nối Drive.')
+      }
+      // Authorize the library entry before allowing any direct fetch.
+      await driveMedia(asset)
+      if(asset.size&&navigator.serviceWorker&&!navigator.serviceWorker.controller){
+        await Promise.race([navigator.serviceWorker.ready,new Promise(resolve=>setTimeout(resolve,2000))])
+      }
+      if(asset.size&&navigator.serviceWorker?.controller){
+        directStreams.set(path,asset)
+        return new URL('./remote-stream/'+path+'?size='+asset.size,document.baseURI).href
+      }
+      if(offline&&offline.mode!=='none'){
+        await saveOffline(asset,()=>!closed,AbortSignal.timeout(1800000))
+        const saved=await diskUrl(asset)
+        if(saved)return saved
+        throw Error('Không mở được bản ngoại tuyến.')
+      }
+      await keepDrive(asset,()=>!closed)
+      return driveCached.get(path).url
+    }
     if(path&&asset.type==='video'&&asset.size&&!loaded.get(bucketFile(path))?.url&&!wholeOnly.has(path)&&navigator.serviceWorker?.controller){
       checkPath(path)
       streaming.add(path)
@@ -182,6 +298,10 @@
     return keep(asset)
   }
   resolveFile.failed=({path})=>{
+    if(directStreams.delete(path)){
+      // A failed seek must not silently turn into a whole-file download.
+      return false
+    }
     if(streaming.delete(path)){
       wholeOnly.add(path)
       return true
@@ -192,8 +312,16 @@
     return Boolean(old&&Date.now()-old.at>60000)
   }
   if(navigator.serviceWorker){
-    navigator.serviceWorker.onmessage=({data,ports:[port]})=>{
+    navigator.serviceWorker.onmessage=({data,ports:[port],source})=>{
+      if(!source||source!==navigator.serviceWorker.controller)return
+      if(data?.driveStatus===401&&direct.connected)direct.disconnect('Phiên Drive hết hạn. Kết nối lại để tiếp tục.')
+      if(data?.driveStatus===403)notify('Tài khoản Drive chưa có quyền đọc video.')
       if(!port||typeof data?.stream!=='string')return
+      const item=directStreams.get(data.stream)
+      if(item){
+        port.postMessage(!closed&&direct.connected&&useDirect(item)?direct.request(item):null)
+        return
+      }
       port.postMessage(!closed&&streaming.has(data.stream)?{src:bucketFile(data.stream),headers:access()}:null)
     }
     navigator.serviceWorker.register('./remote-sw.js',{scope:'./remote.html'}).catch(()=>{})
@@ -243,8 +371,10 @@
     driveUsed+=expected
     try{
       const media=await driveMedia(item)
+      if(!still()||closed)throw Error('Lượt tải đã dừng.')
       const rendered=item.type==='image'&&media.rendered
-      const res=await fetch(media.url,{signal:AbortSignal.timeout(Math.max(120000,expected/250))})
+      const signal=AbortSignal.timeout(Math.max(120000,expected/250))
+      const res=useDirect(item)?await direct.download(item,signal):await fetch(media.url,{signal})
       if(!res.ok||(!rendered&&Number(res.headers.get('Content-Length'))!==expected))throw Error('Không xác minh được kích thước tệp Drive.')
       const blob=await res.blob()
       // Drive's browser-compatible image has a different size from the HEIC original.
@@ -255,13 +385,35 @@
       driveUsed+=blob.size-expected
     }catch(e){driveUsed-=expected;throw e}
   }
-  async function gather(items,workers,still,done=()=>{}){
+  async function saveOffline(item,still,signal){
+    if(await offline.get(item))return
+    if(!still())return
+    let response,rendered=false
+    if(drivePath.test(item.path)){
+      const media=await driveMedia(item)
+      rendered=media.rendered
+      response=useDirect(item)?await direct.download(item,signal):await fetch(media.url,{signal})
+    }else if(item.path){
+      checkPath(item.path)
+      response=await fetch(bucketFile(item.path),{headers:access(),redirect:'error',signal})
+    }else{
+      const src=local(item.url), large=local(crisp(item.url))
+      response=await fetch(large,{signal})
+      if(!response.ok&&large!==src)response=await fetch(src,{signal})
+      if(large!==src)rendered=true
+    }
+    await offline.put(item,response,still,{rendered})
+  }
+  async function gather(items,workers,still,done=()=>{},persist=false){
     const queue=[...items]
     await Promise.all(Array.from({length:workers},async()=>{
       while(queue.length&&still()&&!closed){
         const item=queue.shift()
         let ok=true
-        try{await(drivePath.test(item.path)?keepDrive(item,still):keep(item))}catch{ok=false}
+        try{
+          if(persist)await saveOffline(item,still,transfer.signal)
+          else if(!await diskUrl(item))await(drivePath.test(item.path)?keepDrive(item,still):keep(item))
+        }catch(e){ok=false;if(still())lastProblem=e.message}
         if(still())done(ok)
       }
     }))
@@ -271,18 +423,25 @@
     return [...items.slice(from),...items.slice(0,from)]
   })
   // What is on air comes first, so the show is safe before the rest of the library arrives.
-  async function preload(items,id){
+  async function preload(items){
+    cancelPreload()
+    const id=batch
+    transfer=new AbortController()
+    lastProblem=''
+    const persist=offline.mode!=='none'
     let count=0,failed=0
     const first=new Set(onAir(current.state).map(item=>item.id))
     const order=[...items].sort((a,b)=>first.has(b.id)-first.has(a.id))
     loading={done:0,total:order.length,failed:0}
-    await gather(order,3,()=>prepared===id,ok=>{
+    $('storeRetry').disabled=true
+    await gather(order,3,()=>batch===id&&!closed,ok=>{
       count++
       if(!ok)failed++
       loading={done:count,total:order.length,failed}
       progress='Đã tải '+(count-failed)+'/'+order.length+(failed?' · '+failed+' lỗi':'')
       paintJoin()
-    })
+    },persist)
+    if(id===batch&&offline)await showStorage()
   }
   // Without being asked, fetch the photos and songs that are about to play.
   let airing=''
@@ -302,6 +461,7 @@
   function condition(d){
     const s=d.status||{}
     if(!online(d))return ['off','Ngoại tuyến']
+    if(s.driveRequired)return ['warn','Máy chiếu cần kết nối Google Drive']
     if(!s.started)return ['wait','Chờ bấm Bắt đầu']
     if(s.autoplayBlocked)return ['warn','Cần nhấn vào màn hình để bật tiếng']
     if(s.error)return ['warn','Lỗi: '+s.error]
@@ -365,7 +525,7 @@
   function paintJoin(){
     if(!display||started)return
     $('ready').textContent=!loading?'':loading.done<loading.total?'Đang tải trước '+loading.done+'/'+loading.total+'. Có thể bắt đầu ngay.':
-      loading.failed?'Đã tải trước, còn '+loading.failed+' tệp lỗi.':'Đã tải trước toàn bộ '+loading.total+' tệp.'
+      loading.failed?'Còn '+loading.failed+' tệp lỗi. '+lastProblem:'Đã tải trước toàn bộ '+loading.total+' tệp.'
   }
   function openPage(id){
     for(const media of $('console').querySelectorAll('audio,video'))media.pause()
@@ -495,17 +655,24 @@
   }
   async function read(){
     if(display){
-      const status={...player?.status(),started,progress,load:loading}
+      const video=current?.state.visual?.type==='video'&&current.state.visual.items?.[current.state.visual.index||0]
+      const driveRequired=Boolean(video&&useDirect(video)&&!direct.connected&&!driveCached.has(video.path)&&
+        !diskUrls.has(diskKey(video))&&(!offline||offline.mode==='none'||player?.status().error))
+      const status={...player?.status(),started,progress,load:loading,driveRequired}
       const data=await rpc('poll',{status,prepare:prepared,rev:current?.state.rev})
       data.state??=current.state
       current=data
+      if(!offline)await setupOffline(data.id)
+      $('driveSettings').hidden=false
+      if(driveRequired&&!started)$('driveSettings').open=true
       player?.setConnected(true)
       $('screenName').textContent=data.name
       $('join').hidden=started
       paintJoin()
       if(data.assets&&data.state.prepare!==prepared){
         prepared=data.state.prepare
-        preload(data.assets,prepared)
+        manifest=data.assets
+        preload(manifest)
       }
       play()
       readAhead()
@@ -537,6 +704,7 @@
         libraryUI?.refresh()
       }
       $('console').hidden=false
+      $('driveSettings').hidden=false
       $('pages').hidden=!admin
       if(first){
         if(admin)libraryUI=createRemoteLibrary($('library'),{getLibrary:()=>library,save,upload,resolveFile,resolveThumb,notify,

@@ -526,7 +526,7 @@
     function mediaItem(asset) {
       if (!asset.url && !asset.path) throw new Error(`Thiếu địa chỉ phát cho ${asset.name || 'tệp'}.`);
       const { id, type, path, url, thumb, thumbPath, driveId, size } = asset;
-      return { id, type, name: asset.name, path, url, thumb, thumbPath, driveId, size, duration: Number(asset.duration) || 0 };
+      return { id, type, name: asset.name, path, url, thumb, thumbPath, driveId, modifiedTime: asset.modifiedTime, size, duration: Number(asset.duration) || 0 };
     }
 
     function resetAt(channel, patch = {}, key) {

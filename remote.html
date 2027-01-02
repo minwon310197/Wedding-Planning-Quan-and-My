@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://*.supabase.co wss://*.supabase.co; img-src 'self' blob: data: https://*.supabase.co; media-src 'self' blob: https://*.supabase.co; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://www.googleapis.com; img-src 'self' blob: data: https://*.supabase.co; media-src 'self' blob: https://*.supabase.co; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>Trình chiếu · Quân &amp; My</title>
 <link rel="icon" type="image/png" href="./assets/generated/wax-seal-qm.png">
 <link rel="stylesheet" href="./invitation/fonts.css">
@@ -16,6 +16,9 @@
 <script src="./js/remote-player.js" defer></script>
 <script src="./js/remote-library.js" defer></script>
 <script src="./js/remote-controls.js" defer></script>
+<script src="./oauth.js" defer></script>
+<script src="./js/remote-direct.js" defer></script>
+<script src="./js/remote-offline.js" defer></script>
 <script src="./js/remote.js" defer></script>
 </head>
 <body>
@@ -29,6 +32,24 @@
 <main>
 <p id="error" role="alert"></p>
 <a id="loginAgain" href="./index.html?login=remote" hidden>Đăng nhập lại</a>
+<details id="driveSettings" hidden>
+<summary>Video Drive và lưu ngoại tuyến</summary>
+<p id="driveStatus" role="status">Video phát trực tiếp từ Google Drive. Kết nối trên từng máy phát hoặc xem trước.</p>
+<button id="driveConnect">Kết nối Google Drive</button>
+<button id="driveDisconnect" hidden>Ngắt kết nối</button>
+<label><input type="checkbox" id="proxyVideo"> Dùng Supabase thay cho Drive trên máy này (tốn băng thông)</label>
+<div id="offlineSettings" hidden>
+<h3>Lưu trên máy chiếu</h3>
+<p>Chọn nơi lưu, sau đó bấm Tải trước trên bộ điều khiển. Máy sẽ bỏ qua các tệp đã lưu.</p>
+<button id="storeBrowser">Trình duyệt</button>
+<button id="storeFolder">Chọn thư mục…</button>
+<button id="storeRestore" hidden>Cấp lại quyền thư mục</button>
+<button id="storeNone">Chỉ phiên này</button>
+<p id="storeStatus" role="status"></p>
+<button id="storeRetry">Tải phần còn thiếu</button>
+<button id="storeClear">Xóa bản ngoại tuyến</button>
+</div>
+</details>
 <section id="join" hidden>
 <h2 id="screenName"></h2>
 <button id="start" autofocus>Bắt đầu trình chiếu</button>
@@ -75,7 +96,7 @@
 </div>
 <div id="stage" hidden>
 <button id="unblock" hidden>Nhấn để bật âm thanh</button>
-<div id="hud" hidden><p><strong id="hudName"></strong><span id="hudState"></span></p><button id="hudPause">Tạm dừng</button><button id="hudMute">Tắt tiếng</button><button id="hudCopy">Sao chép link</button><button id="hudFull">Toàn màn hình</button></div>
+<div id="hud" hidden><p><strong id="hudName"></strong><span id="hudState"></span></p><button id="hudPause">Tạm dừng</button><button id="hudMute">Tắt tiếng</button><button id="hudConnect">Kết nối Drive</button><button id="hudCopy">Sao chép link</button><button id="hudFull">Toàn màn hình</button></div>
 </div>
 <output id="toast" hidden aria-live="polite"></output>
 </body></html>

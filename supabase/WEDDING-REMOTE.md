@@ -8,7 +8,20 @@
 4. Áp dụng migration `20270101000200_wedding_remote_drive.sql`, triển khai Edge Function `wedding-remote-drive` rồi phát hành Pages. Hàm Edge kiểm tra quyền qua RPC vì màn hình nhà hàng dùng liên kết cấp quyền riêng.
 5. Trong Wedding Remote, mở **Thư viện → Chọn từ Google Drive**, chọn tệp và thêm vào thư viện. Sau đó chọn màn hình và phát như với tệp tải trực tiếp. Gỡ mục khỏi Wedding Remote không xóa tệp gốc.
 
-Hàm Edge chuyển tiếp nội dung Drive theo khoảng byte để trình duyệt có thể tua. URL xem có hiệu lực 15 phút cộng hai lần thời lượng video. Ảnh nhỏ trong thư viện lấy từ hình xem trước của Google. Khi sửa hàm Edge cần triển khai lại; với bản hàm cũ, trang vẫn chạy nhưng phải đọc cả tệp để tạo ảnh nhỏ và video Drive không có hình đại diện. Hãy dùng **Tải trước** và kiểm tra trạng thái trên thiết bị thật trước các cảnh cần phát đúng giờ. Tệp Drive tải trước được giữ trong tab (tối đa 600 MiB mỗi màn hình). Video lớn cần được kiểm tra với mạng và giới hạn thực tế của Edge Function trước ngày sử dụng.
+### Phát video trực tiếp từ Google Drive
+
+Mở **Video Drive và lưu ngoại tuyến → Kết nối Google Drive** trên từng máy cần phát hoặc xem trước video Drive. Máy chỉ gửi lệnh không cần kết nối Google. Dùng tài khoản riêng được chia sẻ quyền xem thư mục trình chiếu. Tránh đăng nhập tài khoản cá nhân trên máy nhà hàng. Khi xong, ngắt Drive và đăng xuất tài khoản Google trên máy dùng chung.
+
+Đăng nhập dùng Google OAuth qua Supabase Auth và PKCE, với địa chỉ trả về là thư mục gốc của website. Giữ địa chỉ này trong danh sách chuyển hướng của Supabase. Riêng lần kết nối Drive yêu cầu thêm quyền `https://www.googleapis.com/auth/drive.readonly` (đọc mọi tệp Drive mà tài khoản có thể truy cập). Kiểm tra API Drive, màn hình đồng ý, phạm vi và tài khoản thử nghiệm trong Google Cloud của **ứng dụng OAuth**. Người dùng có thể cần được thêm vào danh sách thử nghiệm hoặc ứng dụng phải được Google xác minh. Cho phép cửa sổ bật lên. Mã truy cập Google chỉ giữ trong bộ nhớ tab và cần kết nối lại khi hết hạn hoặc tải lại trang nếu còn cần tải video.
+
+Thứ tự phát là bản đã lưu trên máy, sau đó video trực tiếp từ Google qua yêu cầu từng khoảng byte. Khi không dùng được Service Worker, trang có thể phải tải trọn video trước khi phát. Máy chủ vẫn xác minh quyền thư viện và vị trí tệp. Ảnh, HEIC, hình thu nhỏ, dữ liệu điều khiển và tệp tải lên Supabase vẫn theo đường truyền cũ. Chỉ khi chủ động đánh dấu **Dùng Supabase thay cho Drive** thì video Drive mới đi qua máy chủ. Lựa chọn dự phòng chỉ áp dụng trong tab hiện tại.
+
+### Lưu ngoại tuyến trên máy chiếu
+
+1. Mở link máy chiếu và chọn nơi lưu trước khi bấm **Bắt đầu trình chiếu**. **Trình duyệt** sử dụng OPFS theo hạn mức của trang. **Chọn thư mục** tạo thư mục con riêng trên ổ đĩa do bạn chọn (trình duyệt hỗ trợ File System Access, ví dụ Chrome máy tính). **Chỉ phiên này** giữ cách tải tạm trước đây, tối đa 600 MiB cho Drive.
+2. Trên máy điều khiển, chọn màn hình và bấm **Tùy chọn → Tải trước**. Kiểm tra số tệp, dung lượng và lỗi tại máy chiếu. Nếu cần, bấm **Cấp lại quyền thư mục** hoặc **Tải phần còn thiếu**. Khi thay đổi thư viện, gửi lại lệnh tải trước. Nếu thay thế nội dung ngay trong cùng một tệp Drive, xóa bản cũ và nhập lại để cập nhật thông tin.
+3. Giữ tab hoạt động khi mất mạng. Trang cần mạng lúc mở để tải ứng dụng, xác minh quyền và lấy trạng thái. Sau đó các mục đã lưu có thể phát khi mất mạng. Cần kết nối để gửi lệnh từ xa. Không tải lại trang khi đang mất mạng.
+4. Bấm **Xóa bản ngoại tuyến** tại nơi lưu đã chọn để dọn dữ liệu của màn hình đó. Nếu đã dùng nhiều nơi lưu, thực hiện từng nơi. Dọn trước khi thu hồi link. Trình duyệt có thể tự thu hồi dung lượng và việc thu hồi link không xóa các bản sao trên ổ đĩa.
 
 ## Chuẩn bị phát hành
 
@@ -24,7 +37,7 @@ Hàm Edge chuyển tiếp nội dung Drive theo khoảng byte để trình duy�
 3. Trong **Link màn chiếu**, tạo một liên kết cho mỗi đầu ra hình ảnh độc lập. Máy đầu tiên được chọn phát âm thanh mặc định. Dùng **Lưu** sau khi đổi tên, nhóm hoặc quyền âm thanh. Nếu các LED dùng bộ chia HDMI, chỉ cần một liên kết cho máy xuất hình chung.
 4. Mở liên kết riêng trên máy trình chiếu. Chọn **Bắt đầu trình chiếu**. Kiểm tra fullscreen, loa và đường tiếng tới mixer. Nếu tải lại trang, nhấn bắt đầu lại để cấp quyền trình duyệt. Khi có cảnh báo chặn phát, nhấn vào màn hình.
 5. Trong **Điều khiển**, chọn máy hoặc nhóm. Khu vực xem trước lấy trạng thái máy đầu tiên đã chọn. Lệnh thay đổi một kênh sẽ áp dụng nội dung kênh đó cho mọi máy đã chọn. Các máy ngoài lựa chọn giữ nguyên. Với nhiều playlist khác nhau, hãy chọn từng máy để tua hoặc chỉnh âm lượng riêng.
-6. Trong **Điều khiển**, chọn màn hình rồi mở **Tùy chọn → Tải trước**. Tiến độ và lỗi hiện ngay trên thẻ của từng máy. Giữ tab mở vì tệp tải trước được giữ trong phiên của trang. Thực hiện lại sau khi thêm media. Đảm bảo máy đủ bộ nhớ, tắt chế độ ngủ và thông báo hệ thống.
+6. Trong **Điều khiển**, chọn màn hình rồi mở **Tùy chọn → Tải trước**. Tiến độ và lỗi hiện ngay trên thẻ của từng máy. Giữ tab mở trong suốt buổi tiệc. Thực hiện lại sau khi thêm media. Đảm bảo máy đủ bộ nhớ, tắt chế độ ngủ và thông báo hệ thống.
 7. Chạy thử slide cùng nhạc, giảm nhạc cho MC, chọn ảnh tĩnh, phát video có tiếng rồi kiểm tra nhạc tự tiếp tục. Thử màn đen và dừng tất cả. Thử rút mạng rồi kết nối lại. Chạy đủ thời lượng tiệc trên cấu hình thực tế.
 
 ## Chọn nội dung

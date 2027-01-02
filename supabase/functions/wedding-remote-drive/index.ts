@@ -9,7 +9,7 @@ const types: Record<string, "image" | "video"> = {
   "image/heic": "image", "image/heif": "image",
   "video/mp4": "video", "video/webm": "video",
 };
-const listFields = "id,name,mimeType,size,parents,trashed,capabilities(canDownload),videoMediaMetadata(durationMillis)";
+const listFields = "id,name,mimeType,size,modifiedTime,parents,trashed,capabilities(canDownload),videoMediaMetadata(durationMillis)";
 const fields = listFields + ",thumbnailLink";
 const folderType = "application/vnd.google-apps.folder";
 const headers = {
@@ -25,7 +25,7 @@ class Failure extends Error {
   constructor(public status: number, message: string) { super(message); }
 }
 type FileInfo = {
-  id: string; name: string; mimeType: string; size?: string; parents?: string[]; trashed?: boolean; thumbnailLink?: string;
+  id: string; name: string; mimeType: string; size?: string; modifiedTime?: string; parents?: string[]; trashed?: boolean; thumbnailLink?: string;
   capabilities?: { canDownload?: boolean }; videoMediaMetadata?: { durationMillis?: string };
 };
 type Config = { folder: string; email: string; privateKey: string; ticket: Uint8Array };
@@ -193,7 +193,7 @@ Deno.serve(async req => {
           .setProtectedHeader({ alg: "HS256" }).setIssuer(issuer).setSubject(file.id)
           .setIssuedAt().setExpirationTime("10m").sign(cfg.ticket);
         return {
-          id: path, path, driveId: file.id, name: file.name, url: "", favorite: false, type: types[file.mimeType],
+          id: path, path, driveId: file.id, modifiedTime: file.modifiedTime, name: file.name, url: "", favorite: false, type: types[file.mimeType],
           size: Number(file.size) || 0, duration: (Number(file.videoMediaMetadata?.durationMillis) || 0) / 1000,
         };
       }));

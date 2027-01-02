@@ -126,3 +126,11 @@ body:has(#stage:not([hidden])){overflow:hidden;background:#000}
 #share #copy{background:var(--wine);color:white}
 #receiverCopy{margin-bottom:12px}
 #hud{flex-wrap:wrap}
+#driveSettings{max-width:740px;margin:0 auto 12px;padding:0 14px;border:1px solid var(--line);border-radius:12px;background:var(--paper);overflow-wrap:anywhere}
+#driveSettings summary{display:list-item;min-height:44px;padding:11px 0;color:var(--wine);cursor:pointer}
+#driveSettings p,#driveSettings label{display:block;color:var(--soft);font-size:14px;margin:6px 0 10px}
+#driveSettings button{margin:0 4px 8px 0}
+#driveSettings button[aria-pressed=true],#driveConnect{background:var(--wine);color:white}
+#offlineSettings{border-top:1px solid var(--line);margin:12px 0}
+#offlineSettings h3{font-size:16px;margin:12px 0 4px}
+#storeClear{color:var(--bad)}

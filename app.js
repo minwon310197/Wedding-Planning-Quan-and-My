@@ -667,6 +667,16 @@ async function startWedding(){
   const remoteLogin=location.search==='?login=remote'
   let callback
   try{callback=takeGoogleCallback(window.location,window.history)}catch(error){toast(error.message)}
+  if(callback){
+    const channelName=sessionStorage.getItem('remote-drive-return')
+    if(channelName?.startsWith('drive-')){
+      sessionStorage.removeItem('remote-drive-return')
+      const channel=new BroadcastChannel(channelName)
+      channel.postMessage(callback)
+      channel.close()
+      return
+    }
+  }
   if(remoteLogin)history.replaceState(null,'',location.pathname+location.hash)
   clearView()
   if(!sync.status().configured)return renderHome()

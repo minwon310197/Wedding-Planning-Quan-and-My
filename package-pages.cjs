@@ -14,6 +14,8 @@ const allowlist = [
   'remote-controls.css',
   'remote-library.css',
   'js/remote.js',
+  'js/remote-direct.js',
+  'js/remote-offline.js',
   'js/remote-player.js',
   'js/remote-controls.js',
   'js/remote-library.js',

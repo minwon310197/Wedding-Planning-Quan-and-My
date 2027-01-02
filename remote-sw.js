@@ -27,8 +27,11 @@ async function read(event,path,size){
   if(!range)throw Error('range')
   const from=Number(range[1]), to=Math.min(size-1,range[2]?Number(range[2]):size-1)
   if(from>to)return new Response(null,{status:416,headers:{'Content-Range':'bytes */'+size}})
-  const res=await fetch(src,{headers:{...headers,Range:'bytes='+from+'-'+to},redirect:'error',signal:event.request.signal})
-  if(res.status!==206&&!(res.status===200&&from===0))throw Error('status '+res.status)
+  const res=await fetch(src,{headers:{...headers,Range:'bytes='+from+'-'+to},redirect:'error',credentials:'omit',cache:'no-store',signal:event.request.signal})
+  if(path.endsWith('.drive')&&[401,403].includes(res.status))client.postMessage({driveStatus:res.status})
+  if(res.status!==206&&!(res.status===200&&from===0&&to===size-1))throw Error('status '+res.status)
+  const length=res.headers.get('Content-Length')
+  if(length!==null&&Number(length)!==to-from+1)throw Error('unexpected range length')
   return new Response(res.body,{status:206,headers:{
     'Content-Type':res.headers.get('Content-Type')||'video/mp4','Accept-Ranges':'bytes','Cache-Control':'no-store',
     'Content-Length':String(to-from+1),'Content-Range':'bytes '+from+'-'+to+'/'+size

@@ -59,16 +59,19 @@ function createDirectDrive(project, apiKey, report, changed) {
       sessionStorage.removeItem('remote-drive-pkce:'+project)
     }
   }
-  function request(asset){
-    if(!credential||disposed)throw Error('Cần kết nối Google Drive trên máy này để phát video.')
+  function request(asset,media={}){
+    if(disposed||(!credential&&!media.browserKey))throw Error('Cần kết nối Google Drive trên máy này để phát video.')
     if(!/^[a-zA-Z0-9_-]{8,160}$/.test(asset.driveId))throw Error('Mã tệp Drive không hợp lệ.')
-    return {src:'https://www.googleapis.com/drive/v3/files/'+asset.driveId+'?alt=media',
-      headers:{Authorization:'Bearer '+credential}}
+    const headers=credential?{Authorization:'Bearer '+credential}:{'X-Goog-Api-Key':media.browserKey}
+    if(media.resourceKey&&/^[a-zA-Z0-9_-]+$/.test(media.resourceKey))
+      headers['X-Goog-Drive-Resource-Keys']=asset.driveId+'/'+media.resourceKey
+    return {src:'https://www.googleapis.com/drive/v3/files/'+asset.driveId+'?alt=media',headers}
   }
-  async function download(asset,signal){
-    const {src,headers}=request(asset)
-    const response=await fetch(src,{headers,signal,redirect:'error',credentials:'omit',cache:'no-store'})
+  async function download(asset,signal,media){
+    const {src,headers}=request(asset,media)
+    const response=await fetch(src,{headers,signal,referrerPolicy:headers.Authorization?'no-referrer':'origin',redirect:'error',credentials:'omit',cache:'no-store'})
     if(response.status===401&&headers.Authorization==='Bearer '+credential)disconnect('Phiên Drive hết hạn. Hãy kết nối lại.')
+    if(!response.ok&&!headers.Authorization)throw Error('Không tải được video công khai. Kiểm tra chia sẻ Drive hoặc kết nối tài khoản có quyền xem.')
     if(!response.ok)throw Error('Không đọc được video. Kiểm tra quyền xem tệp trên Drive ('+response.status+').')
     return response
   }

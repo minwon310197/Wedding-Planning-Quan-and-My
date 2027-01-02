@@ -10,7 +10,7 @@ const types: Record<string, "image" | "video"> = {
   "video/mp4": "video", "video/webm": "video",
 };
 const listFields = "id,name,mimeType,size,modifiedTime,parents,trashed,capabilities(canDownload),videoMediaMetadata(durationMillis)";
-const fields = listFields + ",thumbnailLink";
+const fields = listFields + ",thumbnailLink,resourceKey";
 const folderType = "application/vnd.google-apps.folder";
 const headers = {
   "Access-Control-Allow-Origin": origin,
@@ -25,7 +25,7 @@ class Failure extends Error {
   constructor(public status: number, message: string) { super(message); }
 }
 type FileInfo = {
-  id: string; name: string; mimeType: string; size?: string; modifiedTime?: string; parents?: string[]; trashed?: boolean; thumbnailLink?: string;
+  id: string; name: string; mimeType: string; size?: string; modifiedTime?: string; parents?: string[]; trashed?: boolean; thumbnailLink?: string; resourceKey?: string;
   capabilities?: { canDownload?: boolean }; videoMediaMetadata?: { durationMillis?: string };
 };
 type Config = { folder: string; email: string; privateKey: string; ticket: Uint8Array };
@@ -217,7 +217,12 @@ Deno.serve(async req => {
     const minutes = 15 + Math.ceil(Math.min(Number(file.videoMediaMetadata?.durationMillis) || 0, 6 * 3600000) / 60000) * 2;
     const ticket = await new SignJWT({ folder: cfg.folder, mime: file.mimeType, ...(thumb ? { thumb } : {}) })
       .setProtectedHeader({ alg: "HS256" }).setIssuer(issuer).setSubject(id).setIssuedAt().setExpirationTime(minutes + "m").sign(cfg.ticket);
-    return respond({ ticket, thumb, rendered });
+    // Only approved video requests get the referrer-restricted browser key.
+    // This is a client credential, never the service account's access token.
+    const publicDrive = !size && types[file.mimeType] === "video" ? {
+      browserKey: Deno.env.get("WEDDING_DRIVE_BROWSER_KEY"), resourceKey: file.resourceKey,
+    } : {};
+    return respond({ ticket, thumb, rendered, ...publicDrive });
   } catch (err) {
     if (err instanceof Failure) return respond({ error: err.message }, err.status);
     return respond({ error: "Không đọc được nội dung Google Drive." }, 502);

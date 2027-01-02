@@ -128,6 +128,7 @@
     $('driveConnect').textContent=direct.connected?'Đổi tài khoản Drive':'Kết nối Google Drive'
     directStreams.clear()
     if(direct.connected){
+      deniedVideos.clear()
       $('proxyVideo').checked=false
       if(loading?.failed&&manifest)preload(manifest)
     }
@@ -197,14 +198,14 @@
     }
     return diskUrls.get(key)
   }
-  const tickets=new Map()
+  const tickets=new Map(), deniedVideos=new Set()
   async function driveMedia(asset){
     const saved=tickets.get(asset.path)
     if(saved&&Date.now()-saved.at<600000)return saved
-    const {ticket,rendered}=await drive('play',{id:asset.driveId})
+    const {ticket,rendered,browserKey,resourceKey}=await drive('play',{id:asset.driveId})
     if(typeof ticket!=='string'||!ticket)throw Error('Thiếu quyền phát tệp Drive.')
     const link=driveEndpoint+'?media='+encodeURIComponent(ticket)
-    const media={url:link,at:Date.now(),rendered:rendered===true}
+    const media={url:link,browserKey,resourceKey,at:Date.now(),rendered:rendered===true}
     tickets.set(asset.path,media)
     return media
   }
@@ -267,18 +268,19 @@
     if(drivePath.test(path)){
       if(driveCached.has(path))return driveCached.get(path).url
       if(!useDirect(asset))return (await driveMedia(asset)).url
-      if(!direct.connected){
+      const media=await driveMedia(asset)
+      if(!direct.connected&&!media.browserKey){
+        deniedVideos.add(path)
         $('driveSettings').open=true
         if(started)notify('Kết nối Drive trên máy chiếu để phát video.')
         throw Error('Chưa kết nối Drive.')
       }
-      // Authorize the library entry before allowing any direct fetch.
-      await driveMedia(asset)
+      deniedVideos.delete(path)
       if(asset.size&&navigator.serviceWorker&&!navigator.serviceWorker.controller){
         await Promise.race([navigator.serviceWorker.ready,new Promise(resolve=>setTimeout(resolve,2000))])
       }
       if(asset.size&&navigator.serviceWorker?.controller){
-        directStreams.set(path,asset)
+        directStreams.set(path,{asset,media})
         return new URL('./remote-stream/'+path+'?size='+asset.size,document.baseURI).href
       }
       if(offline&&offline.mode!=='none'){
@@ -314,12 +316,20 @@
   if(navigator.serviceWorker){
     navigator.serviceWorker.onmessage=({data,ports:[port],source})=>{
       if(!source||source!==navigator.serviceWorker.controller)return
+      if(data?.driveStatus&&data.publicDrive&&directStreams.has(data.path)){
+        deniedVideos.add(data.path)
+        $('driveSettings').open=true
+        $('driveStatus').textContent='Không mở được video công khai. Kiểm tra quyền chia sẻ hoặc kết nối Google Drive.'
+        notify($('driveStatus').textContent)
+        return
+      }
       if(data?.driveStatus===401&&direct.connected)direct.disconnect('Phiên Drive hết hạn. Kết nối lại để tiếp tục.')
       if(data?.driveStatus===403)notify('Tài khoản Drive chưa có quyền đọc video.')
       if(!port||typeof data?.stream!=='string')return
       const item=directStreams.get(data.stream)
       if(item){
-        port.postMessage(!closed&&direct.connected&&useDirect(item)?direct.request(item):null)
+        const {asset,media}=item
+        port.postMessage(!closed&&(direct.connected||media.browserKey)&&useDirect(asset)?direct.request(asset,media):null)
         return
       }
       port.postMessage(!closed&&streaming.has(data.stream)?{src:bucketFile(data.stream),headers:access()}:null)
@@ -374,7 +384,7 @@
       if(!still()||closed)throw Error('Lượt tải đã dừng.')
       const rendered=item.type==='image'&&media.rendered
       const signal=AbortSignal.timeout(Math.max(120000,expected/250))
-      const res=useDirect(item)?await direct.download(item,signal):await fetch(media.url,{signal})
+      const res=useDirect(item)?await direct.download(item,signal,media):await fetch(media.url,{signal})
       if(!res.ok||(!rendered&&Number(res.headers.get('Content-Length'))!==expected))throw Error('Không xác minh được kích thước tệp Drive.')
       const blob=await res.blob()
       // Drive's browser-compatible image has a different size from the HEIC original.
@@ -392,7 +402,7 @@
     if(drivePath.test(item.path)){
       const media=await driveMedia(item)
       rendered=media.rendered
-      response=useDirect(item)?await direct.download(item,signal):await fetch(media.url,{signal})
+      response=useDirect(item)?await direct.download(item,signal,media):await fetch(media.url,{signal})
     }else if(item.path){
       checkPath(item.path)
       response=await fetch(bucketFile(item.path),{headers:access(),redirect:'error',signal})
@@ -656,7 +666,7 @@
   async function read(){
     if(display){
       const video=current?.state.visual?.type==='video'&&current.state.visual.items?.[current.state.visual.index||0]
-      const driveRequired=Boolean(video&&useDirect(video)&&!direct.connected&&!driveCached.has(video.path)&&
+      const driveRequired=Boolean(video&&useDirect(video)&&deniedVideos.has(video.path)&&!direct.connected&&!driveCached.has(video.path)&&
         !diskUrls.has(diskKey(video))&&(!offline||offline.mode==='none'||player?.status().error))
       const status={...player?.status(),started,progress,load:loading,driveRequired}
       const data=await rpc('poll',{status,prepare:prepared,rev:current?.state.rev})
